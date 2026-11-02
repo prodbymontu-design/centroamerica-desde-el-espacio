@@ -1,0 +1,340 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>El Salvador de noche: contaminación lumínica desde el espacio</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🌋</text></svg>">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=Figtree:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#E9EEF4; --surface:#FFFFFF; --ink:#14213D; --muted:#55627A; --line:#C9D3E0;
+  --accent:#9A5A0B; --accent-soft:#F7E3C4; --info-bg:#E3EBF7; --info-ink:#1D3A6B; --ok-bg:#E2F5EC; --ok-ink:#12573B; --err-bg:#FDE7E4; --err-ink:#7A1E12;
+  --sodium:#F5A623; --green:#3FC48F; --red:#FF6B6B;
+  --display:"Bricolage Grotesque","Segoe UI",system-ui,sans-serif; --body:"Figtree","Segoe UI",system-ui,-apple-system,sans-serif;
+  color-scheme:light; box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0B1428; --surface:#121F3B; --ink:#E6ECF5; --muted:#9AA8C0; --line:#24365C; --accent:#F5A623; --accent-soft:#3A2A10;
+  --info-bg:#132A50; --info-ink:#BFD4F5; --ok-bg:#0E3326; --ok-ink:#9DEBC6; --err-bg:#3D1712; --err-ink:#FFC2B8; color-scheme:dark;}}
+:root[data-theme="dark"]{
+  --bg:#0B1428; --surface:#121F3B; --ink:#E6ECF5; --muted:#9AA8C0; --line:#24365C; --accent:#F5A623; --accent-soft:#3A2A10;
+  --info-bg:#132A50; --info-ink:#BFD4F5; --ok-bg:#0E3326; --ok-ink:#9DEBC6; --err-bg:#3D1712; --err-ink:#FFC2B8; color-scheme:dark;}
+*,*::before,*::after{box-sizing:inherit}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--body);line-height:1.5}
+.wrap{max-width:1360px;margin:0 auto;padding:22px clamp(14px,3vw,32px) 40px}
+header.top{display:flex;gap:20px;align-items:flex-end;justify-content:space-between;flex-wrap:wrap;margin-bottom:14px}
+h1{font-family:var(--display);font-weight:700;font-size:clamp(2rem,5vw,3.3rem);line-height:1;margin:0 0 8px;letter-spacing:-0.02em}
+.lede{margin:0;max-width:64ch;color:var(--muted)}
+.links{display:flex;gap:18px;flex-wrap:wrap;margin-top:10px}
+.links a{font:600 .9rem var(--body);color:var(--accent);text-decoration:none;border-bottom:1.5px solid currentColor}
+.btn{font:600 .92rem var(--body);background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:999px;padding:8px 15px;cursor:pointer;display:inline-flex;align-items:center;gap:8px}
+.btn:hover{border-color:var(--accent)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .btn.primary{color:#1a1205}}
+:root[data-theme="dark"] .btn.primary{color:#1a1205}
+:focus-visible{outline:3px solid var(--sodium);outline-offset:2px}
+.banner{border-radius:10px;padding:10px 14px;margin-bottom:14px;font-size:.93rem}
+.banner.info{background:var(--info-bg);color:var(--info-ink)} .banner.ok{background:var(--ok-bg);color:var(--ok-ink)} .banner.err{background:var(--err-bg);color:var(--err-ink)}
+.layout{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(300px,1fr);gap:16px;align-items:start}
+@media (max-width:920px){.layout{grid-template-columns:1fr}}
+.mapcard{border-radius:18px;overflow:hidden;background:#000;position:relative}
+#map{height:min(72vh,720px);min-height:420px;background:#000}
+.layerbar{display:flex;gap:6px;flex-wrap:wrap;align-items:center;padding:10px 12px;background:#0D1A36;color:#DCE6F7;font-size:.88rem}
+.seg{font:600 .85rem var(--body);background:transparent;color:#DCE6F7;border:1px solid #33518A;border-radius:999px;padding:6px 12px;cursor:pointer}
+.seg[aria-pressed="true"]{background:var(--sodium);border-color:var(--sodium);color:#1a1205}
+.layerbar input[type=date]{background:#13254A;color:#DCE6F7;border:1px solid #33518A;border-radius:8px;padding:4px 8px;font:inherit;color-scheme:dark}
+.layerbar label.chk{display:inline-flex;gap:6px;align-items:center;margin-left:auto;cursor:pointer}
+.layernote{padding:0 12px 10px;background:#0D1A36;color:#9FB3D6;font-size:.8rem;margin:0}
+.timebar{display:none;align-items:center;gap:12px;padding:10px 14px;background:#0A1530;color:#DCE6F7}
+.timebar.on{display:flex}
+.timebar input{flex:1;accent-color:var(--sodium)}
+.timebar output{font:700 1.4rem var(--display);color:var(--sodium);min-width:3.2em;text-align:right}
+.timebar .btn{background:transparent;color:#DCE6F7;border-color:#33518A;width:38px;height:38px;justify-content:center;padding:0}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:16px}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}
+.tab{font:600 .9rem var(--body);background:transparent;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:7px 13px;cursor:pointer}
+.tab[aria-selected="true"]{background:var(--ink);color:var(--surface);border-color:var(--ink)}
+.detail h2{font-family:var(--display);font-weight:700;font-size:1.45rem;line-height:1.15;margin:0 0 4px}
+.sub{color:var(--muted);font-size:.9rem;margin:0 0 12px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:10px}
+.stat{border-top:2px solid var(--line);padding-top:6px} .stat.hot{border-color:var(--sodium)}
+.stat b{display:block;font-family:var(--display);font-size:1.25rem;line-height:1.2}
+.stat small{color:var(--muted);font-size:.78rem}
+.empty{border:1px dashed var(--line);border-radius:10px;padding:12px;color:var(--muted);font-size:.9rem}
+.chart{width:100%;height:130px;display:block}
+.chart text{fill:var(--muted);font:10px var(--body)}
+.ranking{margin-top:14px;padding-top:12px;border-top:1px solid var(--line);max-height:340px;overflow-y:auto}
+.ranking h3{font:600 .9rem var(--body);color:var(--muted);margin:0 0 6px}
+.ranking ul{list-style:none;margin:0;padding:0}
+.ranking button{all:unset;box-sizing:border-box;cursor:pointer;display:grid;grid-template-columns:1fr auto;gap:2px 10px;width:100%;padding:7px 8px;border-radius:8px}
+.ranking button:hover,.ranking button[aria-current="true"]{background:var(--accent-soft)}
+.ranking button:focus-visible{outline:3px solid var(--sodium)}
+.ranking .v{font-variant-numeric:tabular-nums;color:var(--muted);font-size:.9rem}
+.ranking .bar{grid-column:1/-1;height:4px;background:var(--line);border-radius:2px;overflow:hidden}
+.ranking .bar i{display:block;height:100%;background:var(--sodium)}
+.method{margin-top:22px;display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:18px;color:var(--muted);font-size:.92rem}
+.method h3{font-family:var(--display);color:var(--ink);font-size:1.05rem;margin:0 0 4px} .method p{margin:0}
+.leaflet-container{font-family:var(--body);background:#000}
+.leaflet-tooltip{font:600 12px var(--body)}
+.star-icon{color:#9FE8FF;font-size:22px;line-height:22px;text-align:center;text-shadow:0 0 3px #000,0 0 6px #000}
+.star-icon.sel{color:#fff;font-size:28px}
+@media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header class="top">
+  <div>
+    <h1>El Salvador de noche</h1>
+    <p class="lede">El país más densamente poblado de Centroamérica, visto de noche desde el espacio con imagen real de la NASA: ciudades, áreas protegidas y sitios para observar el cielo.</p>
+    <nav class="links" id="nav" aria-label="Otros mapas"></nav>
+  </div>
+  <div>
+    <label class="btn primary" for="file" tabindex="0" id="fileLabel">Cargar datos reales (JSON)</label>
+    <input type="file" id="file" accept=".json,application/json" hidden>
+  </div>
+</header>
+<div id="banner" class="banner info" role="status"></div>
+<main class="layout">
+  <section class="mapcard" aria-label="Mapa">
+    <div id="map"></div>
+    <div class="layerbar" role="group" aria-label="Imagen satelital">
+      <span>Imagen:</span>
+      <button class="seg" data-layer="bm2016" aria-pressed="true">Black Marble 2016</button>
+      <button class="seg" data-layer="cl2012" aria-pressed="false">Luces 2012</button>
+      <button class="seg" data-layer="daily" aria-pressed="false">Una noche</button>
+      <input type="date" id="night" aria-label="Fecha de la noche" min="2012-04-01">
+      <label class="chk"><input type="checkbox" id="labels" checked> Nombres y carreteras</label>
+    </div>
+    <p class="layernote" id="layernote"></p>
+    <div class="timebar" id="timebar">
+      <button class="btn" id="play" aria-label="Reproducir años">▶</button>
+      <input type="range" id="year" aria-label="Año de las cifras">
+      <output id="yearOut"></output>
+    </div>
+  </section>
+  <aside class="panel">
+    <div class="tabs" role="tablist">
+      <button class="tab" role="tab" data-tab="cities" aria-selected="true">Ciudades</button>
+      <button class="tab" role="tab" data-tab="protected" aria-selected="false">Áreas protegidas</button>
+      <button class="tab" role="tab" data-tab="sites" aria-selected="false">Cielo para astronomía</button>
+    </div>
+    <div class="detail" id="detail" aria-live="polite"></div>
+    <div class="ranking" id="ranking"></div>
+  </aside>
+</main>
+<section class="method">
+  <div><h3>La imagen</h3><p>Viene de NASA GIBS. “Black Marble 2016” y “Luces 2012” son compuestos anuales sin nubes ni luna. “Una noche” muestra una sola pasada del satélite, que puede tener nubes o luz de luna. La resolución es de unos 500 m, por eso se ve borrosa con mucho zoom.</p></div>
+  <div><h3>Las cifras</h3><p>Salen del script exportar_viirs.py con Google Earth Engine: mediana anual de la radiancia VIIRS (nW/cm²/sr) dentro de cada ciudad, área protegida o sitio. Sin ese archivo, el mapa no muestra ningún número.</p></div>
+  <div><h3>Límites</h3><p>VIIRS capta poco la luz azul de los LED blancos y mide la luz que sube al espacio, no el cielo que ve una persona. La clase Bortle es una estimación; conviene validarla con un medidor SQM en tierra.</p></div>
+</section>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+const CFG = {"id": "el_salvador", "name": "El Salvador", "lsib": "El Salvador", "center": [13.75, -88.9], "zoom": 8.75, "cities": [{"id": "ssv", "name": "San Salvador (AMSS)", "lat": 13.69, "lon": -89.19}, {"id": "soy", "name": "Soyapango", "lat": 13.71, "lon": -89.14}, {"id": "stc", "name": "Santa Tecla", "lat": 13.67, "lon": -89.29}, {"id": "apo", "name": "Apopa", "lat": 13.81, "lon": -89.18}, {"id": "sta", "name": "Santa Ana", "lat": 13.99, "lon": -89.56}, {"id": "smi", "name": "San Miguel", "lat": 13.48, "lon": -88.18}, {"id": "son", "name": "Sonsonate", "lat": 13.72, "lon": -89.72}, {"id": "usu", "name": "Usulután", "lat": 13.35, "lon": -88.44}, {"id": "ahu", "name": "Ahuachapán", "lat": 13.92, "lon": -89.85}, {"id": "lib", "name": "La Libertad (puerto)", "lat": 13.49, "lon": -89.32}, {"id": "lun", "name": "La Unión", "lat": 13.34, "lon": -87.84}, {"id": "zac", "name": "Zacatecoluca", "lat": 13.51, "lon": -88.87}, {"id": "svi", "name": "San Vicente", "lat": 13.64, "lon": -88.78}, {"id": "coj", "name": "Cojutepeque", "lat": 13.72, "lon": -88.93}, {"id": "cha", "name": "Chalatenango", "lat": 14.04, "lon": -88.94}, {"id": "met", "name": "Metapán", "lat": 14.33, "lon": -89.45}, {"id": "sen", "name": "Sensuntepeque", "lat": 13.88, "lon": -88.63}, {"id": "got", "name": "San Francisco Gotera", "lat": 13.7, "lon": -88.1}], "protected": [{"id": "p0", "name": "El Imposible", "lat": 13.83, "lon": -89.95}, {"id": "p1", "name": "Montecristo (Trifinio)", "lat": 14.4, "lon": -89.36}, {"id": "p2", "name": "Los Volcanes (Cerro Verde)", "lat": 13.83, "lon": -89.62}, {"id": "p3", "name": "Bahía de Jiquilisco (Biosfera)", "lat": 13.22, "lon": -88.55}, {"id": "p4", "name": "Embalse Cerrón Grande (Ramsar)", "lat": 14.05, "lon": -89.02}, {"id": "p5", "name": "Barra de Santiago", "lat": 13.7, "lon": -90.02}, {"id": "p6", "name": "Laguna El Jocotal", "lat": 13.33, "lon": -88.25}, {"id": "p7", "name": "Laguna de Olomega", "lat": 13.31, "lon": -88.06}, {"id": "p8", "name": "Volcán de San Salvador (El Boquerón)", "lat": 13.73, "lon": -89.29}, {"id": "p9", "name": "Bosque San Diego–La Barra", "lat": 14.27, "lon": -89.48}], "sites": [{"id": "s0", "name": "Centro de San Salvador (referencia)", "lat": 13.7, "lon": -89.2, "note": "Punto de comparación urbano"}, {"id": "s1", "name": "Cerro El Pital", "lat": 14.39, "lon": -89.12, "note": "Punto más alto del país"}, {"id": "s2", "name": "Montecristo (Trifinio)", "lat": 14.4, "lon": -89.36, "note": "Bosque nuboso en la frontera triple"}, {"id": "s3", "name": "Perquín, Morazán", "lat": 13.96, "lon": -88.16, "note": "Montaña al norte de Oriente"}, {"id": "s4", "name": "Cerro Verde", "lat": 13.83, "lon": -89.62, "note": "Entre volcanes, cerca de Santa Ana"}, {"id": "s5", "name": "El Imposible", "lat": 13.83, "lon": -89.95, "note": "Bosque en el occidente"}, {"id": "s6", "name": "Lago de Coatepeque", "lat": 13.87, "lon": -89.55, "note": "Turismo y casas en la orilla"}], "links": [{"label": "Inicio", "url": "index.html"}, {"label": "Ver mapa de Honduras", "url": "honduras.html"}, {"label": "Ver mapa de estrellas", "url": ""}]};
+const SHAPE = {"type":"Feature","properties":{"name":"El Salvador"},"geometry":{"type":"MultiPolygon","coordinates":[[[[-90.098,13.731],[-90.112,13.828],[-90.087,13.87],[-90.038,13.908],[-90.008,13.95],[-89.88,14.043],[-89.803,14.055],[-89.748,14.038],[-89.754,14.059],[-89.71,14.149],[-89.638,14.201],[-89.525,14.247],[-89.545,14.262],[-89.55,14.288],[-89.564,14.308],[-89.598,14.328],[-89.576,14.353],[-89.591,14.386],[-89.555,14.411],[-89.528,14.391],[-89.485,14.427],[-89.447,14.416],[-89.398,14.445],[-89.391,14.436],[-89.346,14.413],[-89.226,14.382],[-89.145,14.36],[-89.113,14.397],[-89.097,14.384],[-89.091,14.355],[-89.049,14.331],[-89.023,14.281],[-88.984,14.242],[-88.97,14.21],[-88.957,14.185],[-88.922,14.2],[-88.86,14.159],[-88.821,14.103],[-88.755,14.11],[-88.74,14.083],[-88.731,14.042],[-88.698,14.032],[-88.691,14.012],[-88.659,14.016],[-88.514,13.988],[-88.496,13.972],[-88.498,13.968],[-88.501,13.967],[-88.5,13.932],[-88.489,13.881],[-88.47,13.852],[-88.393,13.88],[-88.36,13.872],[-88.358,13.887],[-88.341,13.89],[-88.319,13.898],[-88.285,13.906],[-88.27,13.926],[-88.243,13.937],[-88.233,13.954],[-88.245,13.986],[-88.22,13.991],[-88.178,13.985],[-88.088,13.981],[-88.04,13.91],[-87.97,13.889],[-87.947,13.891],[-87.921,13.882],[-87.89,13.894],[-87.851,13.897],[-87.818,13.916],[-87.791,13.87],[-87.765,13.859],[-87.704,13.815],[-87.738,13.739],[-87.746,13.702],[-87.758,13.635],[-87.79,13.533],[-87.748,13.513],[-87.721,13.487],[-87.738,13.442],[-87.826,13.411],[-87.866,13.393],[-87.844,13.348],[-87.79,13.299],[-87.818,13.25],[-87.916,13.182],[-88.066,13.168],[-88.122,13.168],[-88.325,13.167],[-88.352,13.18],[-88.34,13.216],[-88.343,13.205],[-88.392,13.194],[-88.389,13.185],[-88.366,13.18],[-88.435,13.184],[-88.427,13.201],[-88.431,13.229],[-88.459,13.248],[-88.455,13.215],[-88.53,13.243],[-88.566,13.277],[-88.654,13.276],[-88.716,13.264],[-88.695,13.262],[-88.577,13.263],[-88.545,13.235],[-88.555,13.224],[-88.599,13.229],[-88.455,13.18],[-88.5,13.181],[-88.786,13.245],[-89.184,13.443],[-89.359,13.489],[-89.588,13.509],[-89.713,13.528],[-89.833,13.574],[-89.87,13.619],[-90.098,13.731]]],[[[-87.726,13.198],[-87.706,13.212],[-87.693,13.168],[-87.723,13.164],[-87.726,13.198]]],[[[-87.766,13.248],[-87.757,13.221],[-87.78,13.242],[-87.766,13.248]]]]}};
+// ================= Capas satelitales (NASA GIBS) =================
+const GIBS = "https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/";
+const LAYERS = {
+  bm2016: { note: "NASA Black Marble 2016: compuesto anual de VIIRS, sin nubes ni luz de luna.",
+    urls: () => [`${GIBS}VIIRS_Black_Marble/default/2016-01-01/GoogleMapsCompatible_Level8/{z}/{y}/{x}.png`,
+                 `${GIBS}VIIRS_Black_Marble/default/default/GoogleMapsCompatible_Level8/{z}/{y}/{x}.png`] },
+  cl2012: { note: "NASA Earth at Night 2012: primer compuesto anual de VIIRS. Compáralo con 2016 para ver el crecimiento.",
+    urls: () => [`${GIBS}VIIRS_CityLights_2012/default/default/GoogleMapsCompatible_Level8/{z}/{y}/{x}.jpg`,
+                 `${GIBS}VIIRS_CityLights_2012/default/2012-01-01/GoogleMapsCompatible_Level8/{z}/{y}/{x}.jpg`,
+                 `${GIBS}VIIRS_CityLights_2012/default/default/GoogleMapsCompatible_Level8/{z}/{y}/{x}.png`] },
+  // VIIRS_SNPP_DayNightBand_ENCC dejó de actualizarse en julio de 2023 (verificado en GIBS el 2026-11-02);
+  // para fechas recientes se usa NOAA-20, que GIBS publica hasta el nivel 7.
+  daily: { note: "Una sola noche (VIIRS Day/Night Band, NOAA-20 desde 2018; Suomi NPP hasta julio de 2023). Elige noches cercanas a luna nueva y sin nubes; si sale negro o con manchas, prueba otra fecha.",
+    nativeZoom: 7,
+    urls: d => [`${GIBS}VIIRS_NOAA20_DayNightBand/default/${d}/GoogleMapsCompatible_Level7/{z}/{y}/{x}.png`,
+                `${GIBS}VIIRS_SNPP_DayNightBand_ENCC/default/${d}/GoogleMapsCompatible_Level8/{z}/{y}/{x}.png`] },
+};
+// Capa que prueba varias URL por mosaico: si una falla, intenta la siguiente.
+const Fallback = L.TileLayer.extend({
+  createTile(coords, done){
+    const img=document.createElement("img"); img.alt=""; img.setAttribute("role","presentation");
+    const urls=this.options.templates.map(t=>L.Util.template(t,{...coords,x:coords.x,y:coords.y,z:this._getZoomForUrl()}));
+    let i=0; img.onload=()=>{this._okCount=(this._okCount||0)+1; done(null,img);};
+    img.onerror=()=>{ i++; if(i<urls.length) img.src=urls[i]; else { this._errCount=(this._errCount||0)+1; done(new Error("tile"),img);} };
+    img.src=urls[0]; return img;
+  }
+});
+
+// ================= Estado =================
+let DATA=null, tab="cities", selected=null, year=null, timer=null, currentLayer=null, layerKey="bm2016";
+const $=id=>document.getElementById(id);
+const fmt=v=>v==null?"—":v>=10?v.toFixed(1):v.toFixed(2);
+function bortle(r){ if(r==null) return null;
+  if(r<0.25) return [2,"Cielo muy oscuro"]; if(r<0.5) return [3,"Rural"]; if(r<1.5) return [4,"Rural/suburbano"]; if(r<4) return [5,"Suburbano"];
+  if(r<10) return [6,"Suburbano brillante"]; if(r<25) return [7,"Transición urbana"]; if(r<60) return [8,"Ciudad"]; return [9,"Centro urbano"]; }
+function items(t){ if(DATA) return DATA[t==="cities"?"cities":t==="protected"?"protected":"sites"]||[];
+  return CFG[t].map(x=>({...x,radiance:null})); }
+const rad=(it,y)=>it.radiance?it.radiance[y]??null:null;
+
+// ================= Mapa =================
+const map=L.map("map",{zoomSnap:0.25,worldCopyJump:false,minZoom:5,maxZoom:11}).setView(CFG.center,CFG.zoom);
+map.attributionControl.setPrefix(false);
+// CARTO pasó a exigir clave en 2026 (marca "API KEY REQUIRED"); Esri Dark Gray Reference no la pide.
+const labels=L.tileLayer("https://services.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}",
+  {maxNativeZoom:16,maxZoom:19,attribution:'Nombres: Esri, HERE, Garmin, &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',pane:"overlayPane",zIndex:650});
+map.createPane("labels"); map.getPane("labels").style.zIndex=450; map.getPane("labels").style.pointerEvents="none";
+labels.options.pane="labels"; labels.addTo(map);
+
+function setLayer(key){
+  layerKey=key; if(currentLayer) map.removeLayer(currentLayer);
+  const d=$("night").value||defaultNight();
+  currentLayer=new Fallback("",{templates:LAYERS[key].urls(d),maxNativeZoom:LAYERS[key].nativeZoom||8,maxZoom:11,tileSize:256,
+    attribution:'Imagen: <a href="https://earthdata.nasa.gov/gibs">NASA GIBS</a>, VIIRS'}).addTo(map);
+  currentLayer.bringToBack();
+  currentLayer.on("load",()=>{ if(!currentLayer._okCount) $("layernote").textContent="No se pudo cargar esta imagen. Revisa tu conexión o prueba otra capa o fecha."; });
+  document.querySelectorAll(".seg").forEach(b=>b.setAttribute("aria-pressed",b.dataset.layer===key));
+  $("night").style.display=key==="daily"?"":"none";
+  $("layernote").textContent=LAYERS[key].note;
+}
+function defaultNight(){const t=new Date(Date.now()-3*864e5);return t.toISOString().slice(0,10);}
+$("night").value=defaultNight(); $("night").max=defaultNight();
+document.querySelectorAll(".seg").forEach(b=>b.onclick=()=>setLayer(b.dataset.layer));
+$("night").onchange=()=>setLayer("daily");
+$("labels").onchange=e=>e.target.checked?labels.addTo(map):map.removeLayer(labels);
+
+// Oscurecer lo que está fuera del país y dibujar su borde
+(function(){
+  const polys=SHAPE.geometry.type==="Polygon"?[SHAPE.geometry.coordinates]:SHAPE.geometry.coordinates;
+  const holes=polys.map(p=>p[0].map(([x,y])=>[y,x]));
+  L.polygon([[[-89,-179],[-89,179],[89,179],[89,-179]],...holes],{stroke:false,fillColor:"#000",fillOpacity:0.5,interactive:false}).addTo(map);
+  L.polyline(holes.map(h=>[...h,h[0]]),{color:"#7FA2E0",weight:1.5,opacity:0.9,interactive:false}).addTo(map);
+})();
+
+const gCities=L.layerGroup().addTo(map), gProt=L.layerGroup().addTo(map), gSites=L.layerGroup().addTo(map);
+function pressColor(r){return r==null?"#3FC48F":r<0.5?"#3FC48F":r<2?"#F5A623":"#FF6B6B";}
+function drawMarkers(){
+  gCities.clearLayers(); gProt.clearLayers(); gSites.clearLayers();
+  const yr=year;
+  if(tab==="cities"||tab==="protected"){
+    items("cities").forEach(c=>{
+      const r=rad(c,yr), radius=r==null?6:Math.max(5,Math.min(22,3+2.6*Math.sqrt(r)));
+      const m=L.circleMarker([c.lat,c.lon],{radius,color:selected===c.id?"#fff":"#FFE2A8",weight:selected===c.id?3:1.5,fillColor:"#F5A623",
+        fillOpacity:tab==="cities"?0.55:0.2,opacity:tab==="cities"?1:0.4,interactive:tab==="cities"});
+      if(tab==="cities"){ m.bindTooltip(`${c.name}${r!=null?` · ${fmt(r)}`:""}`,{direction:"top"}); m.on("click",()=>select(c.id)); }
+      m.addTo(gCities);
+    });
+  }
+  if(tab==="protected"){
+    items("protected").forEach(p=>{
+      const r=rad(p,yr), col=pressColor(r), sel=selected===p.id;
+      let lyr;
+      if(p.geometry){ lyr=L.geoJSON(p.geometry,{style:{color:col,weight:sel?3:1.5,fillColor:col,fillOpacity:sel?0.3:0.15}}); }
+      else { lyr=L.circleMarker([p.lat,p.lon],{radius:sel?11:8,color:col,weight:2,dashArray:"3 3",fillColor:col,fillOpacity:0.2}); }
+      lyr.bindTooltip(`${p.name}${r!=null?` · ${fmt(r)}`:p.geometry?"":" (punto aproximado)"}`,{sticky:true});
+      lyr.on("click",()=>select(p.id)); lyr.addTo(gProt);
+    });
+  }
+  if(tab==="sites"){
+    items("sites").forEach(s=>{
+      const b=bortle(rad(s,yr)), col=!b?"#9FE8FF":b[0]<=3?"#9FE8FF":b[0]<=5?"#F5D06B":"#FF8A6B";
+      const icon=L.divIcon({className:"",html:`<div class="star-icon${selected===s.id?" sel":""}" style="color:${col}">★</div>`,iconSize:[28,28],iconAnchor:[14,14]});
+      L.marker([s.lat,s.lon],{icon,title:s.name,keyboard:true}).bindTooltip(s.name,{direction:"top",offset:[0,-10]}).on("click",()=>select(s.id)).addTo(gSites);
+    });
+  }
+}
+
+// ================= Panel =================
+function renderPanel(){
+  const list=items(tab), it=list.find(d=>d.id===selected), det=$("detail");
+  const ys=DATA?DATA.meta.years:null;
+  if(!it){
+    const intro={cities:"Elige una ciudad en el mapa o en la lista.",protected:"Elige un área protegida para ver cuánta luz artificial le llega.",
+      sites:"Las estrellas son posibles sitios de observación astronómica."}[tab];
+    if(DATA){
+      const tot=y=>DATA.cities.reduce((s,c)=>s+(rad(c,y)||0),0), t0=tot(ys[0]), t=tot(year);
+      det.innerHTML=`<h2>${CFG.name} en ${year}</h2><p class="sub">${intro}</p>
+       <div class="stats"><div class="stat hot"><b>${fmt(t)}</b><small>radiancia sumada de ciudades</small></div>
+       <div class="stat"><b>${t0>0?((t/t0-1)*100>=0?"+":"")+((t/t0-1)*100).toFixed(0)+" %":"—"}</b><small>desde ${ys[0]}</small></div>
+       <div class="stat"><b>${DATA.cities.length}</b><small>ciudades</small></div></div>`;
+    } else {
+      det.innerHTML=`<h2>${CFG.name}</h2><p class="sub">${intro}</p><div class="empty">La imagen satelital es real. Las cifras por lugar aparecerán cuando cargues el archivo JSON que genera el script con datos VIIRS. No se muestra ningún número inventado.</div>`;
+    }
+  } else {
+    const kind={cities:"Radiancia media del área urbana",protected:"Luz artificial dentro del área protegida",sites:it.note||"Sitio de observación"}[tab];
+    const coord=`${it.lat.toFixed(3)}, ${it.lon.toFixed(3)}`;
+    let body;
+    if(DATA){
+      const r=rad(it,year), r0=rad(it,ys[0]), b=bortle(r), ch=r0>0&&r!=null?(r/r0-1)*100:null;
+      body=`<div class="stats"><div class="stat hot"><b>${fmt(r)}</b><small>nW/cm²/sr en ${year}</small></div>
+        <div class="stat"><b>${ch==null?"—":(ch>=0?"+":"")+ch.toFixed(0)+" %"}</b><small>desde ${ys[0]}</small></div>
+        <div class="stat"><b>${b?"Bortle "+b[0]:"—"}</b><small>${b?b[1]+" (estimado)":""}</small></div></div>${chart(it)}`;
+    } else body=`<div class="empty">Sin cifras todavía. Carga el JSON real para ver la radiancia y su evolución.</div>`;
+    const approx=(!it.geometry&&tab==="protected")?" · punto aproximado":"";
+    det.innerHTML=`<h2>${it.name}</h2><p class="sub">${kind}<br>${coord}${approx}</p>${body}
+      <p style="margin:10px 0 0"><button class="btn" id="clear">Ver todo ${CFG.name}</button></p>`;
+    $("clear").onclick=()=>{selected=null;map.flyTo(CFG.center,CFG.zoom,{duration:.8});refresh();};
+  }
+  // lista
+  const sorted=[...list].sort((a,b)=>{ if(!DATA) return a.name.localeCompare(b.name,"es");
+    const ra=rad(a,year)??-1, rb=rad(b,year)??-1; return tab==="sites"?ra-rb:rb-ra; });
+  const max=DATA?Math.max(...list.map(d=>rad(d,year)||0),0.001):1;
+  const title=DATA?{cities:"Ciudades más iluminadas",protected:"Áreas con más luz artificial",sites:"Sitios más oscuros primero"}[tab]+` en ${year}`:"Lugares";
+  $("ranking").innerHTML=`<h3>${title}</h3><ul>${sorted.map(d=>`<li><button data-id="${d.id}" ${d.id===selected?'aria-current="true"':""}>
+    <span>${d.name}</span><span class="v">${DATA?fmt(rad(d,year)):""}</span>${DATA?`<span class="bar"><i style="width:${((rad(d,year)||0)/max*100).toFixed(1)}%"></i></span>`:""}</button></li>`).join("")}</ul>`;
+  $("ranking").querySelectorAll("button").forEach(b=>b.onclick=()=>select(b.dataset.id));
+}
+function chart(it){
+  const ys=DATA.meta.years, W=320,H=130,m={l:34,r:10,t:10,b:20};
+  const vals=ys.map(y=>rad(it,y)).filter(v=>v!=null); if(vals.length<2) return "";
+  const mx=Math.max(...vals)*1.1||1, x=y=>m.l+(y-ys[0])/(ys.at(-1)-ys[0]||1)*(W-m.l-m.r), yv=v=>H-m.b-(v/mx)*(H-m.t-m.b);
+  const pts=ys.filter(y=>rad(it,y)!=null).map(y=>`${x(y).toFixed(1)},${yv(rad(it,y)).toFixed(1)}`).join(" ");
+  const grid=[0,.5,1].map(f=>`<line x1="${m.l}" x2="${W-m.r}" y1="${yv(mx*f/1.1)}" y2="${yv(mx*f/1.1)}" stroke="var(--line)"/><text x="${m.l-4}" y="${yv(mx*f/1.1)+3}" text-anchor="end">${fmt(mx*f/1.1)}</text>`).join("");
+  const cy=rad(it,year);
+  return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Evolución por año">${grid}
+    <text x="${m.l}" y="${H-4}">${ys[0]}</text><text x="${W-m.r}" y="${H-4}" text-anchor="end">${ys.at(-1)}</text>
+    <polyline points="${pts}" fill="none" stroke="var(--sodium)" stroke-width="2.5"/>
+    ${cy!=null?`<circle cx="${x(year)}" cy="${yv(cy)}" r="5" fill="var(--sodium)" stroke="var(--surface)" stroke-width="2"/>`:""}</svg>`;
+}
+function select(id){
+  selected=id; const it=items(tab).find(d=>d.id===id); refresh();
+  if(it){ if(it.geometry){ map.flyToBounds(L.geoJSON(it.geometry).getBounds(),{padding:[40,40],duration:.8,maxZoom:10}); }
+    else map.flyTo([it.lat,it.lon],Math.max(map.getZoom(),tab==="cities"?9:9),{duration:.8}); }
+}
+function refresh(){ drawMarkers(); renderPanel(); }
+document.querySelectorAll(".tab").forEach(b=>b.onclick=()=>{tab=b.dataset.tab;selected=null;
+  document.querySelectorAll(".tab").forEach(x=>x.setAttribute("aria-selected",x===b));refresh();});
+
+// ================= Datos =================
+function banner(kind,text){const b=$("banner");b.className="banner "+kind;b.textContent=text;}
+function useData(d,origin){
+  if(!d.meta||!Array.isArray(d.meta.years)||!Array.isArray(d.cities)) throw new Error("falta meta.years o cities");
+  d.protected=d.protected||[]; d.sites=d.sites||[]; d.meta.years=d.meta.years.map(Number);
+  ["cities","protected","sites"].forEach(k=>d[k].forEach(it=>{const r={};Object.entries(it.radiance||{}).forEach(([y,v])=>r[+y]=v==null?null:+v);it.radiance=r;}));
+  if(d.meta.country && d.meta.country!==CFG.lsib) throw new Error(`este archivo es de ${d.meta.country}, no de ${CFG.name}`);
+  DATA=d; year=d.meta.years.at(-1); selected=null;
+  $("year").min=d.meta.years[0]; $("year").max=year; $("year").value=year; $("yearOut").textContent=year; $("timebar").classList.add("on");
+  banner("ok",`Datos reales ${origin}: ${d.meta.label||d.meta.source}, ${d.meta.years[0]}–${year}.`);
+  refresh();
+}
+$("year").oninput=e=>{year=+e.target.value;$("yearOut").textContent=year;refresh();};
+$("play").onclick=()=>{
+  if(timer){clearInterval(timer);timer=null;$("play").textContent="▶";return;}
+  const ys=DATA.meta.years; if(year===ys.at(-1)) year=ys[0]; $("play").textContent="❚❚";
+  const step=()=>{$("year").value=year;$("yearOut").textContent=year;refresh();};
+  step(); timer=setInterval(()=>{const i=ys.indexOf(year); if(i>=ys.length-1){$("play").click();return;} year=ys[i+1]; step();},900);
+};
+$("fileLabel").onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();$("file").click();}};
+$("file").onchange=async e=>{const f=e.target.files[0]; if(!f) return;
+  try{ useData(JSON.parse(await f.text()),"cargados desde archivo"); }catch(err){ banner("err",`No se pudo usar el archivo: ${err.message}.`); }
+  e.target.value=""; };
+// Enlaces
+CFG.links.filter(l=>l.url).forEach(l=>{const a=document.createElement("a");a.href=l.url;a.textContent=l.label;$("nav").appendChild(a);});
+
+// Inicio: intenta cargar data/<pais>_viirs.json automáticamente (funciona en GitHub Pages)
+banner("info","La imagen satelital es real (NASA). Aún no hay cifras: genera el JSON con exportar_viirs.py y colócalo en la carpeta data/ o cárgalo con el botón.");
+setLayer("bm2016"); refresh();
+fetch(`data/${CFG.id}_viirs.json`,{cache:"no-cache"}).then(r=>r.ok?r.json():null).then(d=>{ if(d) useData(d,"del sitio"); }).catch(()=>{});
+</script>
+</body>
+</html>

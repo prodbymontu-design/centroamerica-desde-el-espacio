@@ -1,0 +1,1 @@
+Coloca aquí honduras_viirs.json y el_salvador_viirs.json (los genera exportar_viirs.py).

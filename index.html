@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Centroamérica de noche: contaminación lumínica desde el espacio</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🌌</text></svg>">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=Figtree:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0B1428;--ink:#E6ECF5;--muted:#9AA8C0;--card:#121F3B;--line:#24365C;--sodium:#F5A623;color-scheme:dark;box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+*,*::before,*::after{box-sizing:inherit}
+body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 70% 0%,#1B2D57 0%,var(--bg) 60%);color:var(--ink);font-family:"Figtree","Segoe UI",system-ui,sans-serif;line-height:1.5}
+.wrap{max-width:1000px;margin:0 auto;padding:clamp(32px,8vw,90px) clamp(16px,4vw,32px)}
+h1{font-family:"Bricolage Grotesque","Segoe UI",sans-serif;font-size:clamp(2.4rem,7vw,4.6rem);line-height:.95;margin:0 0 16px;letter-spacing:-.03em}
+h1 span{color:var(--sodium)}
+p.lede{color:var(--muted);max-width:60ch;font-size:1.1rem;margin:0 0 40px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px}
+a.card{display:block;text-decoration:none;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:24px;transition:border-color .2s,transform .2s}
+a.card:hover{border-color:var(--sodium);transform:translateY(-2px)}
+a.card:focus-visible{outline:3px solid var(--sodium);outline-offset:3px}
+.card h2{font-family:"Bricolage Grotesque",sans-serif;font-size:1.7rem;margin:6px 0 6px}
+.card p{margin:0;color:var(--muted)}
+.card .k{font-size:2rem}
+footer{margin-top:48px;color:var(--muted);font-size:.88rem;max-width:70ch}
+@media (prefers-reduced-motion: reduce){a.card{transition:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Centroamérica <span>de noche</span></h1>
+  <p class="lede">Contaminación lumínica vista desde el espacio con imágenes de la NASA y datos del sensor VIIRS. Un proyecto para la Universidad Nacional Autónoma de Honduras.</p>
+  <div class="grid" id="grid">
+    <a class="card" href="honduras.html"><div class="k">🌃</div><h2>Honduras</h2><p>16 ciudades, 12 áreas protegidas y 6 sitios de observación.</p></a>
+    <a class="card" href="el_salvador.html"><div class="k">🌋</div><h2>El Salvador</h2><p>18 ciudades, 10 áreas protegidas y 7 sitios de observación.</p></a>
+    <a class="card" href="plataforma.html"><div class="k">🛰️</div><h2>Plataforma en vivo</h2><p>Riesgos, mar, ambiente, infraestructura y cielo con datos abiertos. No es un sistema oficial de alerta.</p></a>
+  </div>
+  <footer>Imágenes: NASA GIBS (VIIRS Black Marble). Nombres y carreteras: Esri, HERE, Garmin, © OpenStreetMap. Datos en vivo: USGS, Open-Meteo, NASA FIRMS, CelesTrak. Cifras: NOAA VIIRS DNB vía Google Earth Engine. Áreas protegidas: WDPA (UNEP-WCMC).</footer>
+</div>
+<script>
+// Pega aquí el enlace de tu mapa de estrellas para que aparezca como tercera tarjeta:
+const ASTRO_URL = "";
+if (ASTRO_URL) document.getElementById("grid").insertAdjacentHTML("beforeend",
+  `<a class="card" href="${ASTRO_URL}"><div class="k">✨</div><h2>Mapa de estrellas</h2><p>El cielo que todavía podemos ver.</p></a>`);
+</script>
+</body>
+</html>

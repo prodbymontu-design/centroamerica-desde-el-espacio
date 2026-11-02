@@ -1,0 +1,91 @@
+# Copia a data/ los datos que el navegador no puede leer directo (sin claves):
+#   - Ciclones del NHC, cada hora.
+#   - Elementos orbitales de la Estación Espacial (CelesTrak), cada 6 horas.
+#   - Hospitales y escuelas de OpenStreetMap, los lunes.
+# También se puede lanzar a mano: pestaña Actions → "Actualizar datos" → Run workflow.
+
+name: Actualizar datos
+
+on:
+  schedule:
+    - cron: "17 * * * *"    # NHC
+    - cron: "41 */6 * * *"  # TLE de la EEI
+    - cron: "23 7 * * 1"    # OSM (lunes 07:23 UTC)
+  workflow_dispatch:
+    inputs:
+      que:
+        description: "Qué actualizar"
+        type: choice
+        options: [todo, nhc, tle, osm]
+        default: todo
+
+permissions:
+  contents: write  # para guardar los archivos en data/
+  pages: write     # para pedir la reconstrucción de GitHub Pages
+
+concurrency:
+  group: actualizar-datos
+  cancel-in-progress: false
+
+jobs:
+  actualizar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Elegir qué toca en esta ejecución
+        id: plan
+        run: |
+          case "${{ github.event.schedule }}" in
+            "17 * * * *")   que=nhc ;;
+            "41 */6 * * *") que=tle ;;
+            "23 7 * * 1")   que=osm ;;
+            *)              que="${{ inputs.que || 'todo' }}" ;;
+          esac
+          echo "que=$que" >> "$GITHUB_OUTPUT"
+          echo "Esta ejecución actualiza: $que"
+
+      - name: Ciclones del NHC
+        if: steps.plan.outputs.que == 'nhc' || steps.plan.outputs.que == 'todo'
+        continue-on-error: true
+        run: python3 actualizar_datos.py nhc
+
+      - name: Elementos orbitales de la EEI
+        if: steps.plan.outputs.que == 'tle' || steps.plan.outputs.que == 'todo'
+        continue-on-error: true
+        run: python3 actualizar_datos.py tle
+
+      - name: Hospitales y escuelas (OpenStreetMap)
+        if: steps.plan.outputs.que == 'osm' || steps.plan.outputs.que == 'todo'
+        continue-on-error: true  # Overpass se satura a menudo; se conserva la copia anterior
+        run: python3 exportar_osm.py
+
+      - name: Guardar cambios
+        id: guardar
+        run: |
+          git add data/
+          if git diff --cached --quiet; then
+            echo "Sin cambios en data/."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "datos: actualizar ${{ steps.plan.outputs.que }} ($(date -u +%Y-%m-%dT%H:%MZ))"
+          git pull --rebase --quiet
+          git push
+          echo "guardado=si" >> "$GITHUB_OUTPUT"
+
+      # Un push hecho con GITHUB_TOKEN puede no reconstruir Pages por sí solo;
+      # se pide la reconstrucción explícitamente (sirve con "Deploy from a branch").
+      - name: Reconstruir GitHub Pages
+        if: steps.guardar.outputs.guardado == 'si'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X POST "repos/${{ github.repository }}/pages/builds" --silent && echo "Reconstrucción pedida."
+
+      - name: Avisar si alguna fuente falló
+        if: contains(join(steps.*.outcome, ','), 'failure')
+        run: |
+          echo "::warning::Alguna fuente falló; se conservaron las copias anteriores. Revisa los pasos marcados."

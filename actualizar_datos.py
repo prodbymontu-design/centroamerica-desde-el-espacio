@@ -1,0 +1,124 @@
+"""
+Centroamérica desde el espacio: copia de datos que el navegador no puede leer directo
+===================================================================================
+
+Guarda en `data/` lo que plataforma.html prefiere leer del propio sitio:
+
+  nhc  → data/nhc_current.json  Ciclones activos del NHC (su servidor no permite CORS).
+  tle  → data/iss_tle.txt       Elementos orbitales de la Estación Espacial (CelesTrak).
+
+Lo ejecuta la tarea de GitHub Actions (.github/workflows/actualizar-datos.yml), pero
+también funciona a mano, sin claves ni dependencias:
+  python actualizar_datos.py          # ambas
+  python actualizar_datos.py nhc      # solo una (nhc o tle)
+
+Nunca escribe datos dudosos: si la respuesta no tiene la forma esperada, deja el
+archivo anterior como estaba y termina con error, para que la tarea lo muestre.
+"""
+
+import calendar
+import json
+import pathlib
+import sys
+import time
+import urllib.error
+import urllib.request
+
+NHC_URL = "https://www.nhc.noaa.gov/CurrentStorms.json"
+TLE_URL = "https://celestrak.org/NORAD/elements/gp.php?CATNR=25544&FORMAT=TLE"
+ISS_NORAD = "25544"
+# Si los ciclones no cambian, solo se reescribe la copia cada tanto, para que la
+# página pueda distinguir "sin ciclones" de "la copia dejó de actualizarse".
+NHC_REFRESCO_S = 6 * 3600
+SALIDA = pathlib.Path(__file__).parent / "data"
+AGENTE = {"User-Agent": "centroamerica-desde-el-espacio (UNAH)"}
+
+
+class DatoInvalido(Exception):
+    pass
+
+
+def bajar(url: str) -> str:
+    req = urllib.request.Request(url, headers=AGENTE)
+    with urllib.request.urlopen(req, timeout=60) as r:
+        return r.read().decode("utf-8")
+
+
+def ahora_utc() -> str:
+    return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+
+
+def nhc() -> str:
+    datos = json.loads(bajar(NHC_URL))
+    tormentas = datos.get("activeStorms") if isinstance(datos, dict) else None
+    if not isinstance(tormentas, list):
+        raise DatoInvalido("CurrentStorms.json no trae la lista activeStorms")
+    ruta = SALIDA / "nhc_current.json"
+    try:
+        previo = json.loads(ruta.read_text(encoding="utf-8"))
+        edad = time.time() - calendar.timegm(time.strptime(previo["copiado_utc"], "%Y-%m-%dT%H:%M:%SZ"))
+        if previo.get("activeStorms") == tormentas and edad < NHC_REFRESCO_S:
+            return f"sin cambios ({len(tormentas)} ciclón(es) activo(s)); copia de hace {edad / 3600:.1f} h"
+    except (OSError, ValueError, KeyError, TypeError):
+        pass  # no hay copia previa válida: se escribe una nueva
+    salida = {
+        "fuente": "NOAA National Hurricane Center, CurrentStorms.json (dominio público)",
+        "copiado_utc": ahora_utc(),
+        "activeStorms": tormentas,
+    }
+    ruta.write_text(json.dumps(salida, ensure_ascii=False, indent=1), encoding="utf-8")
+    return f"{len(tormentas)} ciclón(es) activo(s) → {ruta.name}"
+
+
+def suma_tle(linea: str) -> int:
+    return sum(int(c) if c.isdigit() else c == "-" for c in linea[:68]) % 10
+
+
+def tle() -> str:
+    lineas = [l.rstrip() for l in bajar(TLE_URL).splitlines() if l.strip()]
+    if len(lineas) != 3:
+        raise DatoInvalido(f"CelesTrak devolvió {len(lineas)} líneas en vez de 3: {lineas[:1]}")
+    _, l1, l2 = lineas
+    if not (l1.startswith(f"1 {ISS_NORAD}") and l2.startswith(f"2 {ISS_NORAD}")):
+        raise DatoInvalido("las líneas no corresponden a la Estación Espacial (NORAD 25544)")
+    for l in (l1, l2):
+        if len(l) != 69 or suma_tle(l) != int(l[68]):
+            raise DatoInvalido(f"suma de control incorrecta en la línea {l[0]}")
+    ruta = SALIDA / "iss_tle.txt"
+    texto = "\n".join(lineas) + "\n"
+    if ruta.exists() and ruta.read_text(encoding="utf-8") == texto:
+        return "sin cambios"
+    ruta.write_text(texto, encoding="utf-8")
+    return f"época {l1[18:32].strip()} → {ruta.name}"
+
+
+TAREAS = {"nhc": nhc, "tle": tle}
+
+
+def main() -> int:
+    SALIDA.mkdir(exist_ok=True)
+    pedidas = sys.argv[1:] or list(TAREAS)
+    if any(p not in TAREAS for p in pedidas):
+        print(f"Tareas válidas: {', '.join(TAREAS)}")
+        return 2
+    fallos = 0
+    for nombre in pedidas:
+        try:
+            print(f"{nombre}: {TAREAS[nombre]()}")
+        except urllib.error.HTTPError as e:
+            print(f"{nombre}: el servidor respondió {e.code}. Se conserva la copia anterior.")
+            fallos += 1
+        except urllib.error.URLError as e:
+            print(f"{nombre}: no se pudo conectar ({e.reason}). Se conserva la copia anterior.")
+            fallos += 1
+        except (TimeoutError, OSError):
+            print(f"{nombre}: el servidor tardó demasiado. Se conserva la copia anterior.")
+            fallos += 1
+        except (DatoInvalido, json.JSONDecodeError, UnicodeDecodeError) as e:
+            print(f"{nombre}: respuesta inesperada ({e}). Se conserva la copia anterior.")
+            fallos += 1
+    return 1 if fallos else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
