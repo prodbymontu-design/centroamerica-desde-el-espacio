@@ -13,24 +13,27 @@ Mapas de contaminación lumínica de Honduras y El Salvador con imagen nocturna 
 - `build.mjs` y `package.json`: arman `dist/`, lo único que se publica.
 - `.github/workflows/actualizar-datos.yml`: tarea de GitHub Actions que ejecuta esos dos scripts sola (ver sección 4).
 
-## 1. Publicar en Cloudflare Pages (gratis, con el código privado)
+## 1. Publicar en Cloudflare (gratis, con el código privado)
 
-El repositorio es privado. Cloudflare Pages lo lee y publica solo la carpeta `dist/`, que arma `build.mjs`:
+Sitio publicado: https://centroamerica-desde-el-espacio.prodbymontu.workers.dev/
+
+El repositorio es privado. Cloudflare Workers lo lee, ejecuta `npm run build` y publica **solo** la carpeta `dist/`, porque así lo indica `wrangler.jsonc`. Esa carpeta la arma `build.mjs`:
 
 - Copia las cuatro páginas y los datos de `data/`, con HTML, CSS y JavaScript comprimidos.
 - No publica los scripts de Python, la tarea de GitHub Actions, el README ni la licencia.
 
-Configuración en Cloudflare (Workers & Pages → Create → Pages → Connect to Git):
+**No borres `wrangler.jsonc`.** Sin ese archivo, Cloudflare sube la carpeta entera y cualquiera puede descargar los scripts.
+
+Configuración en Cloudflare (Workers & Pages → el proyecto → Settings → Build):
 
 | Campo | Valor |
 |---|---|
-| Repositorio | `centroamerica-desde-el-espacio` |
-| Rama de producción | `main` |
-| Framework preset | None |
+| Repositorio | `centroamerica-desde-el-espacio`, rama `main` |
 | Build command | `npm run build` |
-| Build output directory | `dist` |
+| Deploy command | `npx wrangler deploy` |
+| Root directory | `/` |
 
-Cada cambio en `main`, incluidos los de la tarea automática, publica de nuevo el sitio. El plan gratis permite 500 publicaciones al mes; la tarea solo guarda cuando un dato cambió, lo que normalmente da entre 250 y 400 al mes. Con un ciclón activo muchos días seguidos podría acercarse al límite: si se pasa, el sitio sigue en línea con la última versión publicada.
+Cada cambio en `main`, incluidos los de la tarea automática, publica de nuevo el sitio. El plan gratis de Workers Builds da 3000 minutos de compilación al mes. Cada publicación tarda menos de un minuto y la tarea solo guarda cuando un dato cambió (normalmente entre 250 y 400 veces al mes), así que sobra margen. Si alguna vez se pasara, el sitio sigue en línea con la última versión publicada.
 
 Para ver la versión publicada en tu Mac: `npm install`, luego `npm run build`, y abre `dist/` con un servidor local.
 
