@@ -10,16 +10,35 @@ Mapas de contaminación lumínica de Honduras y El Salvador con imagen nocturna 
 - `data/`: aquí van los JSON con datos reales. Los mapas los cargan solos.
 - `exportar_viirs.py`: genera esos JSON con Google Earth Engine.
 - `actualizar_datos.py` y `exportar_osm.py`: copian a `data/` los ciclones del NHC, la órbita de la Estación Espacial y los hospitales y escuelas de OSM.
+- `build.mjs` y `package.json`: arman `dist/`, lo único que se publica.
 - `.github/workflows/actualizar-datos.yml`: tarea de GitHub Actions que ejecuta esos dos scripts sola (ver sección 4).
 
-## 1. Publicar en GitHub Pages (gratis)
+## 1. Publicar en Cloudflare Pages (gratis, con el código privado)
 
-1. Crea un repositorio público en GitHub, por ejemplo `centroamerica-de-noche`.
-2. Sube todos los archivos de esta carpeta, respetando la carpeta `data/`.
-3. En el repositorio: Settings → Pages → Source: “Deploy from a branch”, rama `main`, carpeta `/ (root)`.
-4. En uno o dos minutos tendrás tu sitio en `https://TU-USUARIO.github.io/centroamerica-de-noche/`.
+El repositorio es privado. Cloudflare Pages lo lee y publica solo la carpeta `dist/`, que arma `build.mjs`:
+
+- Copia las cuatro páginas y los datos de `data/`, con HTML, CSS y JavaScript comprimidos.
+- No publica los scripts de Python, la tarea de GitHub Actions, el README ni la licencia.
+
+Configuración en Cloudflare (Workers & Pages → Create → Pages → Connect to Git):
+
+| Campo | Valor |
+|---|---|
+| Repositorio | `centroamerica-desde-el-espacio` |
+| Rama de producción | `main` |
+| Framework preset | None |
+| Build command | `npm run build` |
+| Build output directory | `dist` |
+
+Cada cambio en `main`, incluidos los de la tarea automática, publica de nuevo el sitio. El plan gratis permite 500 publicaciones al mes; la tarea solo guarda cuando un dato cambió, lo que normalmente da entre 250 y 400 al mes. Con un ciclón activo muchos días seguidos podría acercarse al límite: si se pasa, el sitio sigue en línea con la última versión publicada.
+
+Para ver la versión publicada en tu Mac: `npm install`, luego `npm run build`, y abre `dist/` con un servidor local.
 
 Si abres los archivos con doble clic desde tu computadora, el mapa funciona, pero no carga la carpeta `data/` automáticamente (el navegador lo bloquea). En ese caso usa el botón “Cargar datos reales (JSON)”.
+
+## Derechos
+
+© 2026 Iso Corporations. Todos los derechos reservados (ver `LICENSE`). Ten en cuenta que ningún sitio web puede ocultar su HTML y JavaScript a quien lo visita: la compresión lo hace difícil de leer y copiar, y el aviso legal da base para reclamar, pero no lo vuelven imposible.
 
 ## 2. Generar las cifras reales
 
@@ -50,12 +69,12 @@ Al subir la carpeta `.github/` al repositorio, GitHub ejecuta sola la tarea "Act
 - Primera vez: pestaña **Actions** → "Actualizar datos" → **Run workflow** (opción `todo`). Así no esperas al primer horario.
 - Si una fuente falla, la tarea conserva la copia anterior y marca el paso con un aviso. Nunca escribe datos con forma inesperada.
 - Solo guarda cambios cuando algo cambió. La copia del NHC se renueva al menos cada 6 h aunque no haya ciclones; si la página encuentra una copia de más de 12 h, avisa que puede estar desactualizada en lugar de decir "sin ciclones".
-- Después de guardar, la tarea pide a GitHub reconstruir Pages.
+- Cada cambio guardado hace que Cloudflare Pages publique de nuevo el sitio.
 
 Si algo no funciona:
 
-- Error 403 al guardar: Settings → Actions → General → Workflow permissions → "Read and write permissions".
-- GitHub pausa las tareas programadas de un repositorio público tras 60 días sin actividad. Si la ves pausada, actívala de nuevo en la pestaña Actions.
+- Error 403 al guardar: Settings → Actions → General → Workflow permissions → "Read and write permissions" (ya quedó activado).
+- El repositorio privado usa minutos de GitHub Actions: el plan gratis trae 2000 al mes y esta tarea gasta unos 850 (unas 850 ejecuciones al mes; GitHub cobra cada una como un minuto mínimo). Revísalo en Settings → Billing.
 - Los horarios de GitHub pueden retrasarse varios minutos en horas de mucha carga.
 
 Para correrlo en tu Mac: `python3 actualizar_datos.py` (o `nhc` / `tle` para uno solo).

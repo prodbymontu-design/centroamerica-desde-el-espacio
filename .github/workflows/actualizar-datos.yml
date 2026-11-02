@@ -20,8 +20,7 @@ on:
         default: todo
 
 permissions:
-  contents: write  # para guardar los archivos en data/
-  pages: write     # para pedir la reconstrucción de GitHub Pages
+  contents: write  # para guardar los archivos en data/ (Cloudflare Pages publica cada cambio)
 
 concurrency:
   group: actualizar-datos
@@ -62,7 +61,6 @@ jobs:
         run: python3 exportar_osm.py
 
       - name: Guardar cambios
-        id: guardar
         run: |
           git add data/
           if git diff --cached --quiet; then
@@ -74,16 +72,6 @@ jobs:
           git commit -m "datos: actualizar ${{ steps.plan.outputs.que }} ($(date -u +%Y-%m-%dT%H:%MZ))"
           git pull --rebase --quiet
           git push
-          echo "guardado=si" >> "$GITHUB_OUTPUT"
-
-      # Un push hecho con GITHUB_TOKEN puede no reconstruir Pages por sí solo;
-      # se pide la reconstrucción explícitamente (sirve con "Deploy from a branch").
-      - name: Reconstruir GitHub Pages
-        if: steps.guardar.outputs.guardado == 'si'
-        continue-on-error: true
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh api -X POST "repos/${{ github.repository }}/pages/builds" --silent && echo "Reconstrucción pedida."
 
       - name: Avisar si alguna fuente falló
         if: contains(join(steps.*.outcome, ','), 'failure')
