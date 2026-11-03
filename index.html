@@ -3,47 +3,123 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Centroamérica desde el espacio: contaminación lumínica, riesgos y cielo</title>
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🌌</text></svg>">
-<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=Figtree:wght@400;500;600&display=swap" rel="stylesheet">
+<title>Centroamérica desde el espacio</title>
+<meta name="description" content="Honduras y El Salvador medidos noche por noche con satélites de la NASA: luz nocturna, inundaciones, lagos y riesgo, con datos abiertos y cada fuente citada.">
+<link rel="canonical" href="https://centroamerica-desde-el-espacio.prodbymontu.workers.dev/">
+<meta property="og:title" content="Centroamérica desde el espacio">
+<meta property="og:description" content="Honduras y El Salvador medidos noche por noche con satélites de la NASA.">
+<meta property="og:image" content="https://centroamerica-desde-el-espacio.prodbymontu.workers.dev/img/noche-hn-sv-1200.jpg">
+<meta property="og:type" content="website">
+<meta name="theme-color" content="#04060A">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%2304060A'/><circle cx='12' cy='13' r='3' fill='%23F2B045'/><circle cx='20' cy='20' r='2' fill='%23F2B045'/></svg>">
+<link rel="preload" as="image" href="img/noche-hn-sv-2400.jpg" imagesrcset="img/noche-hn-sv-1200.jpg 1200w, img/noche-hn-sv-2400.jpg 2400w" imagesizes="(max-width:719px) 250vw, 100vw" fetchpriority="high">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="atlas.css">
 <style>
-:root{--bg:#0B1428;--ink:#E6ECF5;--muted:#9AA8C0;--card:#121F3B;--line:#24365C;--sodium:#F5A623;color-scheme:dark;box-sizing:border-box;
-  padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
-*,*::before,*::after{box-sizing:inherit}
-body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 70% 0%,#1B2D57 0%,var(--bg) 60%);color:var(--ink);font-family:"Figtree","Segoe UI",system-ui,sans-serif;line-height:1.5}
-.wrap{max-width:1000px;margin:0 auto;padding:clamp(32px,8vw,90px) clamp(16px,4vw,32px)}
-h1{font-family:"Bricolage Grotesque","Segoe UI",sans-serif;font-size:clamp(2.4rem,7vw,4.6rem);line-height:.95;margin:0 0 16px;letter-spacing:-.03em}
-h1 span{color:var(--sodium)}
-p.lede{color:var(--muted);max-width:60ch;font-size:1.1rem;margin:0 0 40px}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px}
-a.card{display:block;text-decoration:none;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:24px;transition:border-color .2s,transform .2s}
-a.card:hover{border-color:var(--sodium);transform:translateY(-2px)}
-a.card:focus-visible{outline:3px solid var(--sodium);outline-offset:3px}
-.card h2{font-family:"Bricolage Grotesque",sans-serif;font-size:1.7rem;margin:6px 0 6px}
-.card p{margin:0;color:var(--muted)}
-.card .k{font-size:2rem}
-footer{margin-top:48px;color:var(--muted);font-size:.88rem;max-width:70ch}
-@media (prefers-reduced-motion: reduce){a.card{transition:none}}
+/* Portada: la imagen nocturna a sangre; el titular vive en la oscuridad de La Mosquitia. */
+.hero .nav{position:relative;z-index:2}
+.hero .nav a{color:var(--sobre-noche-tenue)} .hero .nav a:hover,.hero .nav .marca{color:var(--sobre-noche)}
+.marco{position:relative}
+.vista{position:relative;aspect-ratio:48/25;overflow:hidden}
+/* El lienzo tiene la proporción exacta de la imagen: las etiquetas en % caen sobre su ciudad. */
+.lienzo{position:absolute;inset:0}
+.lienzo img{width:100%;height:100%}
+.ciudad{position:absolute;transform:translate(-5px,-50%);display:flex;gap:8px;align-items:center;font-size:clamp(.75rem,1.1vw,.9rem);color:var(--sobre-noche);white-space:nowrap;text-shadow:0 1px 3px #000}
+.ciudad::before{content:"";width:6px;height:6px;border-radius:50%;border:1.5px solid var(--sobre-noche);flex:none}
+.portada{position:absolute;left:61%;top:30%;width:36%;max-width:34rem}
+/* «Centroamérica» tiene que caber en el 36 % del ancho: el titular escala con la imagen, no con la pantalla */
+.portada .titular{font-size:clamp(2.4rem,4.3vw,5.2rem)}
+.portada p{color:var(--sobre-noche-tenue);font-size:clamp(1rem,1.4vw,1.25rem);margin-top:.8em;max-width:30ch}
+.credito{position:absolute;left:clamp(16px,4vw,48px);bottom:14px;font-size:.75rem;color:var(--sobre-noche-tenue)}
+@media (max-width:719px){
+  .vista{aspect-ratio:4/5}
+  .lienzo{left:50%;right:auto;width:auto;aspect-ratio:48/25;transform:translateX(-40%)}
+  .ciudad.ss{display:none}
+  .portada{position:static;width:auto;padding:24px clamp(16px,4vw,48px) 40px}
+  .portada .titular{font-size:clamp(2.4rem,11vw,3.4rem)}
+}
+section{margin-top:clamp(56px,8vw,96px)}
+.explorar{margin:0;padding:0;list-style:none;display:grid;gap:22px}
+.explorar a{font-weight:700;font-size:1.125rem}
+.explorar p{margin:2px 0 0;color:var(--tenue);font-size:.9375rem}
 </style>
 </head>
 <body>
-<div class="wrap">
-  <h1>Centroamérica <span>desde el espacio</span></h1>
-  <p class="lede">Contaminación lumínica, riesgos naturales, ambiente y cielo de Honduras y El Salvador vistos desde el espacio, con datos abiertos de la NASA, la NOAA y Copernicus. Un proyecto para la Universidad Nacional Autónoma de Honduras.</p>
-  <div class="grid" id="grid">
-    <a class="card" href="honduras.html"><div class="k">🌃</div><h2>Honduras</h2><p>16 ciudades, 73 áreas protegidas y 6 sitios de observación, con cifras de 2014 a 2025.</p></a>
-    <a class="card" href="el_salvador.html"><div class="k">🌋</div><h2>El Salvador</h2><p>18 ciudades, 39 áreas protegidas y 7 sitios de observación, con cifras de 2014 a 2025.</p></a>
-    <a class="card" href="plataforma.html"><div class="k">🛰️</div><h2>Plataforma en vivo</h2><p>Riesgos, mar, ambiente, infraestructura y cielo con datos abiertos. No es un sistema oficial de alerta.</p></a>
-    <a class="card" href="valle-sula.html"><div class="k">🌀</div><h2>Eta e Iota: lo que el satélite pudo ver</h2><p>Noche por noche y municipio por municipio, y lo que las nubes no dejaron ver.</p></a>
-    <a class="card" href="municipios.html"><div class="k">📍</div><h2>Mi municipio hoy</h2><p>Lluvia de mañana, población, escuelas y salud de cada municipio, cada dato con su fuente.</p></a>
+<header class="placa hero">
+  <nav class="nav ancho" aria-label="Sitio">
+    <a class="marca" href="./" aria-current="page">Centroamérica desde el espacio</a>
+    <a href="valle-sula.html">Eta e Iota</a>
+    <a href="plataforma.html">Plataforma</a>
+    <a href="municipios.html">Mi municipio</a>
+  </nav>
+  <div class="marco">
+    <div class="vista">
+    <div class="lienzo">
+      <img src="img/noche-hn-sv-2400.jpg" srcset="img/noche-hn-sv-1200.jpg 1200w, img/noche-hn-sv-2400.jpg 2400w" sizes="(max-width:719px) 250vw, 100vw"
+           width="2400" height="1250" fetchpriority="high"
+           alt="Honduras y El Salvador de noche vistos desde el espacio: brillan San Pedro Sula, Tegucigalpa y San Salvador; La Mosquitia, al este, está casi a oscuras.">
+      <span class="ciudad" style="left:31.1%;top:28.9%">San Pedro Sula</span>
+      <span class="ciudad" style="left:42.3%;top:66.3%">Tegucigalpa</span>
+      <span class="ciudad ss" style="left:15.1%;top:76.3%">San Salvador</span>
+    </div>
+    <p class="credito">Luz de noche en 2016. NASA Black Marble (VIIRS), vía NASA GIBS.</p>
+    </div>
+    <div class="portada">
+      <h1 class="titular">Centroamérica desde el espacio</h1>
+      <p>Honduras y El Salvador, medidos noche por noche con satélites de la NASA.</p>
+    </div>
   </div>
-  <footer>Imágenes: NASA GIBS (VIIRS Black Marble). Nombres y carreteras: Esri, HERE, Garmin, © OpenStreetMap. Datos en vivo: USGS, Open-Meteo, NASA FIRMS, NOAA Coral Reef Watch, NASA SEDAC, CelesTrak. Cifras: NOAA VIIRS DNB vía Google Earth Engine. Áreas protegidas: WDPA (UNEP-WCMC).<br>© 2026 Iso Corporations. Todos los derechos reservados. Prohibida la copia o reutilización del código y el diseño sin autorización escrita. Los datos pertenecen a sus fuentes, citadas en cada página.</footer>
-</div>
+</header>
+
+<main class="col">
+  <section aria-labelledby="h-hallazgos">
+    <h2 id="h-hallazgos">Lo que encontramos</h2>
+    <ul class="hallazgos">
+      <li class="hallazgo">
+        <span class="cifra perdida">37&nbsp;%</span>
+        <p>de su luz normal tenía La Lima la primera noche que el satélite pudo verla tras el huracán Eta, el 8 de noviembre de 2020. <a href="valle-sula.html">Eta e Iota: lo que el satélite pudo ver</a></p>
+        <p class="nota">NASA Black Marble (VNP46A2). Noche parcialmente despejada; su rango normal es del 71 al 145 %.</p>
+      </li>
+      <li class="hallazgo">
+        <span class="cifra agua">2,8&nbsp;m</span>
+        <p>bajó el Lago de Yojoa entre noviembre de 2023 y julio de 2024, durante la sequía de El Niño. <a href="plataforma.html#v=14.87,-87.99,11&amp;c=roads,names">Nivel de lagos en la plataforma</a></p>
+        <p class="nota">Satélite SWOT (NASA y CNES), producto provisional.</p>
+      </li>
+      <li class="hallazgo">
+        <span class="cifra luz">+12&nbsp;%</span>
+        <p>creció la luz de noche de las 16 ciudades principales de Honduras entre 2014 y 2025. <a href="honduras.html">Honduras de noche</a></p>
+        <p class="nota">NOAA VIIRS, mediana anual, vía Google Earth Engine.</p>
+      </li>
+    </ul>
+  </section>
+
+  <section aria-labelledby="h-explorar">
+    <h2 id="h-explorar">Explorar</h2>
+    <ul class="explorar" id="explorar">
+      <li><a href="plataforma.html">Plataforma en vivo</a><p>Incendios, sismos, lluvia, ríos, inundaciones, lagos y cielo, con la fuente de cada dato.</p></li>
+      <li><a href="municipios.html">Mi municipio hoy</a><p>Lluvia de mañana, población, escuelas y salud de cada municipio de Honduras y distrito de El Salvador.</p></li>
+      <li><a href="honduras.html">Honduras de noche</a><p>Luz de 16 ciudades, 73 áreas protegidas y 6 sitios para ver estrellas, de 2014 a 2025.</p></li>
+      <li><a href="el_salvador.html">El Salvador de noche</a><p>Luz de 18 ciudades, 39 áreas protegidas y 7 sitios para ver estrellas, de 2014 a 2025.</p></li>
+    </ul>
+  </section>
+
+  <section>
+    <p class="aviso">Esto no es un sistema oficial de alerta. En una emergencia, sigue a <a href="https://copeco.gob.hn/" rel="noopener">COPECO</a> en Honduras o a <a href="https://www.proteccioncivil.gob.sv/" rel="noopener">Protección Civil</a> en El Salvador.</p>
+  </section>
+</main>
+
+<footer class="pie">
+  <div class="col">
+    <p>Un proyecto para la Universidad Nacional Autónoma de Honduras. Imágenes: NASA GIBS (VIIRS Black Marble). Mapas: Esri, HERE, Garmin, © OpenStreetMap. Datos: NASA (Black Marble, SWOT, OPERA, FIRMS), NOAA, USGS, Open-Meteo, Copernicus, WorldPop, geoBoundaries, CelesTrak. Cifras de luz: NOAA VIIRS vía Google Earth Engine.</p>
+    <p>© 2026 Iso Corporations. Todos los derechos reservados. Prohibida la copia o reutilización del código y el diseño sin autorización escrita. Los datos pertenecen a sus fuentes, citadas en cada página.</p>
+  </div>
+</footer>
 <script>
-// Pega aquí el enlace de tu mapa de estrellas para que aparezca como tercera tarjeta:
+// Enlace al mapa de estrellas (otro proyecto); si se deja vacío, no aparece.
 const ASTRO_URL = "https://astromap-green.vercel.app";
-if (ASTRO_URL) document.getElementById("grid").insertAdjacentHTML("beforeend",
-  `<a class="card" href="${ASTRO_URL}"><div class="k">✨</div><h2>Mapa de estrellas</h2><p>El cielo que todavía podemos ver.</p></a>`);
+if (ASTRO_URL) document.getElementById("explorar").insertAdjacentHTML("beforeend",
+  `<li><a href="${ASTRO_URL}">Mapa de estrellas</a><p>El cielo que todavía se puede ver desde cada lugar.</p></li>`);
 </script>
 </body>
 </html>

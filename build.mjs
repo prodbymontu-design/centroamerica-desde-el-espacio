@@ -10,7 +10,9 @@ import { cp, mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 const SALIDA = "dist";
 const PAGINAS = ["index.html", "honduras.html", "el_salvador.html", "plataforma.html", "valle-sula.html", "municipios.html"];
 // Hojas de estilo y scripts compartidos por varias páginas (se publican comprimidos).
-const RECURSOS = ["comun.css", "herramientas.js"];
+const RECURSOS = ["comun.css", "atlas.css", "herramientas.js"];
+// Imágenes propias del sitio (ya optimizadas): se copian tal cual.
+const IMAGENES = "img";
 const SOLO_DATOS = /\.(json|geojson|txt|png)$/;
 const NO_PUBLICAR = new Set(["LEEME.txt"]);
 
@@ -42,6 +44,11 @@ for (const recurso of RECURSOS) {
   await writeFile(`${SALIDA}/${recurso}`, comprimido);
   console.log(`${recurso}: ${texto.length} → ${comprimido.length} bytes`);
 }
+
+try {
+  await cp(IMAGENES, `${SALIDA}/${IMAGENES}`, { recursive: true });
+  console.log(`${IMAGENES}/: ${(await readdir(IMAGENES)).join(", ")}`);
+} catch { /* sin carpeta de imágenes */ }
 
 const datos = (await readdir("data")).filter((f) => SOLO_DATOS.test(f) && !NO_PUBLICAR.has(f));
 for (const archivo of datos) await cp(`data/${archivo}`, `${SALIDA}/data/${archivo}`);

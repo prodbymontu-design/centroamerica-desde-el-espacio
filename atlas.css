@@ -1,0 +1,78 @@
+/* Sistema «Atlas nocturno» (DESIGN.md): index.html y valle-sula.html.
+   Color = dato: sodio = luz medida, agua = agua, pérdida = por debajo de lo normal. */
+:root{
+  --fondo:#F3F5F7; --tinta:#11161C; --tenue:#56606B; --linea:#D5DBE1;
+  --noche:#04060A; --sobre-noche:#EEF1F5; --sobre-noche-tenue:#B4BDC8;
+  --sodio:#F2B045; --agua:#3B7DD8; --perdida:#C23B2A; --normal:#C9CED6;
+  /* Mismos datos como texto sobre fondo claro: el ámbar puro no llega a 3:1 */
+  --sodio-texto:#9A5F00; --agua-texto:#2A62B0;
+  --r-sm:4px; --r-md:10px;
+  --sombra-1:0 1px 2px rgb(0 0 0 / .12); --sombra-2:0 6px 24px rgb(0 0 0 / .35);
+  --familia:"Public Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --medida:64ch;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --fondo:#0E1116; --tinta:#E8ECF1; --tenue:#9AA4AF; --linea:#262D36; --normal:#3A424D; --perdida:#E5634F;
+  --sodio-texto:#F2B045; --agua-texto:#7FB0F0; color-scheme:dark;}}
+:root[data-theme="dark"]{--fondo:#0E1116; --tinta:#E8ECF1; --tenue:#9AA4AF; --linea:#262D36; --normal:#3A424D; --perdida:#E5634F;
+  --sodio-texto:#F2B045; --agua-texto:#7FB0F0; color-scheme:dark;}
+
+*,*::before,*::after{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--fondo);color:var(--tinta);font:400 1.0625rem/1.6 var(--familia);font-variant-numeric:tabular-nums}
+img{display:block;max-width:100%}
+a{color:inherit;text-decoration-thickness:1px;text-underline-offset:.2em}
+a:hover{text-decoration-thickness:2px}
+/* Foco: ámbar oscuro sobre fondo claro (4,8:1); ámbar puro sobre las imágenes oscuras */
+:focus-visible{outline:3px solid var(--sodio-texto);outline-offset:3px;border-radius:2px}
+.placa :focus-visible{outline-color:var(--sodio)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+/* Columna de lectura; imágenes y mapas la rompen a todo el ancho */
+.col{max-width:calc(var(--medida) + 2 * clamp(16px,4vw,48px));padding-inline:clamp(16px,4vw,48px);margin-inline:auto}
+.ancho{max-width:1440px;padding-inline:clamp(16px,4vw,48px);margin-inline:auto}
+
+/* Navegación mínima */
+.nav{display:flex;flex-wrap:wrap;gap:4px 20px;align-items:center;padding-block:14px;font-size:.875rem}
+.nav a{display:inline-flex;align-items:center;min-height:44px;text-decoration:none;color:var(--tenue)}
+.nav a:hover,.nav a[aria-current="page"]{color:var(--tinta)}
+.nav .marca{color:var(--tinta);font-weight:700;margin-right:auto}
+@media (max-width:719px){.nav .marca{flex-basis:100%;min-height:36px}}
+
+/* Tipografía */
+h1,h2,h3{margin:0;line-height:1.05;letter-spacing:-.02em}
+.titular{font-size:clamp(2.6rem,7vw,5.2rem);font-weight:800;letter-spacing:-.03em;line-height:.98}
+h2{font-size:1.5rem;font-weight:700;margin-bottom:.5em}
+p{margin:0 0 1em}
+.nota{font-size:.875rem;color:var(--tenue)}
+.cifra{font-size:clamp(2.4rem,5vw,3.6rem);font-weight:700;line-height:1;letter-spacing:-.02em;white-space:nowrap}
+.luz{color:var(--sodio-texto)} .agua{color:var(--agua-texto)} .perdida{color:var(--perdida)}
+
+/* Imagen satelital a sangre */
+.placa{position:relative;background:var(--noche);color:var(--sobre-noche);overflow:hidden}
+
+/* Hallazgos: cifra a la izquierda, frase a la derecha; sin cajas */
+.hallazgos{display:grid;gap:clamp(28px,5vw,48px);margin:0;padding:0;list-style:none}
+/* Ancho fijo para la cifra: el texto de todas las filas arranca en la misma línea vertical */
+.hallazgo{display:grid;grid-template-columns:clamp(7.5rem,15vw,10.5rem) 1fr;gap:4px 24px;align-items:baseline}
+.hallazgo p{margin:0}
+.hallazgo .nota{grid-column:2}
+.hallazgo a{font-weight:700}
+@media (max-width:560px){.hallazgo{grid-template-columns:1fr}.hallazgo .nota{grid-column:1}}
+
+/* Controles que son enlaces de texto (no píldoras) */
+.opciones{display:flex;flex-wrap:wrap;gap:4px 18px;align-items:center;margin:0;padding:0;list-style:none}
+.opcion{all:unset;cursor:pointer;min-height:44px;display:inline-flex;align-items:center;color:var(--tenue);text-decoration:underline;text-decoration-color:transparent;text-underline-offset:.35em;text-decoration-thickness:2px}
+.opcion:hover{color:var(--tinta)}
+.opcion[aria-pressed="true"]{color:var(--tinta);text-decoration-color:var(--sodio-texto)}
+.opcion:focus-visible{outline:3px solid var(--sodio-texto);outline-offset:2px}
+.campo{font:inherit;color:var(--tinta);background:transparent;border:1px solid var(--linea);border-radius:var(--r-sm);padding:8px 10px;min-height:44px}
+
+/* Aviso: texto con marca lateral, no caja de color */
+.aviso{border-left:3px solid var(--perdida);padding:2px 0 2px 14px;font-size:.9375rem}
+
+.pie{margin-top:clamp(56px,8vw,96px);padding-block:32px 48px;border-top:1px solid var(--linea);font-size:.875rem;color:var(--tenue)}
+.pie p{max-width:var(--medida)}
+
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
