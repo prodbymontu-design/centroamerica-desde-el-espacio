@@ -1,0 +1,250 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Eta e Iota desde el espacio</title>
+<meta name="description" content="Eta e Iota (2020) vistos desde el espacio: qué pudo ver el satélite de la NASA noche por noche en cada municipio de Honduras, y qué le taparon las nubes.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🌀</text></svg>">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=Figtree:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="comun.css">
+<style>
+:root{ --bajo:#C2412D; --normal:#E8C27A; --alto:#FFF3D6; --pocas:#7C8799; --sinluz:#3B4558; }
+.swipe{position:absolute;inset:0;z-index:600;pointer-events:none}
+/* Solo el "pulgar" (una franja de 44 px sobre la línea) captura el mouse: el resto del mapa se puede arrastrar. */
+.swipe input{pointer-events:none;position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;-webkit-appearance:none;appearance:none;background:none}
+.swipe input::-webkit-slider-thumb{pointer-events:auto;-webkit-appearance:none;width:44px;height:2000px;cursor:ew-resize}
+.swipe input::-moz-range-thumb{pointer-events:auto;width:44px;height:2000px;border:0;cursor:ew-resize}
+.swipe .bar{position:absolute;top:0;bottom:0;width:3px;background:var(--sodium);transform:translateX(-1.5px);box-shadow:0 0 0 1px #0008}
+.swipe .knob{position:absolute;top:50%;width:44px;height:44px;border-radius:50%;background:var(--sodium);transform:translate(-50%,-50%);display:grid;place-items:center;color:#1a1205;font-weight:700;box-shadow:0 2px 6px #0009}
+.swipe input:focus-visible ~ .knob{outline:3px solid #fff;outline-offset:2px}
+.tag{position:absolute;top:10px;z-index:650;background:#0B1428E6;color:#E6ECF5;border-radius:var(--r-pill);padding:6px 12px;font:600 .85rem var(--body);pointer-events:none}
+.tag.l{left:56px} .tag.r{right:10px}
+.controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0}
+.controls label{font-size:.85rem;color:var(--muted);display:inline-flex;gap:6px;align-items:center}
+.controls input[type=date]{font:inherit;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:var(--r-md);padding:8px;min-height:44px}
+.chart{width:100%;height:auto;display:block}
+.chart .grid{stroke:var(--line);stroke-width:1}
+.chart .ref{stroke:var(--muted);stroke-dasharray:4 4}
+.chart .ev{stroke:var(--err-ink);stroke-width:1.5}
+.chart .pt{fill:var(--accent)}
+.chart .banda{fill:var(--accent-soft);opacity:.8}
+.chart text{fill:var(--muted);font:12px var(--body)}
+section{margin-top:28px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header class="top">
+  <div>
+    <h1>Eta e Iota: lo que el satélite pudo ver</h1>
+    <p class="lede">En noviembre de 2020 dos huracanes inundaron el Valle de Sula. ¿Se vio el apagón desde el espacio? Esto es lo que dicen los datos de la NASA, noche por noche y municipio por municipio, y lo que las nubes no dejaron ver.</p>
+    <nav class="links" aria-label="Secciones del sitio"><a href="index.html">Inicio</a><a href="plataforma.html">Plataforma en vivo</a><a href="municipios.html">Mi municipio hoy</a><a href="honduras.html">Honduras de noche</a></nav>
+  </div>
+  <button class="btn" id="theme" type="button">Cambiar a modo oscuro</button>
+</header>
+<p class="banner warn"><b>Esto no es un sistema oficial de alerta ni un conteo de daños.</b> Una baja de luz puede ser apagón, inundación o casas destruidas: el satélite no distingue cuál. Para información oficial, sigue a <a href="https://copeco.gob.hn/" target="_blank" rel="noopener">COPECO</a>.</p>
+<section class="panel" aria-labelledby="h-hallazgo" style="margin:0 0 8px">
+  <h2 id="h-hallazgo">El hallazgo: el valle se apagó, y las nubes casi lo esconden</h2>
+  <p>Del 4 al 6 de noviembre, mientras Eta inundaba el valle, las nubes no dejaron ver nada. En las primeras noches con algo de cielo despejado, el 7 y el 8 de noviembre, <b>La Lima tenía el 37 % de su luz normal</b>, El Progreso y Villanueva el 52 %, Choloma el 61 % y San Pedro Sula el 73 %: todos por debajo de lo que varían en una noche normal. En las noches despejadas de mediados de noviembre ya estaban otra vez dentro de su rango normal.</p>
+  <p class="muted small" style="margin-bottom:0">Cuidado al citarlo: esas primeras noches estaban solo parcialmente despejadas, y las nubes finas también bajan la luz. La luz nocturna mide la recuperación en noches despejadas; no reemplaza los reportes de la empresa eléctrica ni de COPECO durante una tormenta. Calculado con NASA Black Marble (VNP46A2) el 3 de noviembre de 2026.</p>
+</section>
+
+<section aria-labelledby="h-antes" style="margin-top:0">
+  <h2 id="h-antes">Antes y después, noche por noche</h2>
+  <p class="muted small">Arrastra la línea amarilla (o usa las flechas del teclado sobre ella). Imagen diaria de la NASA corregida por la luz de la luna. Ojo: cuando hay nubes, la NASA rellena la imagen con la última noche despejada, así que una noche nublada puede mostrar datos de días antes.</p>
+  <div class="controls" role="group" aria-label="Fechas a comparar">
+    <button class="btn" type="button" data-par="2020-09-27,2020-11-08" aria-pressed="true">27 sep · 8 nov, primera noche visible tras Eta</button>
+    <button class="btn" type="button" data-par="2020-09-27,2020-11-14">27 sep · 14 nov, ya recuperado</button>
+    <button class="btn" type="button" data-par="2020-09-27,2020-11-06">27 sep · 6 nov, en plena tormenta (relleno)</button>
+    <button class="btn" type="button" data-par="2020-09-27,2021-01-01">27 sep · 1 de enero de 2021</button>
+    <label>Izquierda <input type="date" id="f-antes" min="2012-01-19" value="2020-09-27"></label>
+    <label>Derecha <input type="date" id="f-despues" min="2012-01-19" value="2020-11-08"></label>
+  </div>
+  <div class="mapcard">
+    <div id="map-swipe" class="map" role="region" aria-label="Mapa antes y después del Valle de Sula"></div>
+    <span class="tag l" id="tag-l"></span><span class="tag r" id="tag-r"></span>
+    <div class="swipe"><input type="range" id="swipe" min="0" max="100" value="50" aria-label="Posición de la cortina entre las dos fechas"><div class="bar" id="bar"></div><div class="knob" id="knob" aria-hidden="true">⇆</div></div>
+  </div>
+  <p class="small muted" id="swipe-msg" aria-live="polite"></p>
+</section>
+
+<section aria-labelledby="h-mun">
+  <h2 id="h-mun">¿Qué vio el satélite en cada municipio?</h2>
+  <p class="muted small">Cada municipio se compara con su propio rango normal de septiembre y octubre: entre noches despejadas la luz varía mucho aunque no pase nada (ángulo del satélite, humedad, polvo).</p>
+  <div class="controls" role="group" aria-label="Qué comparar">
+    <button class="btn" type="button" data-modo="primera" aria-pressed="true">Primera noche visible tras Eta</button>
+    <button class="btn" type="button" data-modo="nov">Noches despejadas de noviembre</button>
+  </div>
+  <div id="estado" class="banner info" aria-live="polite">Cargando los datos por municipio…</div>
+  <div class="layout">
+    <div class="mapcard"><div id="map-mun" class="map" role="region" aria-label="Mapa de municipios de Honduras por días hasta recuperar la luz"></div></div>
+    <aside class="panel" aria-live="polite">
+      <div class="legend" id="leyenda"></div>
+      <div id="detalle"><p class="empty">Toca un municipio en el mapa o en la lista.</p></div>
+      <h3 class="small muted" style="margin:18px 0 4px" id="h-rank">Por debajo de su rango normal</h3>
+      <ol class="rank" id="ranking"></ol>
+    </aside>
+  </div>
+</section>
+
+<section class="method" aria-label="Método y límites">
+  <div><h3>Los números</h3><p>Luz media de las zonas iluminadas de cada municipio en 2019 (más de 1 nW/cm²/sr), con NASA Black Marble (VNP46A2) y solo píxeles de alta calidad. Una noche cuenta si al menos el 30 % de esas zonas estaba despejado.</p></div>
+  <div><h3>La comparación</h3><p>Base: mediana de las noches despejadas de septiembre y octubre de 2020 (al menos 5). Rango normal: del 10 % más bajo al 10 % más alto de esas noches. Primera noche visible: la primera desde el 4 de noviembre con al menos 30 % de cielo despejado. Noviembre: mediana de las noches despejadas del 4 al 30 (al menos 3).</p></div>
+  <div><h3>Límites</h3><p>Municipios con muy poca luz (base menor a 1 nW/cm²/sr) no se clasifican. Las nubes de la temporada de lluvias dejan pocas noches útiles. Límites de geoBoundaries (CC BY 4.0), población de WorldPop 2025 (estimación por modelo).</p></div>
+</section>
+<p class="legal">© 2026 Iso Corporations. Todos los derechos reservados. Prohibida la copia o reutilización del código y el diseño sin autorización escrita. Los datos pertenecen a sus fuentes: NASA (dominio público), geoBoundaries (CC BY 4.0), WorldPop (CC BY 4.0), Esri.</p>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+// ================= Tema =================
+const root=document.documentElement, themeBtn=document.getElementById("theme"), mq=matchMedia("(prefers-color-scheme: dark)");
+const isDark=()=>root.dataset.theme?root.dataset.theme==="dark":mq.matches;
+const syncTheme=()=>{themeBtn.textContent=isDark()?"Cambiar a modo claro":"Cambiar a modo oscuro";};
+themeBtn.addEventListener("click",()=>{root.dataset.theme=isDark()?"light":"dark";syncTheme();});
+mq.addEventListener("change",syncTheme); syncTheme();
+
+// ================= Utilidades =================
+const GIBS_DIARIO="https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/VIIRS_SNPP_GapFilled_BRDF_Corrected_DayNightBand_Radiance/default/{time}/GoogleMapsCompatible_Level8/{z}/{y}/{x}.png";
+const ESRI_NOMBRES="https://services.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}";
+const ATRIB_NASA='Imagen: <a href="https://www.earthdata.nasa.gov/gibs">NASA GIBS</a> (Black Marble VNP46A2)';
+const ATRIB_ESRI="Nombres: Esri, HERE, Garmin, © OpenStreetMap";
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fmtFecha=d=>new Date(d+"T12:00:00Z").toLocaleDateString("es",{day:"numeric",month:"short",year:"numeric",timeZone:"UTC"});
+const fmtNum=n=>n==null?"sin dato":Math.round(n).toLocaleString("es");
+async function json(url){
+  const r=await fetch(url,{cache:"no-cache"});
+  if(!r.ok) throw new Error(`${url} respondió ${r.status}`);
+  return r.json();
+}
+function baseMap(id,opts){
+  const m=L.map(id,{zoomSnap:.5,minZoom:6,maxZoom:12,...opts});
+  m.attributionControl.setPrefix(false);
+  m.createPane("labels"); m.getPane("labels").style.zIndex=450; m.getPane("labels").style.pointerEvents="none";
+  L.tileLayer(ESRI_NOMBRES,{pane:"labels",maxNativeZoom:16,attribution:ATRIB_ESRI}).addTo(m);
+  return m;
+}
+
+// ================= Antes y después =================
+const ms=baseMap("map-swipe").setView([15.45,-87.85],9);
+ms.createPane("izq"); ms.createPane("der");
+const capa=(pane,fecha)=>L.tileLayer(GIBS_DIARIO.replace("{time}",fecha),{pane,maxNativeZoom:8,attribution:ATRIB_NASA,bounds:[[12,-92],[18,-82]]});
+let izq, der, errores=0;
+const swipeMsg=document.getElementById("swipe-msg");
+function vigilar(l){ l.on("tileerror",()=>{ if(++errores===4) swipeMsg.textContent="Algunas teselas de la NASA no cargaron (puede no haber imagen ese día). Prueba otra fecha."; }); return l; }
+function ponerFechas(a,d){
+  errores=0; swipeMsg.textContent="";
+  if(izq) ms.removeLayer(izq); if(der) ms.removeLayer(der);
+  izq=vigilar(capa("izq",a)).addTo(ms); der=vigilar(capa("der",d)).addTo(ms);
+  document.getElementById("tag-l").textContent=fmtFecha(a);
+  document.getElementById("tag-r").textContent=fmtFecha(d);
+  recortar();
+}
+const swipe=document.getElementById("swipe"), bar=document.getElementById("bar"), knob=document.getElementById("knob");
+function recortar(){
+  const t=swipe.value/100, size=ms.getSize();
+  const nw=ms.containerPointToLayerPoint([0,0]), se=ms.containerPointToLayerPoint(size), x=nw.x+size.x*t;
+  ms.getPane("izq").style.clip=`rect(${nw.y}px,${x}px,${se.y}px,${nw.x}px)`;
+  ms.getPane("der").style.clip=`rect(${nw.y}px,${se.x}px,${se.y}px,${x}px)`;
+  bar.style.left=knob.style.left=`${t*100}%`;
+}
+swipe.addEventListener("input",recortar); ms.on("move zoom resize",recortar);
+const fA=document.getElementById("f-antes"), fD=document.getElementById("f-despues");
+fA.max=fD.max=new Date(Date.now()-2*864e5).toISOString().slice(0,10);
+const presets=[...document.querySelectorAll("[data-par]")];
+presets.forEach(b=>b.addEventListener("click",()=>{
+  const [a,d]=b.dataset.par.split(","); fA.value=a; fD.value=d;
+  presets.forEach(x=>x.setAttribute("aria-pressed",String(x===b))); ponerFechas(a,d);
+}));
+[fA,fD].forEach(i=>i.addEventListener("change",()=>{ if(!fA.value||!fD.value) return;
+  presets.forEach(x=>x.setAttribute("aria-pressed","false")); ponerFechas(fA.value,fD.value); }));
+ponerFechas(fA.value,fD.value);
+
+// ================= Municipios =================
+const COLORES=[["bajo","por debajo de su rango normal"],["normal","dentro de su rango normal"],["alto","por encima de su rango normal"],["pocas","sin noches despejadas suficientes"],["sinluz","muy poca luz para medir"]];
+const css=v=>getComputedStyle(root).getPropertyValue(`--${v}`).trim();
+let modo="primera";
+const valor=m=>modo==="primera"?m?.primera?.[1]:m?.nov_pct;
+const clase=m=>!m||m.base==null||m.rango==null?"sinluz":valor(m)==null?"pocas":valor(m)<m.rango[0]?"bajo":valor(m)>m.rango[1]?"alto":"normal";
+document.getElementById("leyenda").innerHTML=COLORES.map(([k,t])=>`<span><i style="background:var(--${k})"></i>${t}</span>`).join("");
+
+const mm=baseMap("map-mun").setView([14.8,-86.8],7);
+const estado=document.getElementById("estado"), detalle=document.getElementById("detalle"), ranking=document.getElementById("ranking");
+let ETA, POB={}, capas={};
+
+function grafica(m){
+  const f=ETA.meta.fechas, W=560,H=220,P={l:40,r:10,t:12,b:26}, n=f.length;
+  const pct=m.serie.map(v=>v==null?null:100*v/m.base);
+  const top=Math.max(150,...pct.filter(v=>v!=null).map(v=>Math.min(v,250)));
+  const X=i=>P.l+(W-P.l-P.r)*i/(n-1), Y=v=>P.t+(H-P.t-P.b)*(1-Math.min(v,top)/top);
+  const ev=(d,t)=>{ const i=f.indexOf(d); return i<0?"":`<line class="ev" x1="${X(i)}" x2="${X(i)}" y1="${P.t}" y2="${H-P.b}"/><text x="${X(i)+4}" y="${P.t+12}">${t}</text>`; };
+  const meses=f.map((d,i)=>d.endsWith("-01")?`<text x="${X(i)}" y="${H-8}">${new Date(d+"T12:00Z").toLocaleDateString("es",{month:"short",timeZone:"UTC"})}</text>`:"").join("");
+  const banda=m.rango?`<rect class="banda" x="${P.l}" width="${W-P.l-P.r}" y="${Y(m.rango[1])}" height="${Math.max(1,Y(m.rango[0])-Y(m.rango[1]))}"/>`:"";
+  return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Luz de cada noche despejada en ${esc(m.nombre)}, en porcentaje de su base de septiembre y octubre de 2020, del 1 de septiembre de 2020 al 31 de enero de 2021">
+    ${banda}<line class="grid" x1="${P.l}" x2="${W-P.r}" y1="${Y(0)}" y2="${Y(0)}"/>
+    <line class="ref" x1="${P.l}" x2="${W-P.r}" y1="${Y(100)}" y2="${Y(100)}"/><text x="4" y="${Y(100)+4}">100 %</text>
+    ${pct.map((v,i)=>v==null?"":`<circle class="pt" cx="${X(i).toFixed(1)}" cy="${Y(v).toFixed(1)}" r="2.6"/>`).join("")}
+    ${ev(ETA.meta.impacto,"Eta")}${ev(ETA.meta.iota,"Iota")}${meses}
+  </svg>`;
+}
+const fechaCorta=d=>new Date(d+"T12:00:00Z").toLocaleDateString("es",{day:"numeric",month:"short",timeZone:"UTC"});
+function mostrar(id){
+  const m=ETA.municipios[id], f=capas[id]?.feature?.properties, pob=POB[id]?.pob;
+  if(!m||!f) return;
+  Object.values(capas).forEach(l=>l.setStyle({weight:.6}));
+  capas[id].setStyle({weight:3}).bringToFront();
+  const c=clase(m);
+  const ciego=m.ciego==null?"no hubo noches despejadas tras Eta en el periodo":`${m.ciego} días sin una noche despejada tras Eta`;
+  const cuerpo=c==="sinluz"?`<p>Este municipio tiene muy poca luz de noche o pocas noches despejadas antes de Eta: no se puede comparar con confianza.</p><p class="small muted">${ciego}.</p>`
+    :`<div class="stats"><div class="stat"><b>${m.primera?m.primera[1]+" %":"—"}</b><span>primera noche visible${m.primera?" ("+fechaCorta(m.primera[0])+")":""}</span></div>
+      <div class="stat"><b>${m.nov_pct==null?"—":m.nov_pct+" %"}</b><span>luz en noviembre (${m.noches_nov} noches despejadas)</span></div>
+      <div class="stat"><b>${m.rango[0]}–${m.rango[1]} %</b><span>rango normal en sep y oct</span></div></div>
+      <p class="small">${m.ciego!=null?`Tras Eta, el satélite pasó ${m.ciego} día${m.ciego===1?"":"s"} sin poder ver este municipio por las nubes. `:""}${(m.primera&&m.rango&&m.primera[1]<m.rango[0]?"Esa primera noche estaba <b>por debajo</b> de su rango normal: señal de apagón o de agua, aunque nubes finas también bajan la luz. ":"")+(m.nov_pct==null?"En noviembre hubo muy pocas noches despejadas para comparar.":m.nov_pct<m.rango[0]?"En las noches despejadas de noviembre siguió <b>por debajo</b> de su rango normal.":m.nov_pct>m.rango[1]?"En noviembre quedó <b>por encima</b> de su rango normal (puede ser agua reflejando luz, cielo más limpio o variación normal).":"En las noches despejadas de noviembre ya estaba <b>dentro</b> de su rango normal.")}</p>`;
+  detalle.innerHTML=`<h2>${esc(f.n)}</h2><p class="small muted">${fmtNum(pob)} habitantes (2025, estimado)</p>${cuerpo}${m.base?grafica({...m,nombre:f.n}):""}
+    <p class="small muted">Puntos: noches despejadas · franja: rango normal · líneas rojas: llegada de Eta e Iota.</p>`;
+}
+function repintar(){
+  Object.entries(capas).forEach(([id,l])=>l.setStyle({fillColor:css(clase(ETA.municipios[id]))}));
+  listar();
+}
+document.querySelectorAll("[data-modo]").forEach(b=>b.addEventListener("click",()=>{
+  modo=b.dataset.modo; document.querySelectorAll("[data-modo]").forEach(x=>x.setAttribute("aria-pressed",String(x===b))); repintar();
+}));
+function dibujar(geo){
+  L.geoJSON(geo,{filter:f=>f.properties.p==="HN",style:f=>({color:"#0B1428",weight:.6,fillOpacity:.75,fillColor:css(clase(ETA.municipios[f.id]))}),
+    onEachFeature:(f,l)=>{ capas[f.id]=l; const m=ETA.municipios[f.id];
+      l.bindTooltip(()=>`${esc(f.properties.n)}${valor(m)!=null&&m.rango?` · ${valor(m)} % (normal ${m.rango[0]}–${m.rango[1]} %)`:""}`,{sticky:true});
+      l.on("click",()=>mostrar(f.id)); }}).addTo(mm);
+}
+let NOMBRES={};
+function listar(geo){
+  if(geo) NOMBRES=Object.fromEntries(geo.features.map(f=>[f.id,f.properties.n]));
+  document.getElementById("h-rank").textContent=modo==="primera"?"Por debajo de su rango normal en la primera noche visible":"Por debajo de su rango normal en noviembre";
+  const filas=Object.entries(ETA.municipios).filter(([,m])=>clase(m)==="bajo")
+    .sort((a,b)=>(valor(a[1])-a[1].rango[0])-(valor(b[1])-b[1].rango[0])).slice(0,15);
+  ranking.innerHTML=filas.length?filas.map(([id,m])=>`<li><button type="button" data-id="${esc(id)}"><span>${esc(NOMBRES[id])}</span><span class="muted">${valor(m)} % (normal ${m.rango[0]}–${m.rango[1]} %)</span></button></li>`).join("")
+    :`<li class="empty">Ningún municipio quedó por debajo de su rango normal.</li>`;
+  ranking.querySelectorAll("button").forEach(b=>b.addEventListener("click",()=>{ mostrar(b.dataset.id); mm.fitBounds(capas[b.dataset.id].getBounds(),{maxZoom:10}); }));
+  return filas.length;
+}
+(async()=>{
+  try{
+    const [geo,eta,mun]=await Promise.all([json("data/municipios.geojson"),json("data/eta_iota.json"),json("data/municipios.json").catch(()=>({municipios:{}}))]);
+    ETA=eta; POB=mun.municipios;
+    dibujar(geo); const n=listar(geo);
+    const todos=Object.values(ETA.municipios), med=todos.filter(m=>m.rango).length, comp=todos.filter(m=>m.nov_pct!=null).length;
+    estado.className="banner info";
+    estado.textContent=`${med} de ${todos.length} municipios tienen luz y noches despejadas suficientes antes de Eta; ${comp} de ellos, también en noviembre. Datos generados el ${fmtFecha(ETA.meta.generado.slice(0,10))}.`;
+    const sps=Object.keys(capas).find(id=>capas[id].feature.properties.n==="San Pedro Sula");
+    mostrar(sps||ranking.querySelector("button")?.dataset.id);
+  }catch(e){
+    estado.className="banner err";
+    estado.textContent=`No se pudieron cargar los datos por municipio (${e.message}). El mapa de antes y después sí funciona. Si eres quien mantiene el sitio, corre: python exportar_municipios.py --project TU-PROYECTO.`;
+  }
+})();
+</script>
+</body>
+</html>

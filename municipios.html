@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Mi municipio hoy</title>
+<meta name="description" content="Lluvia pronosticada, población, escuelas, salud y luz nocturna de cada municipio de Honduras y El Salvador, cada dato con su fuente.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📍</text></svg>">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=Figtree:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="comun.css">
+<style>
+:root{ --c0:#E8EEF6; --c1:#B8D3F0; --c2:#6FA8DC; --c3:#2F6DB5; --c4:#123C7A; --nodata:#7C8799; }
+.controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 10px}
+.controls select,.controls input{font:inherit;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:var(--r-md);padding:8px 10px;min-height:44px}
+.controls label{font-size:.85rem;color:var(--muted);display:inline-flex;gap:6px;align-items:center}
+dl.ficha{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 14px;margin:10px 0;align-items:baseline}
+dl.ficha dt{color:var(--muted);font-size:.85rem}
+dl.ficha dd{margin:0;font-weight:600;text-align:right}
+.tipo{font-size:.72rem;font-weight:600;border-radius:var(--r-pill);padding:1px 8px;margin-left:6px;background:var(--info-bg);color:var(--info-ink);white-space:nowrap}
+.tipo.mod{background:var(--warn-bg);color:var(--warn-ink)}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header class="top">
+  <div>
+    <h1>Mi municipio hoy</h1>
+    <p class="lede">Lluvia pronosticada, población, escuelas, salud y luz de noche de cada municipio de Honduras y El Salvador. Cada dato por separado, con su fuente y si es medición o modelo.</p>
+    <nav class="links" aria-label="Secciones del sitio"><a href="index.html">Inicio</a><a href="plataforma.html">Plataforma en vivo</a><a href="valle-sula.html">Eta e Iota desde el espacio</a></nav>
+  </div>
+  <button class="btn" id="theme" type="button">Cambiar a modo oscuro</button>
+</header>
+<p class="banner warn"><b>Esto no es un sistema oficial de alerta.</b> Muestra datos abiertos, no zonas de riesgo: sin los mapas históricos de inundación y deslizamiento de COPECO no puede decir qué zona se inunda. En una emergencia, sigue a <a href="https://copeco.gob.hn/" target="_blank" rel="noopener">COPECO</a> (Honduras) o a <a href="https://www.proteccioncivil.gob.sv/" target="_blank" rel="noopener">Protección Civil</a> (El Salvador).</p>
+<div id="estado" class="banner info" aria-live="polite">Cargando municipios…</div>
+
+<div class="controls">
+  <label>Colorear por <select id="var">
+    <option value="ll1">Lluvia de mañana (modelo)</option>
+    <option value="ll0">Lluvia de hoy (modelo)</option>
+    <option value="pob">Población 2025 (modelo)</option>
+    <option value="esc">Escuelas (OpenStreetMap)</option>
+    <option value="sal">Lugares de salud (OpenStreetMap)</option>
+    <option value="l2025">Luz de noche 2025 (satélite)</option>
+  </select></label>
+  <label>Buscar <input id="buscar" list="nombres" placeholder="Nombre del municipio" autocomplete="off"></label>
+  <datalist id="nombres"></datalist>
+</div>
+<div class="layout">
+  <div class="mapcard"><div id="map" class="map" role="region" aria-label="Mapa de municipios de Honduras y distritos de El Salvador"></div></div>
+  <aside class="panel" aria-live="polite">
+    <div class="legend" id="leyenda"></div>
+    <div id="ficha"><p class="empty">Toca un municipio en el mapa, búscalo por nombre o elige uno de la lista.</p></div>
+    <h3 class="small muted" style="margin:18px 0 4px" id="h-lista">Municipios a mirar mañana: más lluvia pronosticada</h3>
+    <ol class="rank" id="lista"></ol>
+  </aside>
+</div>
+
+<section class="method" aria-label="Fuentes y límites">
+  <div><h3>Lluvia</h3><p>Pronóstico de Open-Meteo (CC BY 4.0) en el centro aproximado de cada municipio, actualizado dos veces al día. Es un modelo: en municipios grandes o montañosos puede llover muy distinto de un lado al otro.</p></div>
+  <div><h3>Población, escuelas y salud</h3><p>Población 2025 de WorldPop (estimación por modelo; suele quedar por debajo de las cifras oficiales). Escuelas y lugares de salud de OpenStreetMap (ODbL): puede faltar o sobrar alguno.</p></div>
+  <div><h3>Límites</h3><p>geoBoundaries 6.0. En El Salvador se muestran los 262 distritos (antiguos municipios); desde el 1 de mayo de 2024 están agrupados en 44 municipios. Confirmar con el CNR antes de un uso institucional.</p></div>
+</section>
+<p class="legal">© 2026 Iso Corporations. Todos los derechos reservados. Prohibida la copia o reutilización del código y el diseño sin autorización escrita. Los datos pertenecen a sus fuentes: Open-Meteo (CC BY 4.0), WorldPop (CC BY 4.0), OpenStreetMap (ODbL), NOAA VIIRS (dominio público), geoBoundaries, Esri.</p>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+// ================= Tema =================
+const root=document.documentElement, themeBtn=document.getElementById("theme"), mq=matchMedia("(prefers-color-scheme: dark)");
+const isDark=()=>root.dataset.theme?root.dataset.theme==="dark":mq.matches;
+const syncTheme=()=>{themeBtn.textContent=isDark()?"Cambiar a modo claro":"Cambiar a modo oscuro";};
+themeBtn.addEventListener("click",()=>{root.dataset.theme=isDark()?"light":"dark";syncTheme();});
+mq.addEventListener("change",syncTheme); syncTheme();
+
+// ================= Utilidades =================
+const ESRI_NOMBRES="https://services.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}";
+const ESRI_BASE="https://services.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}";
+const LLUVIA_MAX_H=18; // la copia se renueva cada 12 h; más vieja que esto, se avisa y no se colorea
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const num=(n,d=0)=>n==null?"sin dato":Number(n).toLocaleString("es",{maximumFractionDigits:d});
+const dia=d=>new Date(d+"T12:00:00Z").toLocaleDateString("es",{weekday:"long",day:"numeric",month:"short",timeZone:"UTC"});
+const sinTilde=s=>s.normalize("NFD").replace(/[̀-ͯ]/g,"").toLowerCase();
+async function json(url){ const r=await fetch(url,{cache:"no-cache"}); if(!r.ok) throw new Error(`${url} respondió ${r.status}`); return r.json(); }
+
+const map=L.map("map",{zoomSnap:.5,minZoom:6,maxZoom:13}).setView([14.4,-87.6],7);
+map.attributionControl.setPrefix(false);
+L.tileLayer(ESRI_BASE,{maxNativeZoom:16,attribution:"Mapa base: Esri"}).addTo(map);
+map.createPane("labels"); map.getPane("labels").style.zIndex=450; map.getPane("labels").style.pointerEvents="none";
+L.tileLayer(ESRI_NOMBRES,{pane:"labels",maxNativeZoom:16,attribution:"Nombres: Esri, HERE, Garmin, © OpenStreetMap"}).addTo(map);
+
+// ================= Variables =================
+// Cortes fijos y explicables (no cuantiles): mismo color = mismo valor en cualquier día.
+const VARS={
+  ll0:{t:"Lluvia de hoy",u:"mm",cortes:[1,10,25,50],v:id=>LLUVIA?.municipios[id]?.[0]?.[0]},
+  ll1:{t:"Lluvia de mañana",u:"mm",cortes:[1,10,25,50],v:id=>LLUVIA?.municipios[id]?.[1]?.[0]},
+  pob:{t:"Población",u:"hab.",cortes:[10000,30000,100000,300000],v:id=>MUN[id]?.pob},
+  esc:{t:"Escuelas",u:"",cortes:[1,5,15,40],v:id=>MUN[id]?.esc},
+  sal:{t:"Lugares de salud",u:"",cortes:[1,3,8,20],v:id=>MUN[id]?.sal},
+  l2025:{t:"Luz de noche 2025",u:"nW/cm²/sr",cortes:[.3,1,3,10],v:id=>MUN[id]?.l2025},
+};
+const css=v=>getComputedStyle(root).getPropertyValue(`--${v}`).trim();
+const claseDe=(val,c)=>val==null?"nodata":`c${c.filter(x=>val>=x).length}`;
+let GEO, MUN={}, LLUVIA=null, lluviaVieja=false, capas={}, nombres={}, actual=null;
+const sel=document.getElementById("var"), estado=document.getElementById("estado"), ficha=document.getElementById("ficha");
+
+function leyenda(k){
+  const V=VARS[k], c=V.cortes, et=[`menos de ${num(c[0])}`,...c.slice(0,-1).map((x,i)=>`${num(x)}–${num(c[i+1])}`),`${num(c.at(-1))} o más`];
+  document.getElementById("leyenda").innerHTML=et.map((t,i)=>`<span><i style="background:var(--c${i})"></i>${t} ${V.u}</span>`).join("")+`<span><i style="background:var(--nodata)"></i>sin dato</span>`;
+}
+function pintar(){
+  const k=sel.value, V=VARS[k];
+  Object.entries(capas).forEach(([id,l])=>l.setStyle({fillColor:css(claseDe(V.v(id),V.cortes))}));
+  leyenda(k);
+}
+function filaLluvia(i){
+  const d=LLUVIA?.municipios[actual]?.[i]; if(!d||!LLUVIA) return "sin dato";
+  return `${num(d[0],1)} mm<br><span class="small muted">${num(d[1])} % de probabilidad</span>`;
+}
+function mostrar(id){
+  const f=capas[id]?.feature; if(!f) return; actual=id;
+  Object.values(capas).forEach(l=>l.setStyle({weight:.5}));
+  capas[id].setStyle({weight:3}).bringToFront();
+  const m=MUN[id]||{}, sv=f.properties.p==="SV";
+  const cambio=m.l2014>0.3&&m.l2025!=null?` (${m.l2025>=m.l2014?"+":""}${Math.round(100*(m.l2025/m.l2014-1))} % desde 2014)`:"";
+  const lluvia=lluviaVieja||!LLUVIA?`<dt>Lluvia</dt><dd>No disponible: la copia del pronóstico está desactualizada. Consulta el servicio meteorológico nacional.</dd>`
+    :LLUVIA.fechas.map((d,i)=>`<dt>Lluvia ${i===0?"hoy":i===1?"mañana":dia(d)}<span class="tipo mod">modelo</span></dt><dd>${filaLluvia(i)}</dd>`).join("");
+  ficha.innerHTML=`<h2>${esc(f.properties.n)}</h2>
+    <p class="small muted">${sv?"Distrito (antiguo municipio) de El Salvador":"Municipio de Honduras"}</p>
+    <dl class="ficha">${lluvia}
+      <dt>Población 2025<span class="tipo mod">modelo</span></dt><dd>${num(m.pob)} habitantes</dd>
+      <dt>Escuelas<span class="tipo">OSM</span></dt><dd>${num(m.esc)}</dd>
+      <dt>Lugares de salud<span class="tipo">OSM</span></dt><dd>${num(m.sal)}</dd>
+      <dt>Luz de noche<span class="tipo">satélite</span></dt><dd>${num(m.l2025,2)} nW/cm²/sr${cambio}</dd>
+    </dl>
+    <p class="small"><a href="plataforma.html">Ver ríos, sismos y satélite en la plataforma</a></p>`;
+}
+function lista(){
+  const h=document.getElementById("h-lista"), ol=document.getElementById("lista");
+  if(!LLUVIA||lluviaVieja){ h.textContent="Municipios con más población"; }
+  const orden=(!LLUVIA||lluviaVieja)?id=>MUN[id]?.pob??-1:id=>LLUVIA.municipios[id]?.[1]?.[0]??-1;
+  const top=Object.keys(capas).sort((a,b)=>orden(b)-orden(a)).slice(0,10);
+  ol.innerHTML=top.map(id=>`<li><button type="button" data-id="${esc(id)}"><span>${esc(nombres[id])}<span class="muted small"> · ${capas[id].feature.properties.p}</span></span><span class="muted">${(!LLUVIA||lluviaVieja)?num(MUN[id]?.pob)+" hab.":num(LLUVIA.municipios[id]?.[1]?.[0],1)+" mm"}</span></button></li>`).join("");
+  ol.querySelectorAll("button").forEach(b=>b.addEventListener("click",()=>ir(b.dataset.id)));
+}
+function ir(id){ mostrar(id); map.fitBounds(capas[id].getBounds(),{maxZoom:11}); }
+
+sel.addEventListener("change",pintar);
+const buscar=document.getElementById("buscar");
+buscar.addEventListener("change",()=>{
+  const q=sinTilde(buscar.value.split(" · ")[0].trim()); if(!q) return;
+  const id=Object.keys(nombres).find(i=>sinTilde(nombres[i])===q)||Object.keys(nombres).find(i=>sinTilde(nombres[i]).includes(q));
+  if(id) ir(id); else ficha.innerHTML=`<p class="empty">No encontré «${esc(buscar.value)}». Revisa la ortografía o elige de la lista.</p>`;
+});
+
+(async()=>{
+  try{
+    const [geo,mun]=await Promise.all([json("data/municipios.geojson"),json("data/municipios.json")]);
+    GEO=geo; MUN=mun.municipios;
+    try{
+      LLUVIA=await json("data/lluvia_municipios.json");
+      lluviaVieja=(Date.now()-Date.parse(LLUVIA.copiado_utc))/36e5>LLUVIA_MAX_H;
+    }catch{ LLUVIA=null; }
+    L.geoJSON(geo,{style:{color:"#0B1428",weight:.5,fillOpacity:.72},onEachFeature:(f,l)=>{
+      capas[f.id]=l; nombres[f.id]=f.properties.n;
+      l.bindTooltip(()=>{ const V=VARS[sel.value], v=V.v(f.id); return `${esc(f.properties.n)} · ${v==null?"sin dato":num(v,1)+" "+V.u}`; },{sticky:true});
+      l.on("click",()=>mostrar(f.id)); }}).addTo(map);
+    document.getElementById("nombres").innerHTML=Object.entries(nombres).sort((a,b)=>a[1].localeCompare(b[1],"es"))
+      .map(([id,n])=>`<option value="${esc(n)} · ${capas[id].feature.properties.p}">`).join("");
+    if(!LLUVIA||lluviaVieja){ sel.value="pob"; [...sel.options].slice(0,2).forEach(o=>o.disabled=true); }
+    pintar(); lista();
+    const hn=geo.features.filter(f=>f.properties.p==="HN").length, sv=geo.features.length-hn;
+    if(!LLUVIA){ estado.className="banner warn"; estado.textContent=`${hn} municipios de Honduras y ${sv} distritos de El Salvador. El pronóstico de lluvia no está disponible ahora; el resto de los datos sí.`; }
+    else if(lluviaVieja){ estado.className="banner warn"; estado.textContent=`La copia del pronóstico tiene más de ${LLUVIA_MAX_H} horas y puede estar desactualizada, así que no se muestra. Población, escuelas, salud y luz sí están disponibles.`; }
+    else { estado.className="banner info"; estado.textContent=`${hn} municipios de Honduras y ${sv} distritos de El Salvador. Pronóstico copiado el ${new Date(LLUVIA.copiado_utc).toLocaleString("es",{dateStyle:"medium",timeStyle:"short"})}.`; }
+  }catch(e){
+    estado.className="banner err";
+    estado.textContent=`No se pudieron cargar los municipios (${e.message}). Recarga la página; si sigue, avísale a quien mantiene el sitio.`;
+  }
+})();
+</script>
+</body>
+</html>

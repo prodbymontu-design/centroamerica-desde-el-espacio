@@ -1,0 +1,39 @@
+# Lluvia pronosticada por municipio para municipios.html (Open-Meteo, sin claves).
+# Dos veces al día: 05:13 y 17:13 hora de Honduras y El Salvador (11:13 y 23:13 UTC).
+
+name: Lluvia por municipio
+
+on:
+  schedule:
+    - cron: "13 11,23 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: actualizar-datos  # la misma que "Actualizar datos": nunca dos pushes a la vez
+  cancel-in-progress: false
+
+jobs:
+  lluvia:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Lluvia de hoy a pasado mañana
+        run: python3 actualizar_lluvia.py
+
+      - name: Guardar cambios
+        run: |
+          git add data/lluvia_municipios.json
+          if git diff --cached --quiet; then
+            echo "Sin cambios."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "datos: lluvia por municipio ($(date -u +%Y-%m-%dT%H:%MZ))"
+          git pull --rebase --quiet
+          git push

@@ -3,11 +3,15 @@
 // Los scripts de Python, la tarea de GitHub Actions y el README quedan solo
 // en el repositorio privado.
 import { minify } from "html-minifier-terser";
+import { minify as minifyJS } from "terser";
+import CleanCSS from "clean-css";
 import { cp, mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 
 const SALIDA = "dist";
-const PAGINAS = ["index.html", "honduras.html", "el_salvador.html", "plataforma.html"];
-const SOLO_DATOS = /\.(json|txt)$/;
+const PAGINAS = ["index.html", "honduras.html", "el_salvador.html", "plataforma.html", "valle-sula.html", "municipios.html"];
+// Hojas de estilo y scripts compartidos por varias páginas (se publican comprimidos).
+const RECURSOS = ["comun.css", "herramientas.js"];
+const SOLO_DATOS = /\.(json|geojson|txt)$/;
 const NO_PUBLICAR = new Set(["LEEME.txt"]);
 
 const OPCIONES = {
@@ -27,6 +31,16 @@ for (const pagina of PAGINAS) {
   const comprimido = await minify(html, OPCIONES);
   await writeFile(`${SALIDA}/${pagina}`, comprimido);
   console.log(`${pagina}: ${html.length} → ${comprimido.length} bytes`);
+}
+
+for (const recurso of RECURSOS) {
+  let texto;
+  try { texto = await readFile(recurso, "utf8"); } catch { continue; } // aún no existe: se omite
+  const comprimido = recurso.endsWith(".css")
+    ? new CleanCSS().minify(texto).styles
+    : (await minifyJS(texto, { compress: true, mangle: true, format: { comments: false } })).code;
+  await writeFile(`${SALIDA}/${recurso}`, comprimido);
+  console.log(`${recurso}: ${texto.length} → ${comprimido.length} bytes`);
 }
 
 const datos = (await readdir("data")).filter((f) => SOLO_DATOS.test(f) && !NO_PUBLICAR.has(f));

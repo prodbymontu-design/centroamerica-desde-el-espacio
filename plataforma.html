@@ -765,13 +765,16 @@ function syncThemeBtn(){ const d=themeIsDark(); $("theme").textContent=d?"Cambia
 (function(){ const t=store.get("theme"); if(t==="light"||t==="dark") document.documentElement.dataset.theme=t; syncThemeBtn();
   $("theme").onclick=()=>{const n=themeIsDark()?"light":"dark"; document.documentElement.dataset.theme=n; store.set("theme",n); syncThemeBtn();};
   matchMedia("(prefers-color-scheme: dark)").addEventListener("change",syncThemeBtn); })();
-[{label:"Inicio",url:"index.html"},{label:"Honduras de noche",url:"honduras.html"},{label:"El Salvador de noche",url:"el_salvador.html"},{label:"Mapa de estrellas",url:ASTRO_URL}]
+[{label:"Inicio",url:"index.html"},{label:"Honduras de noche",url:"honduras.html"},{label:"El Salvador de noche",url:"el_salvador.html"},{label:"Eta e Iota desde el espacio",url:"valle-sula.html"},{label:"Mi municipio hoy",url:"municipios.html"},{label:"Mapa de estrellas",url:ASTRO_URL}]
   .filter(l=>l.url).forEach(l=>{const a=document.createElement("a");a.href=l.url;a.textContent=l.label;$("nav").appendChild(a);});
 
 // ================= Inicio =================
 buildMenu(); buildSources();
 LAYERS.filter(l=>l.on).forEach(l=>toggle(l.id,true));
 renderMoon(); renderMeteors(); renderPasses();
+// Lo que usa herramientas.js (compartir vista, ficha de un punto, imprimir, descargar, sismos desde 1900).
+window.PLATAFORMA={map,REG,toggle:(id,on)=>toggle(id,on),esc};
 </script>
+<script src="herramientas.js"></script>
 </body>
 </html>

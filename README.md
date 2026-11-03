@@ -91,6 +91,25 @@ Si algo no funciona:
 
 Para correrlo en tu Mac: `python3 actualizar_datos.py` (o `nhc` / `tle` para uno solo).
 
+## 5. Páginas nuevas (noviembre de 2026)
+
+| Página | Qué muestra | Datos |
+|---|---|---|
+| `valle-sula.html` | Eta e Iota (2020): cortina antes/después con imagen diaria de la NASA (cualquier fecha desde 2012) y, por municipio de Honduras, días que el satélite estuvo ciego por nubes y la luz de las noches despejadas de noviembre frente a su rango normal. Hallazgo: del 4 al 9 de noviembre no hubo noches despejadas sobre el Valle de Sula; el satélite no pudo ver el apagón | `data/eta_iota.json`, `data/municipios.geojson` |
+| `municipios.html` | Mi municipio hoy: lluvia de hoy a pasado mañana, población, escuelas, salud y luz de noche, cada dato por separado, sin índice de riesgo inventado | `data/municipios.json`, `data/lluvia_municipios.json` |
+| `plataforma.html` + `herramientas.js` | Copiar enlace de la vista, ¿qué hay aquí?, sismos de magnitud 6 o más desde 1900, descargar capas visibles (GeoJSON), imprimir | Archivos del sitio y USGS |
+
+Cómo se generan:
+
+- `python exportar_municipios.py --project maps-513613`: límites (geoBoundaries), población (WorldPop 2025), luz 2014 y 2025, conteo de escuelas y salud de OSM, y la serie diaria de Eta e Iota. Se corre una vez; tarda unos 15 minutos.
+- `python actualizar_lluvia.py`: pronóstico por municipio. Lo corre solo `.github/workflows/lluvia-municipios.yml` dos veces al día.
+
+Advertencias que la página ya muestra:
+
+- El Salvador tiene 44 municipios desde el 1 de mayo de 2024; los 262 anteriores son ahora distritos. geoBoundaries trae los distritos, y así se llaman en la página. Confirmar con el CNR antes de un uso institucional.
+- Una baja de luz tras Eta puede ser apagón, inundación o casas destruidas: el satélite no distingue cuál.
+- WorldPop es una estimación por modelo y queda por debajo de las cifras oficiales (9,4 millones en Honduras, 5,5 en El Salvador).
+
 ## Verificar antes de presentar
 
 - Las capas de NASA GIBS (`VIIRS_Black_Marble`, `VIIRS_CityLights_2012`, `VIIRS_SNPP_DayNightBand_ENCC`) y los IDs de Earth Engine pueden cambiar. Si una imagen no aparece, revisa el nombre de la capa en https://nasa-gibs.github.io/gibs-api-docs/
