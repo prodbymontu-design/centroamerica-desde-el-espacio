@@ -135,6 +135,9 @@ def main():
     ap.add_argument("--fin", type=int, default=dt.date.today().year - 1, help="último año completo")
     ap.add_argument("--pais", choices=sorted(PAISES_CONFIG), default="honduras")
     ap.add_argument("--salida", default=None, help="por defecto data/<pais>_viirs.json")
+    ap.add_argument("--poligonos", action="store_true",
+                    help="incluir polígonos WDPA en el JSON; solo con permiso de UNEP-WCMC, "
+                         "porque su licencia no permite redistribuirlos (sin esto, se dibujan como puntos)")
     args = ap.parse_args()
     cfg = PAISES_CONFIG[args.pais]
     CIUDADES, SITIOS = cfg["ciudades"], cfg["sitios"]
@@ -167,12 +170,14 @@ def main():
             .filter(ee.Filter.eq("ISO3", cfg["iso3"]))
             .filter(ee.Filter.gte("GIS_AREA", cfg["area_minima_km2"]))
             .filterBounds(pais.geometry()))
-    wdpa = wdpa.map(lambda f: f.set("id", ee.String("p").cat(ee.Number(f.get("WDPAID")).format("%d"))))
+    # WDPA renombró WDPAID → SITE_ID / SITE_PID (verificado 2026-11-03); se acepta cualquiera.
+    wdpa = wdpa.map(lambda f: f.set("id", ee.String("p").cat(ee.String(ee.Algorithms.If(
+        f.get("SITE_PID"), f.get("SITE_PID"), ee.Number(f.get("WDPAID")).format("%d"))))))
     info = wdpa.map(lambda f: ee.Feature(None, {
         "id": f.get("id"), "name": f.get("NAME"), "desig": f.get("DESIG"), "area": f.get("GIS_AREA"),
         "c": f.geometry().centroid(100).coordinates(),
-        # Polígono oficial simplificado (~250 m) para dibujarlo en el mapa
-        "g": f.geometry().simplify(250)})).getInfo()["features"]
+        # Polígono simplificado (~250 m): solo si hay permiso para redistribuir WDPA
+        "g": f.geometry().simplify(250) if args.poligonos else None})).getInfo()["features"]
     r_p = promedios(pila, wdpa.select(["id"]), anios)
     protegidas = []
     for f in info:
@@ -180,7 +185,7 @@ def main():
         protegidas.append({"id": p["id"], "name": f'{p["name"]} ({p["desig"]})',
                            "lat": p["c"][1], "lon": p["c"][0],
                            "radius_km": round(math.sqrt(p["area"] / math.pi), 1),
-                           "geometry": p["g"],
+                           **({"geometry": p["g"]} if args.poligonos else {}),
                            "radiance": r_p.get(p["id"], {})})
 
     # Sitios astronómicos
@@ -196,7 +201,7 @@ def main():
             "label": f"VIIRS DNB (NOAA/EOG vía Google Earth Engine), mediana anual de {BANDA}, nW/cm²/sr",
             "years": anios,
             "generated": dt.datetime.now().isoformat(timespec="seconds"),
-            "notes": "Áreas protegidas: WDPA (UNEP-WCMC). Radios urbanos aproximados.",
+            "notes": "Áreas protegidas: WDPA (UNEP-WCMC); radiancia calculada sobre sus polígonos, que no se redistribuyen. Radios urbanos y puntos de áreas aproximados.",
         },
         "cities": ciudades,
         "protected": protegidas,

@@ -52,7 +52,13 @@ python exportar_viirs.py --project TU-PROYECTO-GEE --pais honduras
 python exportar_viirs.py --project TU-PROYECTO-GEE --pais el_salvador
 ```
 
-Los archivos quedan en `data/honduras_viirs.json` y `data/el_salvador_viirs.json`. Súbelos a GitHub y los mapas mostrarán las cifras, las tendencias por año y los polígonos oficiales de las áreas protegidas (WDPA).
+Los archivos quedan en `data/honduras_viirs.json` y `data/el_salvador_viirs.json`. Súbelos a GitHub y los mapas mostrarán las cifras y las tendencias por año.
+
+Generados el 2026-11-03 con el proyecto `maps-513613` (cuenta prodbymontu@gmail.com), años 2014–2025 (NOAA publica hasta septiembre de 2026, así que 2026 aún no está completo).
+
+- La radiancia de cada área protegida se calcula sobre su polígono oficial de WDPA, pero **el polígono no se copia al sitio**: la licencia de WDPA no permite redistribuirlo sin permiso de UNEP-WCMC. En el mapa, las áreas aparecen como puntos aproximados. Con permiso escrito, agrega `--poligonos` al comando.
+- En 2026 WDPA renombró el campo `WDPAID` a `SITE_ID` / `SITE_PID`; el script ya acepta ambos.
+- Si Earth Engine dice "Caller does not have required permission to use project", revisa la cuenta con la que iniciaste sesión: debe ser la dueña del proyecto. Repite `earthengine authenticate --force` y elige la cuenta correcta.
 
 ## 3. Mapa de estrellas
 
