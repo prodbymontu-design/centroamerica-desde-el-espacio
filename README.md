@@ -1,4 +1,4 @@
-# Centroamérica de noche
+# Centroamérica desde el espacio
 
 Mapas de contaminación lumínica de Honduras y El Salvador con imagen nocturna real de la NASA y cifras del sensor VIIRS.
 

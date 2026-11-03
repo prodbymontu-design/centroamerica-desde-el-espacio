@@ -68,6 +68,12 @@ h1{font-family:var(--display);font-weight:700;font-size:clamp(2rem,5vw,3.3rem);l
 .empty{border:1px dashed var(--line);border-radius:10px;padding:12px;color:var(--muted);font-size:.9rem}
 .chart{width:100%;height:130px;display:block}
 .chart text{fill:var(--muted);font:10px var(--body)}
+.finder{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}
+.finder input{flex:1;min-width:0;min-height:40px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--ink);padding:0 12px;font:15px var(--body)}
+.finder .btn{min-height:40px}
+.finder-msg{flex-basis:100%;margin:0;font-size:.85rem;color:var(--muted)}
+.finder-msg:empty{display:none}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .ranking{margin-top:14px;padding-top:12px;border-top:1px solid var(--line);max-height:340px;overflow-y:auto}
 .ranking h3{font:600 .9rem var(--body);color:var(--muted);margin:0 0 6px}
 .ranking ul{list-style:none;margin:0;padding:0}
@@ -125,6 +131,9 @@ h1{font-family:var(--display);font-weight:700;font-size:clamp(2rem,5vw,3.3rem);l
       <button class="tab" role="tab" data-tab="protected" aria-selected="false">Áreas protegidas</button>
       <button class="tab" role="tab" data-tab="sites" aria-selected="false">Cielo para astronomía</button>
     </div>
+    <form class="finder" role="search" id="finderForm"><label for="finder" class="sr">Buscar un lugar en este país</label>
+      <input id="finder" type="search" list="finder-list" placeholder="Buscar: ciudad, área protegida o sitio…" autocomplete="off"><button class="btn" type="submit">Ir</button>
+      <datalist id="finder-list"></datalist><p class="finder-msg" id="finderMsg" role="status" aria-live="polite"></p></form>
     <div class="detail" id="detail" aria-live="polite"></div>
     <div class="ranking" id="ranking"></div>
   </aside>
@@ -314,7 +323,7 @@ function useData(d,origin){
   d.protected=d.protected||[]; d.sites=d.sites||[]; d.meta.years=d.meta.years.map(Number);
   ["cities","protected","sites"].forEach(k=>d[k].forEach(it=>{const r={};Object.entries(it.radiance||{}).forEach(([y,v])=>r[+y]=v==null?null:+v);it.radiance=r;}));
   if(d.meta.country && d.meta.country!==CFG.lsib) throw new Error(`este archivo es de ${d.meta.country}, no de ${CFG.name}`);
-  DATA=d; year=d.meta.years.at(-1); selected=null;
+  DATA=d; year=d.meta.years.at(-1); selected=null; if(typeof llenarBuscador==="function") llenarBuscador();
   $("year").min=d.meta.years[0]; $("year").max=year; $("year").value=year; $("yearOut").textContent=year; $("timebar").classList.add("on");
   banner("ok",`Datos reales ${origin}: ${d.meta.label||d.meta.source}, ${d.meta.years[0]}–${year}.`);
   refresh();
@@ -330,6 +339,22 @@ $("fileLabel").onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault()
 $("file").onchange=async e=>{const f=e.target.files[0]; if(!f) return;
   try{ useData(JSON.parse(await f.text()),"cargados desde archivo"); }catch(err){ banner("err",`No se pudo usar el archivo: ${err.message}.`); }
   e.target.value=""; };
+// Buscador: busca en las tres pestañas y salta a la que tenga el lugar.
+const TAB_NOMBRE={cities:"Ciudad",protected:"Área protegida",sites:"Sitio de observación"};
+const normF=s=>s.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
+function todosLugares(){ return ["cities","protected","sites"].flatMap(t=>items(t).map(it=>({t,it}))); }
+function llenarBuscador(){ $("finder-list").innerHTML=todosLugares().map(({t,it})=>`<option value="${it.name.replace(/"/g,"&quot;")}">${TAB_NOMBRE[t]}</option>`).join(""); }
+function buscarLugar(texto){
+  const q=normF(texto.trim()); if(!q) return; const L_=todosLugares();
+  const hit=L_.find(x=>normF(x.it.name)===q)||L_.find(x=>normF(x.it.name).startsWith(q))||L_.find(x=>normF(x.it.name).includes(q));
+  if(!hit){ $("finderMsg").textContent=`No encontré «${texto}» en ${CFG.name}. Prueba con otra parte del nombre.`; return; }
+  $("finderMsg").textContent=`${hit.it.name}: ${TAB_NOMBRE[hit.t].toLowerCase()}.`;
+  if(tab!==hit.t){ tab=hit.t; document.querySelectorAll(".tab").forEach(x=>x.setAttribute("aria-selected",x.dataset.tab===tab)); }
+  select(hit.it.id);
+}
+$("finderForm").onsubmit=e=>{e.preventDefault(); buscarLugar($("finder").value);};
+$("finder").addEventListener("change",e=>{ if(todosLugares().some(x=>x.it.name===e.target.value)) buscarLugar(e.target.value); });
+llenarBuscador();
 // Enlaces
 CFG.links.filter(l=>l.url).forEach(l=>{const a=document.createElement("a");a.href=l.url;a.textContent=l.label;$("nav").appendChild(a);});
 

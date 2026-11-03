@@ -350,7 +350,7 @@ const LAYERS=[
     // La copia en data/ se renueva al menos cada 6 h; si pasó mucho más, no se afirma nada.
     const horas=res.data.copiado_utc?(Date.now()-Date.parse(res.data.copiado_utc))/36e5:0;
     if(horas>NHC_MAX_H){ setStatus(id,"warn",`La copia del NHC tiene ${Math.round(horas)} h y puede estar desactualizada. Consulta nhc.noaa.gov.`); return g; }
-    const cuando=res.data.copiado_utc?`, copia de las ${new Date(res.data.copiado_utc).toLocaleTimeString("es",{hour:"2-digit",minute:"2-digit"})}`:"";
+    const cuando=res.data.copiado_utc?`, copia del ${new Date(res.data.copiado_utc).toLocaleString("es-HN",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"})}`:"";
     setStatus(id,"ok",storms.length?`${storms.length} sistema(s) activo(s) (${res.origin}${cuando}).`:`Sin ciclones activos según el NHC (${res.origin}${cuando}).`);
     return g;
   }},
