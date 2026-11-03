@@ -38,7 +38,7 @@ a:hover{text-decoration-thickness:2px}
 .nav a{display:inline-flex;align-items:center;min-height:44px;text-decoration:none;color:var(--tenue)}
 .nav a:hover,.nav a[aria-current="page"]{color:var(--tinta)}
 .nav .marca{color:var(--tinta);font-weight:700;margin-right:auto}
-@media (max-width:719px){.nav .marca{flex-basis:100%;min-height:36px}}
+@media (max-width:719px){.nav .marca{flex-basis:100%}}
 
 /* Tipografía */
 h1,h2,h3{margin:0;line-height:1.05;letter-spacing:-.02em}
