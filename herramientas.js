@@ -42,6 +42,7 @@
     <button class="btn" type="button" id="t-compartir">Copiar enlace de esta vista</button>
     <button class="btn" type="button" id="t-aqui" aria-pressed="false">¿Qué hay aquí?</button>
     <button class="btn" type="button" id="t-sismos" aria-pressed="false">Sismos fuertes desde 1900</button>
+    <button class="btn" type="button" id="t-lagos" aria-pressed="false">Nivel de lagos (SWOT)</button>
     <button class="btn" type="button" id="t-bajar">Descargar capas visibles</button>
     <button class="btn" type="button" id="t-imprimir">Imprimir mapa</button>`;
   const msg = document.createElement("p");
@@ -173,6 +174,40 @@
     }
   };
   anio.addEventListener("input", () => sismos && dibujarSismos());
+
+  // ================= Nivel de lagos (SWOT) =================
+  // data/swot_lagos.json lo genera exportar_swot.py: [fecha, nivel_m, area_km2, calidad 0–3] por pasada.
+  let lagos = null, capaLagos = null;
+  function grafLago(L_) {
+    const p = L_.puntos.filter((x) => x[3] <= 1), W = 260, H = 110, P = 26;
+    if (p.length < 2) return "<p>Muy pocas pasadas de buena calidad para graficar.</p>";
+    const t = p.map((x) => Date.parse(x[0])), v = p.map((x) => x[1]);
+    const t0 = Math.min(...t), t1 = Math.max(...t), v0 = Math.min(...v), v1 = Math.max(...v), rv = v1 - v0 || 1;
+    const X = (x) => P + ((W - P - 6) * (x - t0)) / (t1 - t0 || 1), Y = (y) => 6 + (H - 30) * (1 - (y - v0) / rv);
+    return `<svg viewBox="0 0 ${W} ${H}" width="${W}" role="img" aria-label="Nivel del agua de ${esc(L_.nombre)} medido por SWOT">
+      <polyline fill="none" stroke="#9A5A0B" stroke-width="1.5" points="${p.map((x, i) => `${X(t[i]).toFixed(1)},${Y(v[i]).toFixed(1)}`).join(" ")}"/>
+      ${p.map((x, i) => `<circle cx="${X(t[i]).toFixed(1)}" cy="${Y(v[i]).toFixed(1)}" r="2" fill="#9A5A0B"/>`).join("")}
+      <text x="2" y="12" font-size="10" fill="#55627A">${v1.toFixed(1)} m</text><text x="2" y="${H - 24}" font-size="10" fill="#55627A">${v0.toFixed(1)} m</text>
+      <text x="${P}" y="${H - 6}" font-size="10" fill="#55627A">${p[0][0].slice(0, 7)}</text><text x="${W - 50}" y="${H - 6}" font-size="10" fill="#55627A">${p.at(-1)[0].slice(0, 7)}</text></svg>`;
+  }
+  $("t-lagos").onclick = async () => {
+    const on = $("t-lagos").getAttribute("aria-pressed") !== "true";
+    $("t-lagos").setAttribute("aria-pressed", String(on));
+    if (!on) { capaLagos?.remove(); capaLagos = null; avisar(""); return; }
+    lagos = lagos || (await cargar("data/swot_lagos.json"));
+    if (!lagos?.lagos) { avisar("Todavía no hay datos de SWOT en el sitio (falta correr exportar_swot.py)."); $("t-lagos").setAttribute("aria-pressed", "false"); return; }
+    capaLagos = L.layerGroup(Object.values(lagos.lagos).map((L_) => {
+      const buenos = L_.puntos.filter((x) => x[3] <= 1), ult = buenos.at(-1);
+      return L.circleMarker([L_.lat, L_.lon], { radius: 9, color: "#fff", weight: 2, fillColor: "#2F6DB5", fillOpacity: 0.9 })
+        .bindTooltip(L_.nombre)
+        .bindPopup(`<b>${esc(L_.nombre)}</b><br>${ult ? `Último nivel de buena calidad: <b>${ult[1].toFixed(2)} m</b> (${ult[0]})` : "Sin pasadas de buena calidad"}
+          <br>${buenos.length} pasadas buenas de ${L_.puntos.length} desde 2023${grafLago(L_)}
+          <small style="color:#55627A">Nivel sobre el geoide (m). Producto provisional de SWOT (NASA/CNES): puede tener errores de decímetros; pasa cada ~21 días. No usar para operar embalses.</small>`, { maxWidth: 300 });
+    })).addTo(map);
+    avisar(`${Object.keys(lagos.lagos).length} lagos y embalses medidos por el satélite SWOT (NASA/CNES). Toca uno para ver su nivel desde 2023.`);
+  };
+  if (!document.querySelector("#sources [data-swot]")) $("sources")?.insertAdjacentHTML("beforeend",
+    `<tr data-swot><td>Nivel de lagos (herramienta)</td><td><a href="https://podaac.jpl.nasa.gov/SWOT">SWOT</a> (NASA/CNES) vía Hydrocron</td><td>Observación</td><td>Archivo del sitio</td><td>Datos abiertos de la NASA</td><td>Producto provisional; una pasada cada ~21 días; nivel sobre el geoide.</td></tr>`);
 
   // ================= Descargar capas visibles =================
   const texto = (html) => { const t = document.createElement("div"); t.innerHTML = html || ""; return t.textContent.trim(); };

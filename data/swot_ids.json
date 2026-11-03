@@ -1,0 +1,44 @@
+{
+ "yojoa": {
+  "lake_id": "7530094083",
+  "pld_nombre": "LAGO DE YOJOA;YOJOA",
+  "dist_km": 1.3,
+  "area_ref_km2": 77.9895
+ },
+ "ilopango": {
+  "lake_id": "7710075822",
+  "pld_nombre": "LAGO DE ILOPANGO",
+  "dist_km": 0.6,
+  "area_ref_km2": 69.4863
+ },
+ "coatepeque": {
+  "lake_id": "7710076372",
+  "pld_nombre": "LAGO DE COATEPEQUE",
+  "dist_km": 0.7,
+  "area_ref_km2": 23.6592
+ },
+ "guija": {
+  "lake_id": "7710075762",
+  "pld_nombre": "LAGO DE GUIJA;ESTERO SAN JUAN;LAGO DE GIJA",
+  "dist_km": 3.9,
+  "area_ref_km2": 39.0231
+ },
+ "cajon": {
+  "lake_id": "7530096073",
+  "pld_nombre": "",
+  "dist_km": 0.1,
+  "area_ref_km2": 64.493573
+ },
+ "cerron": {
+  "lake_id": "7710076303",
+  "pld_nombre": "CHALATENANGO",
+  "dist_km": 0.4,
+  "area_ref_km2": 73.976411
+ },
+ "olomega": {
+  "lake_id": "7710074742",
+  "pld_nombre": "LAGUNA OLOMEGA",
+  "dist_km": 0.1,
+  "area_ref_km2": 22.9518
+ }
+}

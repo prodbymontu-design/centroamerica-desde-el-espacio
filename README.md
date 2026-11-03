@@ -110,6 +110,16 @@ Advertencias que la página ya muestra:
 - Una baja de luz tras Eta puede ser apagón, inundación o casas destruidas: el satélite no distingue cuál.
 - WorldPop es una estimación por modelo y queda por debajo de las cifras oficiales (9,4 millones en Honduras, 5,5 en El Salvador).
 
+## 6. Nivel de lagos con SWOT (NASA/CNES)
+
+Herramienta «Nivel de lagos (SWOT)» en la plataforma: 7 lagos y embalses (Yojoa, El Cajón, Ilopango, Coatepeque, Güija, Cerrón Grande, Olomega) con su nivel desde 2023.
+
+- `python exportar_swot.py`: busca el código de cada lago en la base de lagos de SWOT (necesita cuenta gratuita de NASA Earthdata en `~/.netrc`; baja archivos de ~100 MB a `.cache_swot/`, que no se sube) y guarda `data/swot_ids.json` y `data/swot_lagos.json`.
+- Con los códigos ya guardados, `python exportar_swot.py --series` no pide cuenta. Lo corre `.github/workflows/swot-lagos.yml` cada miércoles.
+- Los embalses son alargados: el script elige el lago más grande a menos de 10 km del punto, no el más cercano (con el más cercano, El Cajón y Cerrón Grande quedaban emparejados con lagunas de menos de 1 km²).
+- Hallazgo: el Lago de Yojoa bajó de 636,2 m (noviembre de 2023) a 633,6 m (junio de 2024), en la sequía de El Niño, y estaba en 638,3 m el 27 de octubre de 2026.
+- SWOT es un producto provisional: errores de decímetros posibles, una pasada cada ~21 días, nivel sobre el geoide. No sirve para operar embalses.
+
 ## Verificar antes de presentar
 
 - Las capas de NASA GIBS (`VIIRS_Black_Marble`, `VIIRS_CityLights_2012`, `VIIRS_SNPP_DayNightBand_ENCC`) y los IDs de Earth Engine pueden cambiar. Si una imagen no aparece, revisa el nombre de la capa en https://nasa-gibs.github.io/gibs-api-docs/

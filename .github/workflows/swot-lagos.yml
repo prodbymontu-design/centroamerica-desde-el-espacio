@@ -1,0 +1,40 @@
+# Nivel de lagos y embalses con SWOT (Hydrocron de la NASA, sin cuenta).
+# Los códigos de lago ya están en data/swot_ids.json; aquí solo se renuevan las series.
+# Los miércoles a las 08:37 UTC (SWOT pasa cada ~21 días: una vez por semana sobra).
+
+name: Nivel de lagos (SWOT)
+
+on:
+  schedule:
+    - cron: "37 8 * * 3"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: actualizar-datos  # la misma que las otras tareas: nunca dos pushes a la vez
+  cancel-in-progress: false
+
+jobs:
+  swot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Series de nivel
+        run: python3 exportar_swot.py --series
+
+      - name: Guardar cambios
+        run: |
+          git add data/swot_lagos.json
+          if git diff --cached --quiet; then
+            echo "Sin cambios."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "datos: nivel de lagos SWOT ($(date -u +%Y-%m-%dT%H:%MZ))"
+          git pull --rebase --quiet
+          git push

@@ -20,7 +20,6 @@ provisionales: el nivel puede tener errores de decímetros y SWOT pasa cada ~21 
 """
 
 import argparse
-import io
 import json
 import math
 import netrc
@@ -44,13 +43,14 @@ AGENTE = {"User-Agent": "centroamerica-desde-el-espacio (UNAH)"}
 # Nombre, país, punto aproximado del centro del lago (verificar en el mapa).
 LAGOS = {
     "yojoa": ("Lago de Yojoa", "HN", 14.87, -87.98),
-    "cajon": ("Embalse El Cajón", "HN", 15.03, -87.73),
-    "cerron": ("Embalse Cerrón Grande", "SV", 14.07, -89.07),
+    "cajon": ("Embalse El Cajón", "HN", 14.99, -87.67),
+    "cerron": ("Embalse Cerrón Grande", "SV", 14.01, -89.03),
     "ilopango": ("Lago de Ilopango", "SV", 13.67, -89.05),
     "coatepeque": ("Lago de Coatepeque", "SV", 13.87, -89.55),
     "guija": ("Lago de Güija", "SV", 14.24, -89.50),
+    "olomega": ("Laguna de Olomega", "SV", 13.31, -88.06),
 }
-DIST_MAX_KM = 8  # el centro del lago en PLD debe quedar a menos de esto del punto aproximado
+DIST_MAX_KM = 10  # el centro del lago en PLD debe quedar a menos de esto del punto aproximado
 
 
 def km(a, b):
@@ -95,37 +95,86 @@ def leer_dbf(datos):
     return filas
 
 
+CACHE = pathlib.Path(__file__).parent / ".cache_swot"  # en .gitignore: archivos grandes de la NASA
+
+
+def tabla_de(url, abrir, nombre):
+    """Baja el .zip por partes a .cache_swot (una sola vez) y lee su tabla de atributos."""
+    CACHE.mkdir(exist_ok=True)
+    ruta = CACHE / url.rsplit("/", 1)[-1]
+    if not ruta.exists():
+        print(f"  {nombre}: bajando {ruta.name}…", flush=True)
+        parcial = ruta.with_suffix(".parcial")
+        with abrir.open(url, timeout=120) as r, open(parcial, "wb") as f:
+            total = 0
+            while bloque := r.read(1 << 20):
+                f.write(bloque)
+                total += len(bloque)
+        parcial.rename(ruta)
+        print(f"    {total / 1e6:.0f} MB", flush=True)
+    return leer_zip(ruta)
+
+
+def leer_zip(ruta):
+    z = zipfile.ZipFile(ruta)
+    return leer_dbf(z.read(next(n for n in z.namelist() if n.endswith(".dbf"))))
+
+
+MAX_PASADAS = 6  # archivos de ~100 MB a probar por lago, como máximo
+
+
+def pasadas(lat, lon):
+    """Archivos LakeSP_Prior recientes cuyo recuadro cubre el punto, uno por pasada (cycle_pass)."""
+    caja = f"{lon - .05},{lat - .05},{lon + .05},{lat + .05}"
+    for col in (COLECCION, COLECCION_RESPALDO):
+        q = urllib.parse.urlencode({"short_name": col, "bounding_box": caja, "page_size": 200, "sort_key": "-start_date"})
+        vistos, salida = set(), []
+        for g in json_url(f"{CMR}?{q}")["feed"]["entry"]:
+            t = g.get("title", "")
+            if "Prior" not in t:
+                continue
+            pasada = t.split("_")[6]  # SWOT_L2_HR_LakeSP_Prior_<ciclo>_<pasada>_NA_…
+            if pasada in vistos:
+                continue
+            vistos.add(pasada)
+            salida.append(next(l["href"] for l in g["links"] if l["href"].endswith(".zip") and l["href"].startswith("https")))
+        if salida:
+            return salida
+    return []
+
+
+def mas_cercano(filas, lat, lon):
+    """El lago MÁS GRANDE a menos de DIST_MAX_KM: los embalses son alargados y una laguna
+    pequeña puede quedar más cerca del punto que el centro del embalse."""
+    cand = [(km((lat, lon), (float(f["p_lat"]), float(f["p_lon"]))), f) for f in filas
+            if f.get("p_lat") and not f["p_lat"].startswith("-9999")]
+    cerca = [c for c in cand if c[0] <= DIST_MAX_KM]
+    if cerca:
+        return max(cerca, key=lambda c: float(c[1]["p_ref_area"]))
+    return min(cand, key=lambda c: c[0]) if cand else (float("inf"), None)
+
+
 def buscar_ids(faltan):
     abrir = abridor_earthdata()
     ids = {}
     for clave in faltan:
         nombre, _, lat, lon = LAGOS[clave]
-        caja = f"{lon - .05},{lat - .05},{lon + .05},{lat + .05}"
-        granulos = []
-        for col in (COLECCION, COLECCION_RESPALDO):
-            q = urllib.parse.urlencode({"short_name": col, "bounding_box": caja, "page_size": 20, "sort_key": "-start_date"})
-            granulos = [g for g in json_url(f"{CMR}?{q}")["feed"]["entry"] if "Prior" in g.get("title", "")]
-            if granulos:
+        # Primero los archivos ya bajados (una pasada puede cubrir varios lagos).
+        candidatos = [f"cache:{z.name}" for z in sorted(CACHE.glob("*.zip"))] if CACHE.exists() else []
+        candidatos += [u for u in pasadas(lat, lon)[:MAX_PASADAS] if f"cache:{u.rsplit('/', 1)[-1]}" not in candidatos]
+        mejor = (float("inf"), None)
+        for c in candidatos:
+            filas = leer_zip(CACHE / c[6:]) if c.startswith("cache:") else tabla_de(c, abrir, nombre)
+            mejor = min(mejor, mas_cercano(filas, lat, lon), key=lambda x: x[0])
+            if mejor[0] <= DIST_MAX_KM:
                 break
-        if not granulos:
-            print(f"  {nombre}: no hay archivos LakeSP_Prior que lo cubran.")
+        d, f = mejor
+        if f is None or d > DIST_MAX_KM:
+            print(f"  {nombre}: ningún lago de PLD a menos de {DIST_MAX_KM} km en {len(candidatos)} pasadas; revisar coordenadas.")
             continue
-        url = next(l["href"] for l in granulos[0]["links"] if l["href"].endswith(".zip") and l["href"].startswith("https"))
-        print(f"  {nombre}: bajando {url.rsplit('/', 1)[-1]}…")
-        with abrir.open(url, timeout=300) as r:
-            z = zipfile.ZipFile(io.BytesIO(r.read()))
-        filas = leer_dbf(z.read(next(n for n in z.namelist() if n.endswith(".dbf"))))
-        candidatos = [(km((lat, lon), (float(f["p_lat"]), float(f["p_lon"]))), f) for f in filas
-                      if f.get("p_lat") and f.get("p_lon") and f["p_lat"] not in ("-999999999999", "")]
-        if not candidatos:
-            print(f"  {nombre}: el archivo no trae p_lat/p_lon; revisar a mano.")
-            continue
-        d, f = min(candidatos, key=lambda c: c[0])
-        if d > DIST_MAX_KM:
-            print(f"  {nombre}: el lago más cercano en PLD está a {d:.1f} km; no se asigna (revisar coordenadas).")
-            continue
-        ids[clave] = {"lake_id": f["lake_id"], "pld_nombre": f.get("lake_name", ""), "dist_km": round(d, 1)}
-        print(f"  {nombre}: lake_id {f['lake_id']} ({f.get('lake_name') or 'sin nombre en PLD'}, a {d:.1f} km)")
+        ids[clave] = {"lake_id": f["lake_id"], "pld_nombre": "" if f["lake_name"] == "no_data" else f["lake_name"],
+                      "dist_km": round(d, 1), "area_ref_km2": float(f["p_ref_area"])}
+        print(f"  {nombre}: lake_id {f['lake_id']} ({f['lake_name']}, a {d:.1f} km, {float(f['p_ref_area']):.1f} km²)")
     return ids
 
 
