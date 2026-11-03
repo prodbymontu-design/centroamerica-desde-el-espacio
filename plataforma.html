@@ -234,6 +234,9 @@ function watchTiles(id, layer, okMsg){
   let ok=0, bad=0;
   layer.on("tileload",()=>{ok++;}); layer.on("tileerror",()=>{bad++;});
   layer.on("load",()=>{ if(ok) setStatus(id,"ok",okMsg); else if(bad) setStatus(id,"err","No llegaron imágenes. Puede que la fecha aún no esté procesada o el servicio esté caído; prueba más tarde."); });
+  // Si el servidor deja imágenes colgadas, Leaflet nunca avisa "load": a los 25 s se informa lo que haya.
+  layer.on("add",()=>setTimeout(()=>{ if(REG[id]?.state!=="loading"||!layer._map) return;
+    ok?setStatus(id,"ok",okMsg+" Algunas imágenes tardan; pueden faltar partes."):setStatus(id,"err","El servicio no respondió a tiempo. Prueba más tarde."); },25000));
   return layer;
 }
 const GIBS="https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/";
@@ -278,6 +281,8 @@ const LAYERS=[
       const w=L.tileLayer.wms(GIBS_WMS,{layers:lyr,format:"image/png",transparent:true,version:"1.3.0",TIME:t,pane:"raster",maxZoom:17,attribution:GIBS_ATTR+" / FIRMS"});
       pending++; w.on("tileload",()=>ok++); w.on("tileerror",()=>bad++);
       w.on("load",()=>{ if(--pending>0) return; ok?setStatus(id,"ok",`Detecciones VIIRS del ${daysAgo(1)} y ${daysAgo(0)} (UTC). Si no ves puntos, no hubo detecciones en la zona.`):setStatus(id,"err","GIBS no devolvió imágenes de incendios. Prueba más tarde."); });
+      w.on("add",()=>setTimeout(()=>{ if(REG[id]?.state!=="loading") return;
+        ok?setStatus(id,"ok",`Detecciones VIIRS del ${daysAgo(1)} y ${daysAgo(0)} (UTC), pero parte de las imágenes no llegó a tiempo: pueden faltar puntos. Las del día en curso tardan horas en procesarse.`):setStatus(id,"err","GIBS no respondió a tiempo con los incendios. Prueba más tarde."); },20000));
       g.addLayer(w);
     }));
     return g;
