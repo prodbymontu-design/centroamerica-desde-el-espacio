@@ -1,6 +1,6 @@
 # Copia a data/ los datos que el navegador no puede leer directo (sin claves):
 #   - Ciclones del NHC, cada hora.
-#   - Elementos orbitales de la Estación Espacial (CelesTrak), cada 6 horas.
+#   - Elementos orbitales de la Estación Espacial y de los satélites más brillantes (CelesTrak), cada 6 horas.
 #   - Hospitales y escuelas de OpenStreetMap, los lunes.
 # También se puede lanzar a mano: pestaña Actions → "Actualizar datos" → Run workflow.
 
@@ -50,10 +50,10 @@ jobs:
         continue-on-error: true
         run: python3 actualizar_datos.py nhc
 
-      - name: Elementos orbitales de la EEI
+      - name: Elementos orbitales (EEI y satélites visibles)
         if: steps.plan.outputs.que == 'tle' || steps.plan.outputs.que == 'todo'
         continue-on-error: true
-        run: python3 actualizar_datos.py tle
+        run: python3 actualizar_datos.py tle visibles
 
       - name: Hospitales y escuelas (OpenStreetMap)
         if: steps.plan.outputs.que == 'osm' || steps.plan.outputs.que == 'todo'

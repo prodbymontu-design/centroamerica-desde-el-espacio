@@ -93,6 +93,28 @@ th{font-weight:600;color:var(--muted);font-size:.8rem}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 @media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
 .legal{margin:32px auto 0;color:var(--muted);font-size:.82rem;max-width:70ch}
+/* Leyenda y buscador (noviembre 2026) */
+.legend,.search{background:rgba(11,20,40,.92);color:#E8EEF8;border:1px solid rgba(255,255,255,.18);border-radius:12px;font:13px/1.35 var(--body);box-shadow:0 2px 10px rgba(0,0,0,.45)}
+.legend{max-width:min(320px,70vw);max-height:36vh;overflow-y:auto;padding:6px 10px}
+.legend summary{cursor:pointer;font-weight:700;padding:4px 0;min-height:24px}
+.legend summary:focus-visible,.search input:focus-visible,.search button:focus-visible{outline:2px solid #F5A623;outline-offset:2px}
+.legend .lg{margin:8px 0;border-top:1px solid rgba(255,255,255,.12);padding-top:6px}
+.legend .lg .kind{font-size:11px;opacity:.75}
+.legend img{display:block;width:100%;max-width:290px;margin-top:4px;background:#fff;border-radius:6px}
+.legend small{display:block;opacity:.85;margin-top:3px}
+.lg-steps{display:flex;flex-wrap:wrap;gap:4px 10px;margin-top:4px}
+.lg-steps span{display:inline-flex;align-items:center;gap:5px}
+.lg-steps i{width:12px;height:12px;border-radius:3px;display:inline-block;box-shadow:0 0 0 1px rgba(255,255,255,.6)}
+.lg-note{margin:6px 0 2px;color:#F5D06B;font-size:12px}
+.search{padding:6px;max-width:min(330px,calc(100vw - 110px))}
+.search form{display:flex;gap:6px}
+.search input{width:min(250px,44vw);min-height:36px;border-radius:8px;border:1px solid rgba(255,255,255,.3);background:#0B1428;color:#fff;padding:0 10px;font:14px var(--body)}
+.search button{min-height:36px;min-width:44px;border-radius:8px;border:0;background:#F5A623;color:#0B1428;font-weight:700;cursor:pointer}
+.search-msg{margin:4px 2px 0;font-size:12px;max-width:300px}
+.search-msg:empty{display:none}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.pop-list{margin:6px 0 4px;padding-left:16px}
+.panel .row input[type=checkbox]{width:22px;height:22px}
 </style>
 </head>
 <body>
@@ -266,7 +288,7 @@ const LAYERS=[
   async make(id){
     const q=new URLSearchParams({format:"geojson",starttime:daysAgo(30),minmagnitude:"2.5",minlatitude:BBOX.s,maxlatitude:BBOX.n,minlongitude:BBOX.w,maxlongitude:BBOX.e,orderby:"magnitude"});
     const d=await fetchJSON("https://earthquake.usgs.gov/fdsnws/event/1/query?"+q);
-    const feats=d.features||[];
+    const feats=d.features||[]; quakesLast=feats;
     const g=L.geoJSON(feats,{pointToLayer:(f,ll)=>{const m=f.properties.mag||0;
       return L.circleMarker(ll,{radius:3+m*2.2,color:"#fff",weight:1,fillColor:m>=5?"#FF4D4D":m>=4?"#FF8A45":"#F5D06B",fillOpacity:.8});},
       onEachFeature:(f,l)=>{const p=f.properties;l.bindPopup(`<b>M ${p.mag?.toFixed(1)}</b> · ${esc(p.place||"")}<br>${fmtDate(new Date(p.time))}<br>Profundidad: ${f.geometry.coordinates[2]?.toFixed(0)} km<br><a href="${esc(p.url)}" target="_blank" rel="noopener">Ficha USGS</a>`);}});
@@ -351,7 +373,7 @@ const LAYERS=[
   note:"Índice de calidad del aire de EE. UU. estimado por modelo.",
   async make(id){
     const q=new URLSearchParams({latitude:CITIES.map(c=>c.lat).join(","),longitude:CITIES.map(c=>c.lon).join(","),current:"pm2_5,us_aqi",timezone:OM_TZ});
-    let d=await fetchJSON("https://air-quality-api.open-meteo.com/v1/air-quality?"+q); if(!Array.isArray(d)) d=[d];
+    let d=await fetchJSON("https://air-quality-api.open-meteo.com/v1/air-quality?"+q); if(!Array.isArray(d)) d=[d]; airLast=d;
     const g=L.layerGroup(); let n=0;
     CITIES.forEach((c,i)=>{const cur=d[i]?.current; if(!cur||cur.us_aqi==null) return; n++;
       L.marker([c.lat,c.lon],{icon:valIcon(cur.us_aqi,aqiColor(cur.us_aqi)),keyboard:false}).bindTooltip(`${c.name}: índice ${cur.us_aqi}, PM2,5 ${cur.pm2_5?.toFixed(0)} µg/m³ (modelo CAMS)`).addTo(g);});
@@ -393,6 +415,72 @@ const LAYERS=[
       track.setLatLngs(seg);};
     tick(); const timer=setInterval(tick,5000); g.on("remove",()=>clearInterval(timer));
     setStatus(id,"live",`Elementos orbitales: ${issEpochText}`);
+    return g;
+  }},
+ // ---------- Nuevas (noviembre 2026)
+ {id:"drought",group:"Riesgos",name:"Sequía: amenaza histórica",kind:"Histórico (1980–2000)",
+  src:'SEDAC Natural Disaster Hotspots vía <a href="https://earthdata.nasa.gov/gibs">GIBS</a>',lic:"Datos abiertos de NASA SEDAC (citar CIESIN)",lim:"Frecuencia de sequías de 1980 a 2000, celda ~2,5′. Muestra dónde la sequía fue recurrente, NO si hay sequía hoy.",
+  note:"Dónde la sequía fue más frecuente (1980–2000). No es el estado actual.",
+  legend:{img:"https://gibs.earthdata.nasa.gov/legends/NDH_Drought_Hazard_Frequency_Distribution_1980-2000_H.svg"},
+  make:id=>gibs(id,"NDH_Drought_Hazard_Frequency_Distribution_1980-2000","GoogleMapsCompatible_Level7",7,.7,"Amenaza histórica de sequía 1980–2000. No indica sequía actual.")},
+ {id:"coral",group:"Mar",name:"Estrés térmico en corales",kind:"Observación (satélite)",
+  src:'<a href="https://coralreefwatch.noaa.gov/">NOAA Coral Reef Watch</a> 5 km (BAA, máximo de 7 días) vía ERDDAP de PacIOOS',lic:"Uso sin restricción citando a NOAA Coral Reef Watch",lim:"Celda de 5 km: indica estrés de calor en el agua, no confirma blanqueamiento en un arrecife concreto. Se muestra solo en la región de Honduras y El Salvador.",
+  note:"Nivel de alerta por calor del agua para los corales.",
+  legend:{html:`<div class="lg-steps">${[["#E500E5","Sin estrés"],["#0066FF","Vigilancia"],["#00FF00","Aviso"],["#FFC100","Alerta 1"],["#E50000","Alerta 2"]].map(([c,t])=>`<span><i style="background:${c}"></i>${t}</span>`).join("")}</div>`},
+  async make(id){
+    const P="https://pae-paha.pacioos.hawaii.edu/erddap/griddap/dhw_5km", g=L.layerGroup();
+    // El servidor solo entrega imágenes en lat/lon; se piden 3 franjas de 2° para que el error al
+    // ponerlas sobre el mapa Mercator quede por debajo de 0,3 km (la celda del dato es de 5 km).
+    // Las imágenes recién se piden cuando la capa entra al mapa, así que el estado se resuelve con sus eventos.
+    const W=-92, E=-82, bandas=[[12,14],[14,16],[16,18]]; let ok=0, bad=0, fecha="";
+    const fin=()=>{ if(ok+bad<bandas.length) return;
+      if(!ok) return setStatus(id,"err","Coral Reef Watch no devolvió la imagen. Prueba más tarde.");
+      setStatus(id,"ok",`Máximo de los últimos 7 días.${fecha}${bad?` ${bad} de 3 franjas no llegaron.`:""}`); };
+    bandas.forEach(([s,n])=>{
+      const q=`CRW_BAA_7D_MAX%5B(last)%5D%5B(${n}):(${s})%5D%5B(${W}):(${E})%5D&.colorBar=Rainbow%7CD%7CLinear%7C-0.5%7C4.5%7C5`;
+      L.imageOverlay(`${P}.transparentPng?${q}`,[[s-.025,W-.025],[n+.025,E+.025]],{opacity:.85,pane:"raster",attribution:"NOAA Coral Reef Watch",alt:"Estrés térmico en corales"})
+        .on("load",()=>{ok++;fin();}).on("error",()=>{bad++;fin();}).addTo(g);
+    });
+    try{ const d=await fetchJSON(`${P}.json?CRW_BAA_7D_MAX%5B(last)%5D%5B(16.3)%5D%5B(-86.5)%5D`,{timeout:15000}); const r=d.table.rows[0];
+      const niv=["sin estrés","vigilancia","aviso","alerta 1","alerta 2"][r[3]]; fecha=` Dato del ${String(r[0]).slice(0,10)}.${niv?` Cerca de Roatán: ${niv}.`:""}`; }catch{}
+    fin();
+    return g;
+  }},
+ {id:"mangrove",group:"Ambiente",name:"Manglares (año 2000)",kind:"Observación (histórica)",
+  src:'Global Mangrove Forest Distribution 2000 (USGS/SEDAC) vía <a href="https://earthdata.nasa.gov/gibs">GIBS</a>',lic:"Datos abiertos de NASA SEDAC (citar Giri et al. 2011)",lim:"Extensión del año 2000 a partir de Landsat. Puede no reflejar pérdidas recientes; Global Mangrove Watch (2020) queda en la hoja de ruta.",
+  note:"Dónde había manglar en 2000: Golfo de Fonseca y costa norte.",
+  legend:{img:"https://gibs.earthdata.nasa.gov/legends/Mangrove_Forest_Distribution_2000_H.svg"},
+  make:id=>gibs(id,"Mangrove_Forest_Distribution_2000","GoogleMapsCompatible_Level7",7,.9,"Manglares en el año 2000 (dato histórico).")},
+ {id:"pop",group:"Ambiente",name:"Densidad de población (2020)",kind:"Estimación",
+  src:'GPW v4 (SEDAC, CIESIN) vía <a href="https://earthdata.nasa.gov/gibs">GIBS</a>',lic:"CC BY 4.0 (citar CIESIN)",lim:"Estimación 2020 a partir de censos, celda ~1 km. No es WorldPop ni el dato del INE.",
+  note:"Personas por km². Sirve para ver quién queda expuesto a cada riesgo.",
+  legend:{img:"https://gibs.earthdata.nasa.gov/legends/GPW_Population_Density_2020_H.svg"},
+  make:id=>gibs(id,"GPW_Population_Density_2020","GoogleMapsCompatible_Level7",7,.75,"Densidad estimada para 2020 (GPW v4).")},
+ {id:"vissat",group:"Cielo",name:"Satélites brillantes ahora",kind:"Cálculo orbital",
+  src:'Grupo «visual» de <a href="https://celestrak.org/">CelesTrak</a> + satellite.js 5.0.0',lic:"CelesTrak: uso libre, pide no descargar más de una vez por actualización. satellite.js: MIT",lim:"Posición calculada (SGP4). Que un satélite esté arriba no significa que se vea: hace falta noche y que el Sol lo ilumine.",
+  note:"Los ~150 satélites más brillantes y cuáles se podrían ver ahora desde la región.",
+  legend:{html:`<div class="lg-steps"><span><i style="background:#FFD86B"></i>Iluminado sobre noche en la región</span><span><i style="background:#8A94A8"></i>Resto</span></div>`},
+  async make(id){
+    if(typeof satellite==="undefined") throw new Error("no cargó la librería satellite.js");
+    let txt=null, origen="copia del sitio";
+    try{ txt=await fetchJSON("data/visual_tle.txt",{text:true,cache:"no-cache"}); }catch{}
+    if(!txt){ const c=store.get("visual_tle"); try{ const o=JSON.parse(c); if(o&&Date.now()-o.t<TLE_TTL){ txt=o.txt; origen="copia del navegador"; } }catch{} }
+    if(!txt){ txt=await fetchJSON("https://celestrak.org/NORAD/elements/gp.php?GROUP=visual&FORMAT=tle",{text:true}); store.set("visual_tle",JSON.stringify({t:Date.now(),txt})); origen="CelesTrak"; }
+    const ls=txt.trim().split(/\r?\n/).map(s=>s.trimEnd()), sats=[];
+    for(let i=0;i+2<ls.length;i+=3){ if(/^1 /.test(ls[i+1])&&/^2 /.test(ls[i+2])) try{ sats.push({name:ls[i].trim(),rec:satellite.twoline2satrec(ls[i+1],ls[i+2])}); }catch{} }
+    if(sats.length<10) throw new Error("CelesTrak no devolvió elementos orbitales válidos");
+    const g=L.layerGroup(), dots=sats.map(s=>({s,m:L.circleMarker([0,0],{radius:3,weight:1,color:"#0B1428",fillOpacity:1}).addTo(g)}));
+    const tick=()=>{ const d=new Date(); let vis=0, arriba=0;
+      dots.forEach(({s,m})=>{ const pv=satellite.propagate(s.rec,d); if(!pv||!pv.position){ m.setStyle({opacity:0,fillOpacity:0}); return; }
+        const gd=satellite.eciToGeodetic(pv.position,satellite.gstime(d)), lat=satellite.degreesLat(gd.latitude), lon=satellite.degreesLong(gd.longitude);
+        const cerca=lat>BBOX.s-15&&lat<BBOX.n+15&&lon>BBOX.w-20&&lon<BBOX.e+20, luz=sunlit(pv.position,d), noche=sunAlt(d,14.3,-87.6)<-6;
+        const brilla=cerca&&luz&&noche; if(cerca) arriba++; if(brilla) vis++;
+        m.setLatLng([lat,lon]).setStyle({fillColor:brilla?"#FFD86B":"#8A94A8",radius:brilla?5:3,opacity:1,fillOpacity:brilla?1:.7})
+         .bindTooltip(`${esc(s.name)} · ${gd.height.toFixed(0)} km${brilla?" · iluminado y de noche en la región":""}`);});
+      setStatus(id,"live",`${sats.length} satélites (${origen}). Sobre la región: ${arriba}; ${noche()?`${vis} iluminados y potencialmente visibles a simple vista.`:"ahora es de día en la región: no se ven."}`);
+    };
+    const noche=()=>sunAlt(new Date(),14.3,-87.6)<-6;
+    tick(); const timer=setInterval(tick,10000); g.on("remove",()=>clearInterval(timer));
     return g;
   }},
 ];
@@ -460,18 +548,114 @@ async function toggle(id,on){
   }catch(e){ setStatus(id,"err",(e.message.charAt(0).toUpperCase()+e.message.slice(1)).replace(/([^.])$/,"$1.")); }
 }
 
+// ================= Leyendas, menos amontonado y buscador =================
+let airLast=null, quakesLast=null;
+const steps=a=>`<div class="lg-steps">${a.map(([c,t])=>`<span><i style="background:${c}"></i>${t}</span>`).join("")}</div>`;
+const LEGENDS={
+  fires:{html:steps([["#FF3B30","Foco de calor detectado (VIIRS)"]])},
+  quakes:{html:steps([["#F5D06B","M 2,5–3,9"],["#FF8A45","M 4–4,9"],["#FF4D4D","M 5 o más"]])+`<small>El tamaño crece con la magnitud.</small>`},
+  meteo:{dyn:()=>({rain:steps([["#9FD3FF","< 5 mm"],["#4FA3FF","5–19"],["#2E6BFF","20–49"],["#B84DFF","50 o más"]]),
+                   heat:steps([["#FFE08A","< 30 °C"],["#F5A623","30–34"],["#FF7A45","35–39"],["#FF4D4D","40 o más"]]),
+                   uv:steps([["#7BD88F","0–2 bajo"],["#F5E35A","3–5"],["#F5A623","6–7"],["#FF5A4D","8–10"],["#C27BFF","11+ extremo"]])}[meteoVar])},
+  rivers:{html:steps([["#4FA3FF","Punto del modelo (aproximado). Tocá para ver el caudal"]])},
+  storms:{html:steps([["#FF4D4D","Ciclón activo según el NHC"]])},
+  soil:{img:"https://gibs.earthdata.nasa.gov/legends/SMAP_Analyzed_Soil_Moisture_H.svg"},
+  sst:{img:"https://gibs.earthdata.nasa.gov/legends/GHRSST_Sea_Surface_Temperature_H.svg"},
+  night:{html:`<small>Más brillo = más luz artificial hacia el espacio (2016).</small>`},
+  air:{html:steps([["#7BD88F","0–50 buena"],["#F5E35A","51–100"],["#F5A623","101–150"],["#FF5A4D","151–200"],["#C27BFF","201–300"],["#9B3B4F","300+"]])+`<small>Índice US AQI del modelo CAMS.</small>`},
+  ndvi:{img:"https://gibs.earthdata.nasa.gov/legends/MODIS_NDVI_H.svg"},
+  health:{html:steps([["#FF5A7A","Hospital, clínica o consultorio (OSM)"]])},
+  schools:{html:steps([["#7FB2FF","Escuela o universidad (OSM)"]])},
+  iss:{html:`<small>🛰️ posición actual; línea punteada: próximos 90 min.</small>`},
+};
+LAYERS.forEach(l=>{ if(!l.legend&&LEGENDS[l.id]) l.legend=LEGENDS[l.id]; if(REG[l.id]) REG[l.id].legend=l.legend; });
+
+const legendCtl=L.control({position:"bottomleft"});
+legendCtl.onAdd=()=>{ const d=L.DomUtil.create("div","legend"); d.id="legend"; L.DomEvent.disableClickPropagation(d); L.DomEvent.disableScrollPropagation(d); return d; };
+legendCtl.addTo(map);
+let hiddenNums=0;
+function renderLegend(){
+  const act=LAYERS.filter(l=>l.legend&&["ok","live","warn"].includes(REG[l.id].state));
+  const box=$("legend"); if(!box) return;
+  if(!act.length){ box.hidden=true; box.innerHTML=""; return; }
+  box.hidden=false;
+  const abierto=box.dataset.user?box.dataset.user==="open":(act.length<=3&&!matchMedia("(max-width:640px)").matches);
+  box.innerHTML=`<details${abierto?" open":""}><summary>Leyenda (${act.length})</summary>${act.map(l=>{const lg=l.legend, body=lg.img?`<img src="${lg.img}" alt="Escala de colores de ${esc(l.name)}" loading="lazy">`:lg.dyn?lg.dyn():lg.html;
+    return `<div class="lg"><b>${esc(l.name)}</b> <span class="kind">${esc(l.kind)}</span>${body}</div>`;}).join("")}${hiddenNums?`<p class="lg-note">${hiddenNums} valor(es) ocultos para que no se encimen. Acercá el mapa o mirá la lista debajo.</p>`:""}</details>`;
+  const det=box.querySelector("details"); det.querySelector("summary").addEventListener("click",()=>setTimeout(()=>{ box.dataset.user=det.open?"open":"closed"; }));
+}
+const _setStatus=setStatus;
+setStatus=function(id,state,msg){ _setStatus(id,state,msg); renderLegend(); };
+
+// Una sola capa de números a la vez: lluvia/calor/UV y calidad del aire usan las mismas etiquetas por ciudad.
+const NUM_LAYERS=["meteo","air"];
+const _toggle=toggle;
+toggle=async function(id,on){
+  if(on&&NUM_LAYERS.includes(id)) for(const o of NUM_LAYERS) if(o!==id&&$("chk-"+o).checked){
+    $("chk-"+o).checked=false; await _toggle(o,false);
+    _setStatus(o,"off",`Se apagó para que sus números no se encimen con «${REG[id].name}». Volvé a marcarla para verla.`); renderLegend(); }
+  await _toggle(id,on); declutter();
+};
+// Oculta etiquetas que se pisan (las ciudades van en orden de importancia); la lista conserva todos los valores.
+function declutter(){
+  hiddenNums=0;
+  NUM_LAYERS.forEach(id=>{ const lyr=REG[id].layer; if(!lyr||!map.hasLayer(lyr)) return; const kept=[];
+    lyr.eachLayer(m=>{ const el=m.getElement?.(); if(!el) return; const p=map.latLngToContainerPoint(m.getLatLng());
+      const choca=kept.some(q=>Math.abs(q.x-p.x)<38&&Math.abs(q.y-p.y)<24);
+      el.style.display=choca?"none":""; if(choca) hiddenNums++; else kept.push(p); });
+  });
+  renderLegend();
+}
+map.on("zoomend moveend",declutter);
+
+// Buscador de lugares (ciudades, sitios de observación y ríos de este proyecto; no consulta servicios externos).
+const PLACES=[
+  ...LUGARES.hn.cities.map(c=>({...c,tipo:"Ciudad",pais:"Honduras",pag:"honduras.html"})),
+  ...LUGARES.sv.cities.map(c=>({...c,tipo:"Ciudad",pais:"El Salvador",pag:"el_salvador.html"})),
+  ...LUGARES.hn.sites.map(c=>({...c,tipo:"Sitio de observación",pais:"Honduras",pag:"honduras.html"})),
+  ...LUGARES.sv.sites.map(c=>({...c,tipo:"Sitio de observación",pais:"El Salvador",pag:"el_salvador.html"})),
+  ...RIOS.map(r=>({...r,id:"r-"+r.name,name:"Río "+r.name,tipo:"Río (punto aproximado del modelo)",pais:r.pais.split("/").map(c=>({HN:"Honduras",SV:"El Salvador",GT:"Guatemala"}[c]||c)).join(" / "),pag:""})),
+];
+const norm=s=>s.normalize("NFD").replace(/[̀-ͯ]/g,"").toLowerCase();
+const kmEntre=(a,b,c,d)=>{const r=Math.PI/180,x=(d-b)*r*Math.cos((a+c)/2*r),y=(c-a)*r;return 6371*Math.hypot(x,y);};
+const searchCtl=L.control({position:"topright"});
+searchCtl.onAdd=()=>{ const d=L.DomUtil.create("div","search"); L.DomEvent.disableClickPropagation(d); L.DomEvent.disableScrollPropagation(d);
+  d.innerHTML=`<form role="search"><label for="q" class="sr">Buscar un lugar</label><input id="q" list="q-list" placeholder="Buscar: Choluteca, Lempa, Celaque…" autocomplete="off"><button type="submit">Ir</button></form><datalist id="q-list">${PLACES.map(p=>`<option value="${esc(p.name)}">${esc(p.tipo)} · ${esc(p.pais)}</option>`).join("")}</datalist><p class="search-msg" id="q-msg" role="status" aria-live="polite"></p>`;
+  return d; };
+searchCtl.addTo(map);
+function placeInfo(p){
+  const out=[];
+  const ci=CITIES.findIndex(c=>c.lat===p.lat&&c.lon===p.lon&&c.name===p.name);
+  if(ci>=0&&meteoCache?.[ci]?.daily){ const d=meteoCache[ci].daily; out.push(`Lluvia hoy ${d.precipitation_sum?.[0]?.toFixed(0)??"s/d"} mm · sensación máx. ${d.apparent_temperature_max?.[0]?.toFixed(0)??"s/d"} °C · UV ${d.uv_index_max?.[0]?.toFixed(0)??"s/d"} <small>(modelo)</small>`); }
+  if(ci>=0&&airLast?.[ci]?.current?.us_aqi!=null) out.push(`Calidad del aire: índice ${airLast[ci].current.us_aqi} <small>(modelo CAMS)</small>`);
+  if(quakesLast?.length){ let best=null; quakesLast.forEach(f=>{const [lo,la]=f.geometry.coordinates, k=kmEntre(p.lat,p.lon,la,lo); if(!best||k<best.k) best={k,f};});
+    if(best&&best.k<150) out.push(`Sismo más cercano (30 días): M ${best.f.properties.mag?.toFixed(1)} a ${best.k.toFixed(0)} km`); }
+  return out;
+}
+function goPlace(texto){
+  const t=norm(texto.trim()); if(!t) return;
+  const p=PLACES.find(x=>norm(x.name)===t)||PLACES.find(x=>norm(x.name).startsWith(t))||PLACES.find(x=>norm(x.name).includes(t));
+  const msg=$("q-msg");
+  if(!p){ msg.textContent=`No encontré «${texto}» entre los lugares del proyecto.`; return; }
+  msg.textContent=`${p.name}: ${p.tipo}, ${p.pais}.`;
+  const rm=matchMedia("(prefers-reduced-motion: reduce)").matches;
+  map.flyTo([p.lat,p.lon],p.tipo.startsWith("Río")?10:11,{duration:rm?0:.8});
+  const info=placeInfo(p);
+  L.popup().setLatLng([p.lat,p.lon]).setContent(`<b>${esc(p.name)}</b><br>${esc(p.tipo)} · ${esc(p.pais)}<br><small>Coordenada aproximada: ${p.lat.toFixed(2)}, ${p.lon.toFixed(2)}</small>${p.note?`<br><small>${esc(p.note)}</small>`:""}${info.length?`<ul class="pop-list">${info.map(i=>`<li>${i}</li>`).join("")}</ul>`:`<br><small>Activá capas (lluvia, aire, sismos) para ver datos de este lugar.</small>`}${p.pag?`<br><a href="${p.pag}">Contaminación lumínica en ${esc(p.pais)}</a>`:""}`).openOn(map);
+}
+document.querySelector(".search form").onsubmit=e=>{e.preventDefault(); goPlace($("q").value);};
+$("q").addEventListener("change",e=>{ if(PLACES.some(p=>p.name===e.target.value)) goPlace(e.target.value); });
+
 // ================= Hoja de ruta =================
 const ROADMAP=[
-  {name:"Sequía",state:"Próxima fase",note:"Copernicus Global Drought Observatory (GDO)."},
-  {name:"Blanqueamiento de coral",state:"Próxima fase",note:"NOAA Coral Reef Watch, para el arrecife de Islas de la Bahía."},
-  {name:"Manglares",state:"Próxima fase",note:"Global Mangrove Watch, Golfo de Fonseca y costa norte."},
+  {name:"Sequía actual",state:"Próxima fase",note:"Copernicus GDO (riesgo agrícola y anomalía de humedad). Su servicio de mapas respondió con error al probarlo el 3 nov 2026; se integrará con una copia por GitHub Actions. En el mapa ya está la amenaza histórica 1980–2000."},
+  {name:"Manglares recientes",state:"Próxima fase",note:"Global Mangrove Watch (2020). Su API no respondió al probarla; en el mapa ya está la extensión del año 2000."},
   {name:"Pérdida de bosque",state:"Requiere clave",note:"Global Forest Watch; la clave irá en GitHub Actions, nunca en el navegador."},
   {name:"Basura y vertederos",state:"Próxima fase",note:"Reporte ciudadano con moderación antes de publicar."},
   {name:"Velocidad de internet",state:"Licencia restrictiva",note:"Ookla Open Data, CC BY-NC-SA: solo uso no comercial."},
-  {name:"Población",state:"Próxima fase",note:"INE de cada país y WorldPop."},
+  {name:"Población oficial",state:"Próxima fase",note:"INE de cada país y WorldPop. En el mapa ya está la estimación GPW 2020."},
   {name:"Pobreza",state:"Próxima fase",note:"Encuestas de hogares del INE."},
   {name:"Dengue",state:"Próxima fase",note:"Boletines epidemiológicos en PDF; requiere extracción y revisión manual."},
-  {name:"Satélites visibles",state:"Próxima fase",note:"Más satélites brillantes con CelesTrak, vía GitHub Actions."},
   {name:"Zonas históricas de inundación y deslizamiento",state:"Requiere permiso",note:"COPECO / UNAH."},
   {name:"Albergues",state:"Requiere permiso",note:"Listado oficial de COPECO."},
   {name:"Sargazo",state:"Requiere permiso",note:"Productos del laboratorio de USF."},

@@ -6,11 +6,12 @@ Guarda en `data/` lo que plataforma.html prefiere leer del propio sitio:
 
   nhc  → data/nhc_current.json  Ciclones activos del NHC (su servidor no permite CORS).
   tle  → data/iss_tle.txt       Elementos orbitales de la Estación Espacial (CelesTrak).
+  visibles → data/visual_tle.txt  Satélites más brillantes (grupo "visual" de CelesTrak).
 
 Lo ejecuta la tarea de GitHub Actions (.github/workflows/actualizar-datos.yml), pero
 también funciona a mano, sin claves ni dependencias:
   python actualizar_datos.py          # ambas
-  python actualizar_datos.py nhc      # solo una (nhc o tle)
+  python actualizar_datos.py nhc      # solo una (nhc, tle o visibles)
 
 Nunca escribe datos dudosos: si la respuesta no tiene la forma esperada, deja el
 archivo anterior como estaba y termina con error, para que la tarea lo muestre.
@@ -27,6 +28,8 @@ import urllib.request
 NHC_URL = "https://www.nhc.noaa.gov/CurrentStorms.json"
 TLE_URL = "https://celestrak.org/NORAD/elements/gp.php?CATNR=25544&FORMAT=TLE"
 ISS_NORAD = "25544"
+VISUAL_URL = "https://celestrak.org/NORAD/elements/gp.php?GROUP=visual&FORMAT=tle"
+VISUAL_MIN = 20  # menos que esto es una respuesta rota, no un grupo real
 # Si los ciclones no cambian, solo se reescribe la copia cada tanto, para que la
 # página pueda distinguir "sin ciclones" de "la copia dejó de actualizarse".
 NHC_REFRESCO_S = 6 * 3600
@@ -92,7 +95,30 @@ def tle() -> str:
     return f"época {l1[18:32].strip()} → {ruta.name}"
 
 
-TAREAS = {"nhc": nhc, "tle": tle}
+def visibles() -> str:
+    lineas = [l.rstrip() for l in bajar(VISUAL_URL).splitlines() if l.strip()]
+    if len(lineas) % 3:
+        raise DatoInvalido(f"CelesTrak devolvió {len(lineas)} líneas, que no son grupos de 3")
+    sats = []
+    for i in range(0, len(lineas), 3):
+        nombre, l1, l2 = lineas[i:i + 3]
+        if not (l1.startswith("1 ") and l2.startswith("2 ")) or l1[2:7] != l2[2:7]:
+            raise DatoInvalido(f"el satélite {nombre.strip()!r} no tiene dos líneas TLE coherentes")
+        for l in (l1, l2):
+            if len(l) != 69 or suma_tle(l) != int(l[68]):
+                raise DatoInvalido(f"suma de control incorrecta en {nombre.strip()!r}")
+        sats.append(f"{nombre.strip()}\n{l1}\n{l2}")
+    if len(sats) < VISUAL_MIN:
+        raise DatoInvalido(f"solo {len(sats)} satélites; se esperaban al menos {VISUAL_MIN}")
+    ruta = SALIDA / "visual_tle.txt"
+    texto = "\n".join(sats) + "\n"
+    if ruta.exists() and ruta.read_text(encoding="utf-8") == texto:
+        return "sin cambios"
+    ruta.write_text(texto, encoding="utf-8")
+    return f"{len(sats)} satélites → {ruta.name}"
+
+
+TAREAS = {"nhc": nhc, "tle": tle, "visibles": visibles}
 
 
 def main() -> int:

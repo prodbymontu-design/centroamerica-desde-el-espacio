@@ -9,7 +9,7 @@ Mapas de contaminación lumínica de Honduras y El Salvador con imagen nocturna 
 - `plataforma.html`: riesgos, mar, ambiente, infraestructura y cielo con datos en vivo (sin claves). Incluye tabla de fuentes con estado, licencia y límites, y la hoja de ruta.
 - `data/`: aquí van los JSON con datos reales. Los mapas los cargan solos.
 - `exportar_viirs.py`: genera esos JSON con Google Earth Engine.
-- `actualizar_datos.py` y `exportar_osm.py`: copian a `data/` los ciclones del NHC, la órbita de la Estación Espacial y los hospitales y escuelas de OSM.
+- `actualizar_datos.py` y `exportar_osm.py`: copian a `data/` los ciclones del NHC, la órbita de la Estación Espacial, los satélites más brillantes y los hospitales y escuelas de OSM.
 - `build.mjs` y `package.json`: arman `dist/`, lo único que se publica.
 - `.github/workflows/actualizar-datos.yml`: tarea de GitHub Actions que ejecuta esos dos scripts sola (ver sección 4).
 
@@ -54,10 +54,12 @@ python exportar_viirs.py --project TU-PROYECTO-GEE --pais el_salvador
 
 Los archivos quedan en `data/honduras_viirs.json` y `data/el_salvador_viirs.json`. Súbelos a GitHub y los mapas mostrarán las cifras, las tendencias por año y los polígonos oficiales de las áreas protegidas (WDPA).
 
-## 3. Conectar tu mapa de estrellas
+## 3. Mapa de estrellas
 
-- En `index.html`, pega tu enlace en `const ASTRO_URL = "";`.
-- En `honduras.html` y `el_salvador.html`, busca `"Ver mapa de estrellas","url":""` y pega el enlace entre las comillas vacías.
+Ya está conectado a AstroMap (https://astromap-green.vercel.app) en cuatro lugares. Para cambiarlo:
+
+- En `index.html` y `plataforma.html`: `const ASTRO_URL = "...";`.
+- En `honduras.html` y `el_salvador.html`: `"Ver mapa de estrellas", "url": "..."`.
 
 ## 4. Copia automática de datos (GitHub Actions)
 
@@ -67,6 +69,7 @@ Al subir la carpeta `.github/` al repositorio, GitHub ejecuta sola la tarea "Act
 |---|---|---|
 | Ciclones activos del NHC | Cada hora | `data/nhc_current.json` |
 | Órbita de la Estación Espacial (CelesTrak) | Cada 6 horas | `data/iss_tle.txt` |
+| Satélites más brillantes (grupo «visual» de CelesTrak) | Cada 6 horas | `data/visual_tle.txt` |
 | Hospitales y escuelas (OpenStreetMap) | Los lunes | `data/osm_health.json`, `data/osm_schools.json` |
 
 - Primera vez: pestaña **Actions** → "Actualizar datos" → **Run workflow** (opción `todo`). Así no esperas al primer horario.
@@ -110,3 +113,17 @@ Mapa base: CARTO empezó a exigir clave en 2026 (sin ella, los mosaicos traen la
 ## Créditos
 
 Imagen: NASA GIBS / VIIRS Black Marble. Nombres y carreteras: Esri Dark Gray Canvas (Esri, HERE, Garmin, © OpenStreetMap). Plataforma: USGS, Open-Meteo (CC BY 4.0), GloFAS y CAMS (Copernicus), NASA FIRMS, SMAP, GHRSST, MODIS, CelesTrak, satellite.js (MIT), OpenStreetMap (ODbL). Cifras: NOAA VIIRS DNB vía Google Earth Engine. Áreas protegidas: WDPA (UNEP-WCMC). Contornos: Natural Earth.
+
+## 5. Capas agregadas el 3 de noviembre de 2026
+
+| Capa | Fuente | Qué es y qué no es |
+|---|---|---|
+| Estrés térmico en corales | NOAA Coral Reef Watch 5 km (BAA, máximo de 7 días) vía ERDDAP de PacIOOS | Estrés de calor en el agua; no confirma blanqueamiento en un arrecife concreto. Se dibuja en 3 franjas de 2° (error de posición < 0,3 km). |
+| Sequía: amenaza histórica | SEDAC Natural Disaster Hotspots (1980–2000) vía GIBS | Dónde la sequía fue frecuente. **No** es el estado actual. |
+| Manglares (año 2000) | Global Mangrove Forest Distribution 2000 vía GIBS | Extensión histórica; Global Mangrove Watch 2020 sigue en la hoja de ruta. |
+| Densidad de población (2020) | GPW v4 (SEDAC) vía GIBS | Estimación a partir de censos; no es WorldPop ni el INE. |
+| Satélites brillantes ahora | Grupo «visual» de CelesTrak | Posición calculada; resalta los que están iluminados con la región de noche. |
+
+También: leyenda sobre el mapa para cada capa activa, buscador de los lugares del proyecto, y una sola capa de números a la vez (lluvia/calor/UV o calidad del aire) con las etiquetas que se pisan ocultas.
+
+Probado y descartado por ahora (3 nov 2026): el servicio de mapas de Copernicus GDO respondió 400 a GetMap y GetCapabilities, y la API de Global Mangrove Watch no respondió. Quedan en la hoja de ruta.
