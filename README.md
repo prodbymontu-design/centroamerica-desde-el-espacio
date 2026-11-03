@@ -120,6 +120,14 @@ Herramienta «Nivel de lagos (SWOT)» en la plataforma: 7 lagos y embalses (Yojo
 - Hallazgo: el Lago de Yojoa bajó de 636,2 m (noviembre de 2023) a 633,6 m (junio de 2024), en la sequía de El Niño, y estaba en 638,3 m el 27 de octubre de 2026.
 - SWOT es un producto provisional: errores de decímetros posibles, una pasada cada ~21 días, nivel sobre el geoide. No sirve para operar embalses.
 
+## 7. Zonas que se inundan en el Valle de Sula (OPERA, NASA)
+
+Herramienta «Zonas que se inundan (Valle de Sula)» en la plataforma: porcentaje de pasadas del radar con agua en cada píxel de 30 m, y escuelas y centros de salud de OpenStreetMap con agua frecuente (15 % de las pasadas o más) a menos de 100 m.
+
+- Fuente: OPERA DSWx-S1 de la NASA (radar Sentinel-1: ve a través de las nubes), desde agosto de 2024, en Google Earth Engine. Se quita el agua permanente con JRC Global Surface Water (ocurrencia ≥ 75 %).
+- `python exportar_inundacion.py --project maps-513613`: la primera vez lanza una tarea de Earth Engine (unas 1150 imágenes; 30–60 minutos) que guarda el resultado en `projects/maps-513613/assets/inundacion_sula_frec`. Después reutiliza ese resultado. Para recalcular con datos nuevos, borra el asset en el Code Editor y vuelve a correrlo.
+- Límites: solo el Valle de Sula; dos temporadas de lluvia (Eta e Iota quedan fuera: el producto empieza en 2024); el radar puede confundir pavimento mojado o sombras con agua. Es una estimación por satélite, no un mapa oficial de amenaza: confirmar con COPECO antes de usarlo para decidir.
+
 ## Verificar antes de presentar
 
 - Las capas de NASA GIBS (`VIIRS_Black_Marble`, `VIIRS_CityLights_2012`, `VIIRS_SNPP_DayNightBand_ENCC`) y los IDs de Earth Engine pueden cambiar. Si una imagen no aparece, revisa el nombre de la capa en https://nasa-gibs.github.io/gibs-api-docs/

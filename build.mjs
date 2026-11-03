@@ -11,7 +11,7 @@ const SALIDA = "dist";
 const PAGINAS = ["index.html", "honduras.html", "el_salvador.html", "plataforma.html", "valle-sula.html", "municipios.html"];
 // Hojas de estilo y scripts compartidos por varias páginas (se publican comprimidos).
 const RECURSOS = ["comun.css", "herramientas.js"];
-const SOLO_DATOS = /\.(json|geojson|txt)$/;
+const SOLO_DATOS = /\.(json|geojson|txt|png)$/;
 const NO_PUBLICAR = new Set(["LEEME.txt"]);
 
 const OPCIONES = {

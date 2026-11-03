@@ -43,6 +43,7 @@
     <button class="btn" type="button" id="t-aqui" aria-pressed="false">¿Qué hay aquí?</button>
     <button class="btn" type="button" id="t-sismos" aria-pressed="false">Sismos fuertes desde 1900</button>
     <button class="btn" type="button" id="t-lagos" aria-pressed="false">Nivel de lagos (SWOT)</button>
+    <button class="btn" type="button" id="t-inunda" aria-pressed="false">Zonas que se inundan (Valle de Sula)</button>
     <button class="btn" type="button" id="t-bajar">Descargar capas visibles</button>
     <button class="btn" type="button" id="t-imprimir">Imprimir mapa</button>`;
   const msg = document.createElement("p");
@@ -208,6 +209,28 @@
   };
   if (!document.querySelector("#sources [data-swot]")) $("sources")?.insertAdjacentHTML("beforeend",
     `<tr data-swot><td>Nivel de lagos (herramienta)</td><td><a href="https://podaac.jpl.nasa.gov/SWOT">SWOT</a> (NASA/CNES) vía Hydrocron</td><td>Observación</td><td>Archivo del sitio</td><td>Datos abiertos de la NASA</td><td>Producto provisional; una pasada cada ~21 días; nivel sobre el geoide.</td></tr>`);
+
+  // ================= Zonas que se inundan (OPERA DSWx-S1) =================
+  // data/inundacion_sula.{png,json} los genera exportar_inundacion.py.
+  let inunda = null, capaInunda = null;
+  $("t-inunda").onclick = async () => {
+    const on = $("t-inunda").getAttribute("aria-pressed") !== "true";
+    $("t-inunda").setAttribute("aria-pressed", String(on));
+    if (!on) { capaInunda?.remove(); capaInunda = null; avisar(""); return; }
+    inunda = inunda || (await cargar("data/inundacion_sula.json"));
+    if (!inunda?.limites) { avisar("Todavía no hay datos de inundación en el sitio (falta correr exportar_inundacion.py)."); $("t-inunda").setAttribute("aria-pressed", "false"); return; }
+    const img = L.imageOverlay("data/inundacion_sula.png", inunda.limites, { opacity: 0.8, attribution: "Agua: OPERA DSWx-S1 (NASA JPL)" });
+    const color = (f) => (f >= 15 ? "#A3271A" : f >= 5 ? "#D9661F" : "#F5A623");
+    const marcas = inunda.lugares.map((p) => L.circleMarker([p.lat, p.lon], { radius: p.tipo === "salud" ? 8 : 6, color: "#fff", weight: 1.5, fillColor: color(p.frec), fillOpacity: 0.95 })
+      .bindTooltip(`${esc(p.n)} · agua cerca en ${p.frec} % de las pasadas`)
+      .bindPopup(`<b>${esc(p.n)}</b><br>${p.tipo === "salud" ? "Centro de salud" : "Escuela"} (OpenStreetMap)<br>El radar vio agua a menos de 100 m en <b>${p.frec} %</b> de sus pasadas${p.frec < 5 ? " (probablemente una crecida en el periodo)" : ""} (${inunda.periodo[0]} a ${inunda.periodo[1]}).<br><small style="color:#55627A">Estimación por satélite: no es un mapa oficial de amenaza. Confirmar en el sitio y con COPECO.</small>`));
+    capaInunda = L.layerGroup([img, ...marcas]).addTo(map);
+    map.fitBounds(inunda.limites, { animate: !reducido });
+    const n = (a, b) => inunda.lugares.filter((p) => p.frec >= a && p.frec < b).length;
+    avisar(`Azul: % de pasadas del radar con agua (${inunda.imagenes} imágenes, ${inunda.periodo[0]} a ${inunda.periodo[1]}), de ${inunda.clases[0][0]} (claro) a ${inunda.clases.at(-1)[0]} (oscuro). Las parcelas rectangulares muy azules suelen ser cultivos inundados a propósito o estanques, no inundaciones. Escuelas y centros de salud con agua a menos de 100 m: ${n(15, 101)} seguido (rojo, 15 %+), ${n(5, 15)} a veces (naranja) y ${n(0, 5)} en al menos una crecida (ámbar), de ${inunda.lugares_revisados} que tiene OpenStreetMap en el valle, que está incompleto. Estimación por satélite, no un mapa oficial de amenaza.`);
+  };
+  if (!document.querySelector("#sources [data-inunda]")) $("sources")?.insertAdjacentHTML("beforeend",
+    `<tr data-inunda><td>Zonas que se inundan (herramienta)</td><td><a href="https://www.jpl.nasa.gov/go/opera">OPERA DSWx-S1</a> (NASA JPL) y JRC Global Surface Water</td><td>Observación</td><td>Archivo del sitio</td><td>Datos abiertos de la NASA; JRC CC BY 4.0</td><td>Solo Valle de Sula, desde agosto de 2024. Radar: puede confundir pavimento mojado o sombras. No es un mapa oficial de amenaza.</td></tr>`);
 
   // ================= Descargar capas visibles =================
   const texto = (html) => { const t = document.createElement("div"); t.innerHTML = html || ""; return t.textContent.trim(); };
