@@ -82,6 +82,8 @@ def municipios():
     geo = json.loads((DATOS / "municipios.geojson").read_text())
     salida = []
     for f in geo["features"]:
+        if f["properties"]["n"] in ("Null", None, ""):   # cuerpos de agua sin nombre de geoBoundaries (SV)
+            continue
         luz = noche["municipios"].get(f["id"], {}).get("luz")
         if not luz or luz[i0] is None or luz[i1] is None:
             continue

@@ -299,7 +299,7 @@ function elegir(m, { mag = null, animar = true } = {}) {
   const p = new URLSearchParams(location.search);
   p.set("lugar", m.etiqueta);   // con país (y latitud si se repite): hay tres Santa Ana
   // El mismo municipio en AstroMap, que hace la misma estimación con los mismos datos
-  $("en-astromap").href = `${ASTRO_URL}/?${new URLSearchParams({ lugar: etiqueta(m) })}`;
+  $("en-astromap").href = `${ASTRO_URL}/?${new URLSearchParams({ lugar: m.etiqueta })}`;
   if (mag !== null) p.set("mag", $("mag").value); else p.delete("mag");
   history.replaceState(null, "", `?${p}${location.hash}`);
 }
@@ -331,10 +331,11 @@ async function iniciar() {
   }
   estrellas = datos.estrellas;
   municipios = datos.municipios;
-  // Nombres repetidos (hay dos Santa Ana en Honduras): se distinguen por la latitud
+  // Nombres repetidos (hay dos Santa Ana en Honduras): se distinguen por latitud y longitud,
+  // la misma etiqueta que entiende AstroMap (una sola latitud no alcanza: hay dos Santo Domingo a 13,7° N)
   const veces = {};
   municipios.forEach((m) => { const k = etiqueta(m); veces[k] = (veces[k] || 0) + 1; });
-  municipios.forEach((m) => { m.etiqueta = veces[etiqueta(m)] > 1 ? `${etiqueta(m)} (${fmt(m[2])}° N)` : etiqueta(m); });
+  municipios.forEach((m) => { m.etiqueta = veces[etiqueta(m)] > 1 ? `${etiqueta(m)} (${fmt(m[2])}° N, ${fmt(-m[3])}° O)` : etiqueta(m); });
   $("lugares").innerHTML = municipios.map((m) => `<option value="${m.etiqueta}"></option>`).join("")
     + `<option value="Tegucigalpa (Distrito Central), Honduras"></option>`;
   $("hora").textContent = `Esta noche, ${nocheDeHoy().toLocaleDateString("es", { day: "numeric", month: "long", timeZone: "America/Tegucigalpa" })}, a las 9:00 p. m.`;
