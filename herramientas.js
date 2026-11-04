@@ -150,6 +150,18 @@
       .visor.con-cajon .hoja{display:none}
       .visor .leaflet-bottom{bottom:var(--alto-riel,66px)}
     }
+    .lupa{all:unset;box-sizing:border-box;display:none;width:44px;height:44px;align-items:center;justify-content:center;border-radius:6px;color:var(--sobre-noche);cursor:pointer}
+    .lupa svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+    .lupa:focus-visible{outline:3px solid var(--sodio);outline-offset:2px}
+    @media (max-width:700px){
+      .search .lupa{display:inline-flex}
+      .search.plegado{padding:0}
+      .search.plegado form,.search.plegado .search-msg{display:none}
+      .search:not(.plegado){display:flex;flex-wrap:wrap;align-items:flex-start;gap:4px;max-width:calc(100vw - 20px)}
+      .search:not(.plegado) form{flex:1;min-width:0}
+      .search:not(.plegado) input{width:auto;flex:1;min-width:0}
+      .search:not(.plegado) .search-msg{flex-basis:100%}
+    }
     .tools-msg{padding:0 14px 12px;margin:0;font-size:.875rem;color:var(--sobre-noche-tenue)}
     .tools-msg:empty{display:none}
     .quake-panel{display:none;align-items:center;gap:10px;padding:0 14px 12px;font-size:.875rem;color:var(--sobre-noche);background:var(--noche)}
@@ -345,6 +357,21 @@
     map.invalidateSize();
   };
   map.zoomControl?.setPosition("topright");
+  // Celular: el buscador se pliega en un botón de lupa (como Google Earth) para no tapar medio mapa.
+  const buscador = document.querySelector(".search");
+  if (buscador) {
+    const lupa = document.createElement("button");
+    lupa.type = "button"; lupa.className = "lupa";
+    lupa.setAttribute("aria-label", "Buscar un lugar"); lupa.setAttribute("aria-expanded", "false");
+    lupa.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6"/><path d="m15 15 5 5"/></svg>';
+    buscador.prepend(lupa);
+    const plegar = (si) => { buscador.classList.toggle("plegado", si); lupa.setAttribute("aria-expanded", String(!si)); if (!si) $("q")?.focus(); };
+    if (enCelular()) plegar(true);
+    lupa.onclick = () => plegar(!buscador.classList.contains("plegado"));
+    buscador.addEventListener("keydown", (e) => { if (e.key === "Escape" && enCelular()) { plegar(true); lupa.focus(); } });
+    // Tras buscar, en el celular se pliega solo para dejar ver el mapa (el resultado queda en la ficha del lugar).
+    buscador.querySelector("form")?.addEventListener("submit", () => { if (enCelular()) setTimeout(() => { if ($("q-msg")?.textContent.includes(":")) plegar(true); }, 1200); });
+  }
   medir_();
   addEventListener("resize", medir_);
   const avisar = (t) => { msg.textContent = t; };
