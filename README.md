@@ -156,6 +156,16 @@ Herramienta «Islas de calor (ciudades)» en la plataforma: qué zonas de cada c
 - No tiene tarea automática: el patrón de calor de una ciudad cambia en años, no en semanas. Correrlo una vez al año basta.
 - Límites: es la temperatura de la **superficie** (techos, asfalto, suelo), no del aire; no sirve para dar alertas de calor. El suelo desnudo y los potreros secos de los cerros también salen calientes. La comparación es contra la mediana del recuadro, así que depende de cuánto campo y bosque entra en él: en San Salvador casi toda el área metropolitana queda caliente frente a su anillo verde (399 de 441 escuelas y centros de salud). Sirve para decidir dónde plantar árboles, poner techos claros o priorizar escuelas.
 
+## 11. Casas en zonas que se inundan del Valle de Sula (Open Buildings + OPERA)
+
+Herramienta «Casas en zonas que se inundan (Valle de Sula)» en la plataforma: cuántos techos detectados por satélite quedan donde el radar vio agua seguido (15 % o más de las pasadas) o a veces (5–15 %), por cuadro de 1 km y por municipio.
+
+- Fuentes: Google Open Buildings v3 en Earth Engine (polígonos de edificios detectados con IA en imágenes de alta resolución; solo confianza ≥ 0,75 y ≥ 15 m²; licencia CC BY 4.0 / ODbL) y la frecuencia de agua de la sección 7 (asset `inundacion_sula_frec`, que debe existir antes).
+- `python exportar_casas_inundables.py --project maps-513613`: cuenta los edificios por su centro en la malla de 30 m del radar y suma por municipio (geoBoundaries) y por cuadro de 0,01°, como tareas de Earth Engine que guardan tablas `casas_inundables_*` en el proyecto. Para recalcular, borra esas tablas.
+- Privacidad: no se publica ningún edificio suelto, solo conteos por cuadro de ~1 km.
+- Resultado (4 nov 2026): 1875 techos donde se vio agua seguido y 921 a veces, de 609 261 en el recuadro; Puerto Cortés encabeza (965). **Es un mínimo**: el radar Sentinel-1 casi no detecta agua dentro de zonas urbanas (doble rebote en las paredes: la calle inundada se ve brillante, no oscura) y el periodo 2024–2026 no tuvo un evento como Eta e Iota (La Lima sale con 98 techos). Para barrios inundados en un huracán, usar una huella de inundación del evento (por ejemplo, de Copernicus EMS) en una fase 2.
+- Límites: un techo no es una vivienda (incluye bodegas, galeras, iglesias); Open Buildings tiene errores en techos pequeños o bajo árboles; el radar empieza en agosto de 2024 y puede confundir parcelas inundadas a propósito con crecidas. Estimación por satélite, no un mapa oficial de amenaza.
+
 ## Verificar antes de presentar
 
 - Las capas de NASA GIBS (`VIIRS_Black_Marble`, `VIIRS_CityLights_2012`, `VIIRS_SNPP_DayNightBand_ENCC`) y los IDs de Earth Engine pueden cambiar. Si una imagen no aparece, revisa el nombre de la capa en https://nasa-gibs.github.io/gibs-api-docs/

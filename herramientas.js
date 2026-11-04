@@ -159,6 +159,7 @@
     <button class="btn" type="button" id="t-sismos" aria-pressed="false">Sismos fuertes desde 1900</button>
     <button class="btn" type="button" id="t-lagos" aria-pressed="false">Nivel de lagos (SWOT)</button>
     <button class="btn" type="button" id="t-inunda" aria-pressed="false">Zonas que se inundan (Valle de Sula)</button>
+    <button class="btn" type="button" id="t-casas" aria-pressed="false">Casas en zonas que se inundan (Valle de Sula)</button>
     <button class="btn" type="button" id="t-fondo" aria-pressed="false">Profundidad del mar (Islas de la Bahía)</button>
     <button class="btn" type="button" id="t-bosque" aria-pressed="false">Pérdida de bosque (La Mosquitia)</button>
     <button class="btn" type="button" id="t-calor" aria-pressed="false">Islas de calor (ciudades)</button>
@@ -174,7 +175,9 @@
   panelBosque.className = "bosque-panel";
   const panelCalor = document.createElement("div");
   panelCalor.className = "calor-panel";
-  nota.after(barra, msg, panelSismos, panelBosque, panelCalor);
+  const panelCasas = document.createElement("div");
+  panelCasas.className = "bosque-panel";
+  nota.after(barra, msg, panelSismos, panelBosque, panelCalor, panelCasas);
   const avisar = (t) => { msg.textContent = t; };
 
   // ================= Compartir esta vista =================
@@ -359,6 +362,34 @@
   };
   if (!document.querySelector("#sources [data-inunda]")) $("sources")?.insertAdjacentHTML("beforeend",
     `<tr data-inunda><td>Zonas que se inundan (herramienta)</td><td><a href="https://www.jpl.nasa.gov/go/opera">OPERA DSWx-S1</a> (NASA JPL) y JRC Global Surface Water</td><td>Observación</td><td>Archivo del sitio</td><td>Datos abiertos de la NASA; JRC CC BY 4.0</td><td>Solo Valle de Sula, desde agosto de 2024. Radar: puede confundir pavimento mojado o sombras. No es un mapa oficial de amenaza.</td></tr>`);
+
+  // ================= Casas en zonas que se inundan (Open Buildings + OPERA) =================
+  // data/casas_inundables.json lo genera exportar_casas_inundables.py: [lat, lon, edificios seguido, edificios a veces]
+  // por cuadro de ~1 km. Por privacidad no hay edificios sueltos.
+  let casas = null, capaCasas = null;
+  $("t-casas").onclick = async () => {
+    const on = $("t-casas").getAttribute("aria-pressed") !== "true";
+    $("t-casas").setAttribute("aria-pressed", String(on));
+    panelCasas.classList.toggle("on", on);
+    if (!on) { capaCasas?.remove(); capaCasas = null; panelCasas.innerHTML = ""; avisar(""); return; }
+    casas = casas || (await cargar("data/casas_inundables.json"));
+    if (!casas?.celdas?.length) { avisar("Todavía no hay conteo de casas en el sitio (falta correr exportar_casas_inundables.py)."); $("t-casas").setAttribute("aria-pressed", "false"); panelCasas.classList.remove("on"); return; }
+    const img = L.imageOverlay("data/inundacion_sula.png", casas.limites, { opacity: 0.45, attribution: "Agua: OPERA DSWx-S1 (NASA JPL). Edificios: Google Open Buildings" });
+    const lienzo = L.canvas({ padding: 0.2 });
+    // Misma escala que las escuelas de la herramienta de inundación: rojo = seguido, ámbar = a veces.
+    const CASAS_MIN_CUADRO = 3; // 1–2 techos sueltos por cuadro hacen ruido de rejilla; los totales los cuentan igual
+    const puntos = casas.celdas.filter(([, , s_, a]) => s_ + a >= CASAS_MIN_CUADRO).map(([la, lo, s_, a]) => L.circleMarker([la, lo], { renderer: lienzo, radius: Math.min(11, 1.5 + Math.sqrt(s_ + a) * 0.35), color: NOCHE, weight: 0.5, opacity: 0.6, fillColor: s_ >= a ? "#A3271A" : "#F5A623", fillOpacity: 0.85 })
+      .bindTooltip(`Cuadro de 1 km: ${num(s_)} techos donde el radar vio agua seguido (15 % o más de las pasadas) y ${num(a)} a veces (5–15 %)`));
+    capaCasas = L.layerGroup([img, ...puntos]).addTo(map);
+    entrar("lugares", [img]);
+    map.fitBounds(casas.limites, { animate: !reducido });
+    const T = casas.total, M = casas.municipios.filter((m) => m.seguido + m.a_veces > 0);
+    panelCasas.innerHTML = `<table aria-label="Techos en zonas que se inundan por municipio"><thead><tr><th scope="col">Municipio</th><th scope="col">Seguido</th><th scope="col">A veces</th><th scope="col">Techos en el recuadro</th></tr></thead>
+      <tbody>${M.map((m) => `<tr><td>${esc(m.n)}</td><td class="n">${num(m.seguido)}</td><td class="n">${num(m.a_veces)}</td><td class="n">${num(m.todos)}</td></tr>`).join("")}</tbody></table>`;
+    avisar(`En el Valle de Sula, ${num(T.seguido)} techos están donde el radar vio agua en el 15 % o más de sus pasadas, y ${num(T.a_veces)} donde la vio a veces (5–15 %), de ${num(T.todos)} techos que hay en el recuadro (${casas.imagenes} imágenes de radar, ${casas.periodo[0]} a ${casas.periodo[1]}). Rojo: cuadros de 1 km donde predominan los techos que se inundan seguido. Ámbar: a veces. El tamaño es el número de techos (se dibujan los cuadros con ${CASAS_MIN_CUADRO} o más). Es un mínimo, no el total: el radar casi no ve agua entre casas (las paredes rebotan la señal y una calle inundada se ve brillante), y en este periodo no hubo un huracán como Eta; en 2020 se inundaron barrios enteros que aquí no aparecen. Un techo puede ser casa, bodega o galera, y solo se muestran conteos por cuadro, por privacidad. Estimación por satélite, no un mapa oficial de amenaza: confirmar con COPECO y la alcaldía.`);
+  };
+  if (!document.querySelector("#sources [data-casas]")) $("sources")?.insertAdjacentHTML("beforeend",
+    `<tr data-casas><td>Casas en zonas que se inundan (herramienta)</td><td><a href="https://sites.research.google/gr/open-buildings/">Google Open Buildings v3</a> y OPERA DSWx-S1 (NASA JPL)</td><td>Estimación</td><td>Archivo del sitio</td><td>Open Buildings: CC BY 4.0 y ODbL; NASA: datos abiertos</td><td>Techos detectados por satélite (confianza ≥ 0,75), no viviendas. Solo conteos por cuadro de 1 km. Agua desde agosto de 2024.</td></tr>`);
 
   // ================= Profundidad del mar (ICESat-2 ATL24) =================
   // data/batimetria_islas.json lo genera exportar_batimetria.py: [lat, lon, profundidad m, fotones].
