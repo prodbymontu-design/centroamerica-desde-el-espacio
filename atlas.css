@@ -80,3 +80,8 @@ p{margin:0 0 1em}
 /* Créditos de Leaflet como parte de la placa oscura (axe: color-contrast y link-in-text-block) */
 .leaflet-container .leaflet-control-attribution{background:rgb(4 6 10 / .78);color:var(--sobre-noche-tenue);font:400 11px/1.4 var(--familia)}
 .leaflet-container .leaflet-control-attribution a{color:var(--sobre-noche);text-decoration:underline;text-underline-offset:.15em}
+
+/* Objetivos táctiles de 44 px también en los controles de Leaflet (por defecto miden 30 px). */
+.leaflet-bar a,.leaflet-touch .leaflet-bar a{width:44px;height:44px;line-height:44px;font-size:22px}
+/* Casillas de verificación legibles y fáciles de tocar en todo el sitio. */
+.chk input[type="checkbox"]{width:22px;height:22px;margin:0;flex:none}
