@@ -179,6 +179,8 @@
     <button class="btn" type="button" id="t-bosque" aria-pressed="false">Pérdida de bosque (La Mosquitia)</button>
     <button class="btn" type="button" id="t-calor" aria-pressed="false">Islas de calor (ciudades)</button>
     <button class="btn" type="button" id="t-altura" aria-pressed="false">Altura del bosque (GEDI)</button>
+    <button class="btn" type="button" id="t-seco" aria-pressed="false">Estrés de la vegetación (Corredor Seco)</button>
+    <button class="btn" type="button" id="t-fonseca" aria-pressed="false">Color del Golfo de Fonseca</button>
     <button class="btn" type="button" id="t-bajar">Descargar capas visibles</button>
     <button class="btn" type="button" id="t-imprimir">Imprimir mapa</button>`;
   const msg = document.createElement("p");
@@ -197,7 +199,11 @@
   panelNoche.className = "noche-panel";
   const panelAltura = document.createElement("div");
   panelAltura.className = "calor-panel";
-  nota.after(barra, msg, panelNoche, panelSismos, panelBosque, panelCalor, panelCasas, panelAltura);
+  const panelSeco = document.createElement("div");
+  panelSeco.className = "calor-panel";
+  const panelFonseca = document.createElement("div");
+  panelFonseca.className = "calor-panel";
+  nota.after(barra, msg, panelNoche, panelSismos, panelBosque, panelCalor, panelCasas, panelAltura, panelSeco, panelFonseca);
   const avisar = (t) => { msg.textContent = t; };
 
   // ================= Compartir esta vista =================
@@ -311,7 +317,8 @@
   function pararNoche() { clearInterval(timerNoche); timerNoche = null; const b = $("t-noche-play"); if (b) { b.textContent = "Reproducir los años"; b.setAttribute("aria-pressed", "false"); } }
   async function rankingNoche() {
     const geo = (await datosPunto()).geo;
-    centros = Object.fromEntries((geo?.features || []).map((f) => {
+    // geoBoundaries trae en El Salvador un polígono sin nombre ("Null", un cuerpo de agua): no es municipio.
+    centros = Object.fromEntries((geo?.features || []).filter((f) => f.properties.n && f.properties.n !== "Null").map((f) => {
       const xs = [], ys = []; f.geometry.coordinates.forEach((p) => p[0].forEach(([x, y]) => { xs.push(x); ys.push(y); }));
       return [f.id, { n: f.properties.n, p: f.properties.p, c: [(Math.min(...ys) + Math.max(...ys)) / 2, (Math.min(...xs) + Math.max(...xs)) / 2] }];
     }));
@@ -321,6 +328,28 @@
     $("t-noche-top").innerHTML = top.map(([id, d, m]) => `<li><button type="button" data-id="${id}">${esc(centros[id].n)}</button> (${centros[id].p === "SV" ? "SV" : "HN"}): +${num(d)} km² iluminados, de ${num(m.km2[0])} a ${num(m.km2[ult])}</li>`).join("");
     $("t-noche-top").querySelectorAll("button").forEach((b) => b.addEventListener("click", () => map.flyTo(centros[b.dataset.id].c, 10, { animate: !reducido })));
     $("t-noche-tit").textContent = `Municipios que más luz ganaron, ${noche.anios[0]} a ${noche.anios[ult]}`;
+    indiceOscuridad(ult);
+  }
+  // Índice anual de oscuridad: todos los municipios ordenados por luz media del último año completo.
+  function indiceOscuridad(ult) {
+    const anio = noche.anios[ult];
+    const filas = Object.entries(noche.municipios).filter(([id, m]) => centros[id] && m.luz[ult] != null)
+      .map(([id, m]) => ({ id, ...centros[id], luz: m.luz[ult], luz0: m.luz[0], km2: m.km2[ult] })).sort((a, b) => a.luz - b.luz);
+    const item = (f) => `<li><button type="button" data-id="${f.id}">${esc(f.n)}</button> (${f.p}): ${num(f.luz, 2)} nW</li>`;
+    $("t-noche-indice").innerHTML = `<p style="margin:12px 0 0;color:var(--sobre-noche)">Índice de oscuridad ${anio}: de ${filas.length} municipios, los más oscuros y los más iluminados (luz media del municipio)</p>
+      <div style="display:flex;flex-wrap:wrap;gap:0 32px"><ol>${filas.slice(0, 5).map(item).join("")}</ol><ol start="${filas.length - 4}">${filas.slice(-5).reverse().map(item).join("")}</ol></div>
+      <button type="button" class="reproducir" id="t-noche-csv">Descargar el índice completo (CSV)</button>`;
+    $("t-noche-indice").querySelectorAll("ol button").forEach((b) => b.addEventListener("click", () => map.flyTo(centros[b.dataset.id].c, 10, { animate: !reducido })));
+    $("t-noche-csv").onclick = () => {
+      const cab = ["puesto", "municipio", "pais", "id_geoboundaries", ...noche.anios.map((a, i) => `luz_${a}${noche.meses[i] < 12 ? "_parcial" : ""}`), `km2_iluminados_${anio}`];
+      const q = (t) => `"${String(t).replace(/"/g, '""')}"`;
+      const lineas = filas.map((f, i) => [i + 1, q(f.n), f.p, f.id, ...noche.municipios[f.id].luz.map((v) => v ?? ""), f.km2 ?? ""].join(","));
+      const nota = `# Índice de oscuridad ${anio}. Fuente: NOAA VIIRS DNB VCMSLCFG (mediana anual, nW/cm²/sr), límites geoBoundaries 6.0. Generado ${noche.generado.slice(0, 10)} por Centroamérica desde el espacio. Puesto 1 = el más oscuro.`;
+      const blob = new Blob([`${nota}\n${cab.join(",")}\n${lineas.join("\n")}\n`], { type: "text/csv;charset=utf-8" });
+      const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(blob), download: `indice-oscuridad-${anio}.csv` });
+      a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+      avisar(`Descargado el índice de oscuridad ${anio}: ${filas.length} municipios, con la luz de cada año desde ${noche.anios[0]}.`);
+    };
   }
   $("t-noche").onclick = async () => {
     const on = $("t-noche").getAttribute("aria-pressed") !== "true";
@@ -334,7 +363,7 @@
     panelNoche.innerHTML = `<div class="fila"><label for="t-noche-a">Año</label><input type="range" id="t-noche-a" min="0" max="${n - 1}" step="1" value="${n - 1}"><output id="t-noche-v" for="t-noche-a"></output></div>
       <button type="button" class="reproducir" id="t-noche-play" aria-pressed="false">Reproducir los años</button>
       <div class="rampa" style="--r:${noche.paleta.join(",")}" aria-hidden="true"></div><div class="escala"><span>${noche.escala[0]} nW</span><span>${noche.escala[1]} nW o más</span></div>
-      <p id="t-noche-tit" style="margin:12px 0 0;color:var(--sobre-noche)"></p><ol id="t-noche-top"></ol>
+      <p id="t-noche-tit" style="margin:12px 0 0;color:var(--sobre-noche)"></p><ol id="t-noche-top"></ol><div id="t-noche-indice"></div>
       ${noche.meses.at(-1) < 12 ? `<p style="margin:8px 0 0;color:var(--sobre-noche-tenue)">* ${noche.anios.at(-1)}: año en curso, solo ${noche.meses.at(-1)} meses.</p>` : ""}`;
     capaNoche = L.layerGroup().addTo(map);
     map.fitBounds(noche.limites, { animate: !reducido });
@@ -482,6 +511,65 @@
   };
   if (!document.querySelector("#sources [data-altura]")) $("sources")?.insertAdjacentHTML("beforeend",
     `<tr data-altura><td>Altura del bosque (herramienta)</td><td><a href="https://gedi.umd.edu/">GEDI</a> L2A (NASA, Universidad de Maryland) vía Earth Engine; áreas protegidas de WDPA (solo para el cálculo)</td><td>Observación</td><td>Archivo del sitio</td><td>Datos abiertos de la NASA</td><td>Muestras en franjas (2019–2025), no un mapa continuo. En laderas empinadas la altura puede salir más alta.</td></tr>`);
+
+  // ================= Estrés de la vegetación en el Corredor Seco (ECOSTRESS ESI) =================
+  // data/corredor_seco.{png,json} los genera exportar_corredor_seco.py.
+  let seco = null, capaSeco = null;
+  const COBERTURA_MIN = 0.5; // municipios con menos de la mitad de su área vista: no entran al ranking
+  $("t-seco").onclick = async () => {
+    const on = $("t-seco").getAttribute("aria-pressed") !== "true";
+    $("t-seco").setAttribute("aria-pressed", String(on));
+    panelSeco.classList.toggle("on", on);
+    if (!on) { capaSeco?.remove(); capaSeco = null; panelSeco.innerHTML = ""; avisar(""); return; }
+    seco = seco || (await cargar("data/corredor_seco.json"));
+    if (!seco?.municipios) { avisar("Todavía no hay datos del Corredor Seco en el sitio (falta correr exportar_corredor_seco.py)."); $("t-seco").setAttribute("aria-pressed", "false"); panelSeco.classList.remove("on"); return; }
+    capaSeco = L.layerGroup([L.imageOverlay("data/corredor_seco.png", seco.limites, { opacity: 0.85, attribution: "Estrés: ECOSTRESS ESI (NASA JPL)" })]).addTo(map);
+    entrar("lugares", capaSeco.getLayers());
+    map.fitBounds(seco.limites, { animate: !reducido });
+    const M = Object.values(seco.municipios).filter((m) => m.cobertura >= COBERTURA_MIN && m.n !== "Null").sort((a, b) => a.anom - b.anom);
+    const c = seco.clases;
+    const rango = (i) => (i === 0 ? `menos de ${c[0][0]}` : i === c.length - 1 ? `más de ${c[i - 1][0]}` : `${c[i - 1][0]} a ${c[i][0]}`);
+    panelSeco.innerHTML = `<ul aria-label="Leyenda: diferencia del índice de estrés frente a lo normal">${c.map(([h, col], i) => col ? `<li style="--c:${col}">${rango(i)}${i < 3 ? " (más estrés)" : " (menos estrés)"}</li>` : "").join("")}</ul>
+      <p style="margin:12px 0 0">Municipios con más estrés que lo normal (de ${M.length} con buena cobertura)</p>
+      <ol style="margin:6px 0 0;padding-left:1.4em;color:var(--sobre-noche-tenue)">${M.slice(0, 10).map((m) => `<li><button type="button" class="ir-seco" data-lat="${m.lat}" data-lon="${m.lon}" style="all:unset;cursor:pointer;min-height:44px;color:var(--sobre-noche);text-decoration:underline">${esc(m.n)}</button> (${m.p}): índice ${num(m.esi, 2)}, lo normal es ${num(m.normal, 2)}</li>`).join("")}</ol>`;
+    panelSeco.querySelectorAll(".ir-seco").forEach((b) => b.addEventListener("click", () => map.flyTo([+b.dataset.lat, +b.dataset.lon], 10, { animate: !reducido })));
+    const anios = seco.anios_normal.map((x) => x[0]);
+    avisar(`Índice de estrés evaporativo (ESI) de ECOSTRESS, del ${seco.ventana[0]} al ${seco.ventana[1]} (${seco.pasadas_recientes} pasadas), frente a la misma época de ${anios[0]} a ${anios.at(-1)}. El índice va de 0 a 1: qué tanto del agua que podrían usar las plantas están usando de verdad. Marrón: más estrés que lo normal (${num(seco.pct_mas_estres)} % de la zona vista). Verde azulado: menos (${num(seco.pct_menos_estres)} %).${seco.ventana[1].startsWith("2026") && seco.pct_mas_estres > seco.pct_menos_estres ? " Concuerda con la sequía de 2026 que reportaron Cenaos y COPECO." : ""} Las nubes dejan pocas pasadas despejadas por punto (unas 3): es una señal regional, no de cada parcela, y mezcla bosque, potrero y cultivo. No es un pronóstico de cosecha.`);
+  };
+  if (!document.querySelector("#sources [data-seco]")) $("sources")?.insertAdjacentHTML("beforeend",
+    `<tr data-seco><td>Estrés de la vegetación (herramienta)</td><td><a href="https://ecostress.jpl.nasa.gov/">ECOSTRESS</a> ESI v002 (NASA JPL, LP DAAC)</td><td>Observación</td><td>Archivo del sitio</td><td>Datos abiertos de la NASA</td><td>Últimos 60 días frente a 2019–2025, a ~500 m. Pocas pasadas despejadas en lluvias. Toda la vegetación, no solo cultivos.</td></tr>`);
+
+  // ================= Color del Golfo de Fonseca (Sentinel-2) =================
+  // data/fonseca.json y data/fonseca_<indice>_<epoca>.png los genera exportar_fonseca.py.
+  let fonseca = null, capaFonseca = null, indiceF = "ndti", epocaF = "lluvias";
+  function dibujarFonseca() {
+    capaFonseca?.remove();
+    const I = fonseca.indices[indiceF], E = fonseca.epocas[epocaF];
+    panelFonseca.querySelectorAll("[data-i]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.i === indiceF)));
+    panelFonseca.querySelectorAll("[data-e]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.e === epocaF)));
+    capaFonseca = L.layerGroup([L.imageOverlay(`data/fonseca_${indiceF}_${epocaF}.png`, fonseca.limites, { opacity: 0.95, attribution: "Agua: Copernicus Sentinel-2 (ESA)" })]).addTo(map);
+    entrar("lugares", capaFonseca.getLayers());
+    $("t-fonseca-rampa").style.background = `linear-gradient(90deg,${I.paleta.join(",")})`;
+    $("t-fonseca-escala").innerHTML = indiceF === "ndti" ? "<span>Agua clara</span><span>Mucho sedimento</span>" : "<span>Pocas algas</span><span>Muchas algas</span>";
+    avisar(`${I.nombre}, ${E.etiqueta} (${E.imagenes} imágenes de Sentinel-2, mediana sin nubes). ${indiceF === "ndti" ? "Más café: más sedimento en suspensión, el que bajan los ríos Choluteca, Nacaome y Goascorán y el que remueven las mareas." : "Más verde: más clorofila, es decir, más algas, que crecen con los nutrientes que llegan de los ríos, las camaroneras y los pueblos."} Con ${indiceF === "ndti" ? "mucho sedimento" : "muchas algas"} (el cuarto más alto de la escala): ${num(E.indices[indiceF].pct_alto, 1)} % del golfo en esta época, ${num(fonseca.epocas[epocaF === "seca" ? "lluvias" : "seca"].indices[indiceF].pct_alto, 1)} % en la otra. Son índices relativos, no concentraciones: muestran dónde hay más y cómo cambia con las lluvias, no si el agua es apta. Eso lo mide un laboratorio.`);
+  }
+  $("t-fonseca").onclick = async () => {
+    const on = $("t-fonseca").getAttribute("aria-pressed") !== "true";
+    $("t-fonseca").setAttribute("aria-pressed", String(on));
+    panelFonseca.classList.toggle("on", on);
+    if (!on) { capaFonseca?.remove(); capaFonseca = null; panelFonseca.innerHTML = ""; avisar(""); return; }
+    fonseca = fonseca || (await cargar("data/fonseca.json"));
+    if (!fonseca?.epocas) { avisar("Todavía no hay datos del Golfo de Fonseca en el sitio (falta correr exportar_fonseca.py)."); $("t-fonseca").setAttribute("aria-pressed", "false"); panelFonseca.classList.remove("on"); return; }
+    panelFonseca.innerHTML = `<div class="ciudades" role="group" aria-label="Qué mostrar">${Object.entries(fonseca.indices).map(([k, I]) => `<button type="button" data-i="${k}" aria-pressed="false">${esc(I.nombre)}</button>`).join("")}</div>
+      <div class="ciudades" role="group" aria-label="Época">${Object.entries(fonseca.epocas).map(([k, E]) => `<button type="button" data-e="${k}" aria-pressed="false">Época ${k === "seca" ? "seca" : "de lluvias"} (${esc(E.etiqueta)})</button>`).join("")}</div>
+      <div id="t-fonseca-rampa" aria-hidden="true" style="height:10px;max-width:320px;margin:8px 0 2px"></div><div id="t-fonseca-escala" style="display:flex;justify-content:space-between;max-width:320px;color:var(--sobre-noche-tenue)"></div>`;
+    panelFonseca.querySelectorAll("[data-i]").forEach((b) => b.addEventListener("click", () => { indiceF = b.dataset.i; dibujarFonseca(); }));
+    panelFonseca.querySelectorAll("[data-e]").forEach((b) => b.addEventListener("click", () => { epocaF = b.dataset.e; dibujarFonseca(); }));
+    map.fitBounds(fonseca.limites, { animate: !reducido });
+    dibujarFonseca();
+  };
+  if (!document.querySelector("#sources [data-fonseca]")) $("sources")?.insertAdjacentHTML("beforeend",
+    `<tr data-fonseca><td>Color del Golfo de Fonseca (herramienta)</td><td>Copernicus Sentinel-2 L2A (ESA) vía Earth Engine; Cloud Score+; JRC Global Surface Water</td><td>Observación</td><td>Archivo del sitio</td><td>Datos Copernicus: libres; JRC: CC BY 4.0</td><td>Índices relativos NDTI (sedimento) y NDCI (algas), a 20 m. No son concentraciones ni dicen si el agua es apta.</td></tr>`);
 
   // ================= Casas en zonas que se inundan (Open Buildings + OPERA) =================
   // data/casas_inundables.json lo genera exportar_casas_inundables.py: [lat, lon, edificios seguido, edificios a veces]

@@ -185,6 +185,27 @@ Herramienta «Altura del bosque (GEDI)» en la plataforma: altura del dosel medi
 - Resultado (4 nov 2026): Río Plátano, 36,8 % de los disparos con bosque de 30 m o más dentro de la Biosfera contra 29,5 % fuera (en el mismo recuadro, que incluye Patuca y Tawahka). Celaque, 50,3 % dentro del parque contra 11,8 % fuera.
 - Límites: el láser mide en franjas con huecos, no un mapa continuo. En laderas empinadas (Celaque) el pulso se ensancha y la altura puede salir varios metros más alta.
 
+## 14. Estrés de la vegetación en el Corredor Seco (ECOSTRESS ESI, NASA)
+
+Herramienta «Estrés de la vegetación (Corredor Seco)»: diferencia del índice de estrés evaporativo (ESI = evapotranspiración real / potencial) de los últimos 60 días frente a la misma época de 2019–2025, a ~500 m, y los municipios con más estrés que lo normal.
+
+- `python exportar_corredor_seco.py` (cuenta de Earthdata): lee unas 1000 pasadas de ECO_L4T_ESI v002 (de día, 08–17 h) sin bajarlas enteras, saca la mediana por época y escribe `data/corredor_seco.{png,json}`. Tarda 20–30 minutos. Correrlo una vez al mes en temporada.
+- Resultado (4 nov 2026, ventana 5 sep–4 nov): 69 % de la zona vista con más estrés que lo normal; los peores, Orópoli, Distrito Central, Maraita y San Sebastián (ESI ≈ 0,4–0,5 frente a ≈ 0,8 normal). Verificado contra la realidad: Cenaos reportó déficits de lluvia de ~50 % en el Corredor Seco y canícula hasta mediados de septiembre de 2026. Comprobé que no es un artefacto: la mediana regional por pasada no cambia con el procesamiento (builds 0712 y 0713).
+- Límites: en lluvias hay pocas pasadas despejadas por punto (unas 3 en Tegucigalpa), y las despejadas tienden a ser días secos: es una señal regional, no de cada parcela. Mezcla bosque, potrero y cultivo. No es un pronóstico de cosecha.
+
+## 15. Color del Golfo de Fonseca (Sentinel-2)
+
+Herramienta «Color del Golfo de Fonseca»: sedimento (NDTI, Lacaux et al. 2007) y algas (NDCI, Mishra y Mishra 2012) en la época seca y en la de lluvias, a 20 m.
+
+- Por qué no PACE (como decía el documento de ideas): PACE OCI tiene píxel de 1 km y datos desde 2024; el golfo mide 40 × 70 km y sus esteros, cientos de metros. Sentinel-2 (20 m, desde 2017) los ve.
+- `python exportar_fonseca.py --project maps-513613`: compuesto mediano sin nubes (Cloud Score+ ≥ 0,65), solo agua (JRC ≥ 50 % y NDWI > 0); la escala de color va del percentil 2 al 98 de las dos épocas juntas. Escribe `data/fonseca.json` y 4 PNG con paleta (~300 KB cada uno).
+- Resultado (2026): mucho sedimento en el 25,9 % del golfo en lluvias (agosto–octubre) frente al 10,6 % en la seca (enero–abril). Las algas casi no cambian (~3 %).
+- Límites: índices relativos, no concentraciones (mg/L): no dicen si el agua es apta; eso lo mide un laboratorio.
+
+## 16. Índice anual de oscuridad
+
+Dentro de «La noche año por año»: los 569 municipios ordenados del más oscuro al más iluminado por luz media del último año completo, con descarga en CSV (luz de cada año desde 2014). Sale de `data/noche_anual.json`; no necesita script propio. Para darle DOI (Zenodo) hay que subirlo con una cuenta propia. geoBoundaries trae en El Salvador 10 polígonos sin nombre («Null», cuerpos de agua): se excluyen.
+
 ## Verificar antes de presentar
 
 - Las capas de NASA GIBS (`VIIRS_Black_Marble`, `VIIRS_CityLights_2012`, `VIIRS_SNPP_DayNightBand_ENCC`) y los IDs de Earth Engine pueden cambiar. Si una imagen no aparece, revisa el nombre de la capa en https://nasa-gibs.github.io/gibs-api-docs/
