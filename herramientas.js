@@ -131,6 +131,7 @@
     .calor-panel.on{display:block}
     .calor-panel .ciudades{display:flex;flex-wrap:wrap;gap:2px 18px}
     .calor-panel .ciudades button{all:unset;cursor:pointer;min-height:44px;display:inline-flex;align-items:center;color:var(--sobre-noche-tenue);text-decoration:underline;text-decoration-color:transparent;text-decoration-thickness:2px;text-underline-offset:.35em}
+    .calor-panel .ciudades button:disabled{opacity:.4;cursor:default}
     .calor-panel .ciudades button[aria-pressed="true"]{color:var(--sobre-noche);text-decoration-color:var(--sodio)}
     .calor-panel .ciudades button:focus-visible{outline:3px solid var(--sodio);outline-offset:2px}
     .calor-panel ul{list-style:none;display:flex;flex-wrap:wrap;gap:4px 16px;padding:0;margin:6px 0 0;color:var(--sobre-noche-tenue)}
@@ -169,6 +170,7 @@
   barra.setAttribute("role", "toolbar");
   barra.setAttribute("aria-label", "Herramientas del mapa");
   barra.innerHTML = `
+    <button class="btn" type="button" id="t-recorrido" aria-pressed="false">Recorrido guiado</button>
     <button class="btn" type="button" id="t-compartir">Copiar enlace de esta vista</button>
     <button class="btn" type="button" id="t-aqui" aria-pressed="false">¿Qué hay aquí?</button>
     <button class="btn" type="button" id="t-noche" aria-pressed="false">La noche año por año</button>
@@ -205,7 +207,11 @@
   panelSeco.className = "calor-panel";
   const panelFonseca = document.createElement("div");
   panelFonseca.className = "calor-panel";
-  nota.after(barra, msg, panelNoche, panelSismos, panelBosque, panelCalor, panelCasas, panelAltura, panelSeco, panelFonseca);
+  const panelRecorrido = document.createElement("div");
+  panelRecorrido.className = "calor-panel";
+  panelRecorrido.setAttribute("role", "region");
+  panelRecorrido.setAttribute("aria-label", "Recorrido guiado");
+  nota.after(barra, panelRecorrido, msg, panelNoche, panelSismos, panelBosque, panelCalor, panelCasas, panelAltura, panelSeco, panelFonseca);
   const avisar = (t) => { msg.textContent = t; };
 
   // ================= Compartir esta vista =================
@@ -741,6 +747,47 @@
   };
   if (!document.querySelector("#sources [data-calor]")) $("sources")?.insertAdjacentHTML("beforeend",
     `<tr data-calor><td>Islas de calor (herramienta)</td><td><a href="https://ecostress.jpl.nasa.gov/">ECOSTRESS</a> (NASA JPL, LP DAAC), desde 2018</td><td>Observación</td><td>Archivo del sitio</td><td>Datos abiertos de la NASA</td><td>Temperatura de la superficie a 70 m, no del aire. Solo tardes despejadas; diferencia frente a la mediana del recuadro.</td></tr>`);
+
+  // ================= Recorrido guiado (modo historia) =================
+  // Cada paso apaga la herramienta anterior, enciende la suya y deja que su texto muestre las cifras.
+  const RECORRIDO = [
+    { b: "t-noche", t: "La noche desde el espacio", x: "Desde 2014, Honduras y El Salvador encendieron miles de kilómetros cuadrados de luz. Pulsa «Reproducir los años» y mira crecer las ciudades." },
+    { b: "t-bosque", t: "El bosque que se pierde", x: "En La Mosquitia, el satélite confirma cada semana dónde desaparece la vegetación, también dentro de la Biosfera del Río Plátano." },
+    { b: "t-altura", t: "El bosque que queda", x: "Un láser en la Estación Espacial midió la altura de los árboles. En Celaque, dentro del parque hay cuatro veces más bosque alto que afuera.", luego: () => panelAltura.querySelector('[data-z="celaque"]')?.click() },
+    { b: "t-casas", t: "El agua que vuelve", x: "El radar ve a través de las nubes. Cruzado con los techos detectados por IA, muestra cuántos edificios del Valle de Sula quedan donde el agua vuelve seguido." },
+    { b: "t-seco", t: "La sequía del Corredor Seco", x: "En 2026 cayó cerca de la mitad de la lluvia normal en el Corredor Seco, según Cenaos. El sensor ECOSTRESS ve las plantas cerrando sus poros por falta de agua." },
+    { b: "t-calor", t: "Las ciudades que hierven", x: "A mediodía, el asfalto y los techos de San Salvador se calientan muchos grados más que su anillo verde. Los árboles son la mejor defensa.", luego: () => panelCalor.querySelector('[data-c="san_salvador"]')?.click() },
+    { b: "t-fonseca", t: "El color del golfo", x: "Con las lluvias, los ríos llenan de sedimento el Golfo de Fonseca: el agua café ocupa más del doble que en la época seca." },
+    { b: "t-fondo", t: "El arrecife medido con láser", x: "Alrededor de Roatán, Utila y Guanaja, el láser ICESat-2 midió la profundidad del arrecife punto por punto." },
+    { b: "t-fallas", t: "La tierra que se mueve", x: "Fallas activas, volcanes y, si enciendes los sismos, un siglo de terremotos: todo en un solo mapa. Esto no es un sistema de alerta; para eso están COPECO y Protección Civil." },
+  ];
+  let pasoR = -1;
+  const apagar = (id) => { const b = $(id); if (b?.getAttribute("aria-pressed") === "true") b.click(); };
+  async function irPaso(i) {
+    if (pasoR >= 0) apagar(RECORRIDO[pasoR].b);
+    pasoR = i;
+    const P = RECORRIDO[i];
+    panelRecorrido.innerHTML = `<p style="margin:6px 0 2px;color:var(--sobre-noche-tenue)">Paso ${i + 1} de ${RECORRIDO.length}</p>
+      <h3 style="margin:0;font-size:1.125rem" tabindex="-1" id="t-rec-tit">${P.t}</h3><p style="margin:4px 0 0;max-width:62ch">${P.x}</p>
+      <div class="ciudades"><button type="button" id="t-rec-ant" ${i === 0 ? "disabled" : ""}>Anterior</button><button type="button" id="t-rec-sig">${i === RECORRIDO.length - 1 ? "Terminar el recorrido" : `Siguiente: ${RECORRIDO[i + 1].t}`}</button></div>`;
+    $("t-rec-ant").onclick = () => irPaso(i - 1);
+    $("t-rec-sig").onclick = () => (i === RECORRIDO.length - 1 ? terminarRecorrido() : irPaso(i + 1));
+    $(P.b).click();
+    if (P.luego) setTimeout(P.luego, 1500); // espera a que la herramienta cargue sus datos
+    $("t-rec-tit").focus({ preventScroll: true });
+  }
+  function terminarRecorrido() {
+    if (pasoR >= 0) apagar(RECORRIDO[pasoR].b);
+    pasoR = -1; panelRecorrido.classList.remove("on"); panelRecorrido.innerHTML = "";
+    $("t-recorrido").setAttribute("aria-pressed", "false"); $("t-recorrido").focus();
+  }
+  $("t-recorrido").onclick = () => {
+    if ($("t-recorrido").getAttribute("aria-pressed") === "true") return terminarRecorrido();
+    $("t-recorrido").setAttribute("aria-pressed", "true");
+    panelRecorrido.classList.add("on");
+    irPaso(0);
+  };
+  panelRecorrido.addEventListener("keydown", (e) => { if (e.key === "Escape") terminarRecorrido(); });
 
   // ================= Descargar capas visibles =================
   const texto = (html) => { const t = document.createElement("div"); t.innerHTML = html || ""; return t.textContent.trim(); };
