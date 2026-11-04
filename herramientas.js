@@ -412,7 +412,18 @@
   // ================= ¿Qué hay aquí? =================
   // Carga una sola vez municipios, lluvia y las copias de OSM; todo sale de archivos del sitio.
   let datos = null;
-  const cargar = (u) => fetch(u, { cache: "no-cache" }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+  // Si tarda, dice que está bajando; si no hay red, lo recuerda para que el aviso no culpe a los datos.
+  const BAJANDO = "Bajando los datos…", ESPERA_MS = 400;
+  let sinRed = false;
+  const cargar = (u) => {
+    const t = setTimeout(() => avisar(BAJANDO), ESPERA_MS);
+    return fetch(u, { cache: "no-cache" }).then((r) => (r.ok ? r.json() : null)).catch(() => { sinRed = true; return null; })
+      .finally(() => { clearTimeout(t); if (msg.textContent === BAJANDO) avisar(""); });
+  };
+  const sinDatos = (t) => {
+    avisar(sinRed ? "No se pudieron bajar los datos: revisa la conexión a internet y vuelve a pulsar el botón." : t);
+    sinRed = false;
+  };
   async function datosPunto() {
     if (!datos) {
       const [geo, mun, lluvia, esc_, sal] = await Promise.all(["data/municipios.geojson", "data/municipios.json",
@@ -583,7 +594,7 @@
     pararNoche();
     if (!on) { capaNoche?.remove(); capaNoche = null; imgsNoche = {}; panelNoche.innerHTML = ""; avisar(""); return; }
     noche = noche || (await cargar("data/noche_anual.json"));
-    if (!noche?.anios?.length) { avisar("Todavía no hay imágenes por año en el sitio (falta correr exportar_noche_anual.py)."); $("t-noche").setAttribute("aria-pressed", "false"); panelNoche.classList.remove("on"); return; }
+    if (!noche?.anios?.length) { sinDatos("Todavía no hay imágenes por año en el sitio (falta correr exportar_noche_anual.py)."); $("t-noche").setAttribute("aria-pressed", "false"); panelNoche.classList.remove("on"); return; }
     const n = noche.anios.length;
     panelNoche.innerHTML = `<div class="fila"><label for="t-noche-a">Año</label><input type="range" id="t-noche-a" min="0" max="${n - 1}" step="1" value="${n - 1}"><output id="t-noche-v" for="t-noche-a"></output></div>
       <button type="button" class="reproducir" id="t-noche-play" aria-pressed="false">Reproducir los años</button>
@@ -685,7 +696,7 @@
     $("t-apagon").setAttribute("aria-pressed", String(on));
     if (!on) { capaApagon?.remove(); capaApagon = null; avisar(""); return; }
     apagon = apagon || (await cargar("data/reporte_apagon.json"));
-    if (!apagon?.municipios) { avisar("Todavía no hay un reporte de apagones (se genera con reporte_apagon.py cuando ocurre un desastre)."); $("t-apagon").setAttribute("aria-pressed", "false"); return; }
+    if (!apagon?.municipios) { sinDatos("Todavía no hay un reporte de apagones (se genera con reporte_apagon.py cuando ocurre un desastre)."); $("t-apagon").setAttribute("aria-pressed", "false"); return; }
     const C = await centrosMunicipios();
     const varias = [], una = [];
     for (const [id, m] of Object.entries(apagon.municipios)) {
@@ -715,7 +726,7 @@
     $("t-fallas").setAttribute("aria-pressed", String(on));
     if (!on) { capaFallas?.remove(); capaFallas = null; avisar(""); return; }
     fallas = fallas || (await cargar("data/fallas_volcanes.json"));
-    if (!fallas?.volcanes) { avisar("Todavía no hay datos de fallas y volcanes en el sitio (falta correr exportar_fallas_volcanes.py)."); $("t-fallas").setAttribute("aria-pressed", "false"); return; }
+    if (!fallas?.volcanes) { sinDatos("Todavía no hay datos de fallas y volcanes en el sitio (falta correr exportar_fallas_volcanes.py)."); $("t-fallas").setAttribute("aria-pressed", "false"); return; }
     const lineas = L.geoJSON(fallas.fallas, { style: (f) => ({ color: COLOR_FALLA(f.properties.tipo), weight: 2, opacity: 0.85, dashArray: /Subduction/.test(f.properties.tipo) ? "6 4" : null }) })
       .bindTooltip((l) => `${l.feature.properties.n ? esc(l.feature.properties.n) + ": " : ""}falla ${MOV(l.feature.properties.tipo)}`);
     const volcanes = fallas.volcanes.map((v) => L.marker([v.lat, v.lon], { keyboard: false, icon: L.divIcon({ className: "", iconSize: [14, 12], iconAnchor: [7, 10], html: `<div class="volcan" style="--v:${v.ultima >= 1900 ? "#FF4D4D" : "#9AA8C0"}"></div>` }) })
@@ -749,7 +760,7 @@
     if (!on) { capaLagos?.remove(); capaLagos = null; avisar(""); return; }
     lagos = lagos || (await cargar("data/swot_lagos.json"));
     rios = rios || (await cargar("data/swot_rios.json"));
-    if (!lagos?.lagos) { avisar("Todavía no hay datos de SWOT en el sitio (falta correr exportar_swot.py)."); $("t-lagos").setAttribute("aria-pressed", "false"); return; }
+    if (!lagos?.lagos) { sinDatos("Todavía no hay datos de SWOT en el sitio (falta correr exportar_swot.py)."); $("t-lagos").setAttribute("aria-pressed", "false"); return; }
     capaLagos = L.layerGroup(Object.values(lagos.lagos).map((L_) => {
       const buenos = L_.puntos.filter((x) => x[3] <= 1), ult = buenos.at(-1);
       return L.circleMarker([L_.lat, L_.lon], { radius: 9, color: NOCHE, weight: 1, opacity: 0.5, fillColor: "#3B7DD8", fillOpacity: 0.9 })
@@ -783,7 +794,7 @@
     $("t-inunda").setAttribute("aria-pressed", String(on));
     if (!on) { capaInunda?.remove(); capaInunda = null; avisar(""); return; }
     inunda = inunda || (await cargar("data/inundacion_sula.json"));
-    if (!inunda?.limites) { avisar("Todavía no hay datos de inundación en el sitio (falta correr exportar_inundacion.py)."); $("t-inunda").setAttribute("aria-pressed", "false"); return; }
+    if (!inunda?.limites) { sinDatos("Todavía no hay datos de inundación en el sitio (falta correr exportar_inundacion.py)."); $("t-inunda").setAttribute("aria-pressed", "false"); return; }
     const img = L.imageOverlay("data/inundacion_sula.png", inunda.limites, { opacity: 0.8, attribution: "Agua: OPERA DSWx-S1 (NASA JPL)" });
     const color = (f) => (f >= 15 ? "#A3271A" : f >= 5 ? "#D9661F" : "#F5A623");
     const marcas = inunda.lugares.map((p) => L.circleMarker([p.lat, p.lon], { radius: p.tipo === "salud" ? 8 : 6, color: NOCHE, weight: 1, opacity: 0.5, fillColor: color(p.frec), fillOpacity: 0.95 })
@@ -823,7 +834,7 @@
     panelAltura.classList.toggle("on", on);
     if (!on) { capaAltura?.remove(); capaAltura = null; panelAltura.innerHTML = ""; avisar(""); return; }
     altura = altura || (await cargar("data/bosque_altura.json"));
-    if (!altura?.zonas) { avisar("Todavía no hay datos de altura del bosque en el sitio (falta correr exportar_gedi.py)."); $("t-altura").setAttribute("aria-pressed", "false"); panelAltura.classList.remove("on"); return; }
+    if (!altura?.zonas) { sinDatos("Todavía no hay datos de altura del bosque en el sitio (falta correr exportar_gedi.py)."); $("t-altura").setAttribute("aria-pressed", "false"); panelAltura.classList.remove("on"); return; }
     panelAltura.innerHTML = `<div class="ciudades" role="group" aria-label="Zona">${Object.entries(altura.zonas).map(([k, Z]) => `<button type="button" data-z="${k}" aria-pressed="false">${esc(Z.nombre)}</button>`).join("")}</div>
       <ul aria-label="Leyenda">${ALTURAS.map(([h, c], i) => `<li style="--c:${c}">${i === 0 ? `menos de ${h} m` : h === Infinity ? `${ALTURAS[i - 1][0]} m o más` : `${ALTURAS[i - 1][0]} a ${h} m`}</li>`).join("")}</ul>
       <table class="tabla-altura" id="t-altura-tabla" aria-label="Bosque dentro y fuera del área protegida"></table>`;
@@ -843,7 +854,7 @@
     panelSeco.classList.toggle("on", on);
     if (!on) { capaSeco?.remove(); capaSeco = null; panelSeco.innerHTML = ""; avisar(""); return; }
     seco = seco || (await cargar("data/corredor_seco.json"));
-    if (!seco?.municipios) { avisar("Todavía no hay datos del Corredor Seco en el sitio (falta correr exportar_corredor_seco.py)."); $("t-seco").setAttribute("aria-pressed", "false"); panelSeco.classList.remove("on"); return; }
+    if (!seco?.municipios) { sinDatos("Todavía no hay datos del Corredor Seco en el sitio (falta correr exportar_corredor_seco.py)."); $("t-seco").setAttribute("aria-pressed", "false"); panelSeco.classList.remove("on"); return; }
     capaSeco = L.layerGroup([L.imageOverlay("data/corredor_seco.png", seco.limites, { opacity: 0.85, attribution: "Estrés: ECOSTRESS ESI (NASA JPL)" })]).addTo(map);
     entrar("lugares", capaSeco.getLayers());
     map.fitBounds(seco.limites, { animate: !reducido });
@@ -880,7 +891,7 @@
     panelFonseca.classList.toggle("on", on);
     if (!on) { capaFonseca?.remove(); capaFonseca = null; panelFonseca.innerHTML = ""; avisar(""); return; }
     fonseca = fonseca || (await cargar("data/fonseca.json"));
-    if (!fonseca?.epocas) { avisar("Todavía no hay datos del Golfo de Fonseca en el sitio (falta correr exportar_fonseca.py)."); $("t-fonseca").setAttribute("aria-pressed", "false"); panelFonseca.classList.remove("on"); return; }
+    if (!fonseca?.epocas) { sinDatos("Todavía no hay datos del Golfo de Fonseca en el sitio (falta correr exportar_fonseca.py)."); $("t-fonseca").setAttribute("aria-pressed", "false"); panelFonseca.classList.remove("on"); return; }
     panelFonseca.innerHTML = `<div class="ciudades" role="group" aria-label="Qué mostrar">${Object.entries(fonseca.indices).map(([k, I]) => `<button type="button" data-i="${k}" aria-pressed="false">${esc(I.nombre)}</button>`).join("")}</div>
       <div class="ciudades" role="group" aria-label="Época">${Object.entries(fonseca.epocas).map(([k, E]) => `<button type="button" data-e="${k}" aria-pressed="false">Época ${k === "seca" ? "seca" : "de lluvias"} (${esc(E.etiqueta)})</button>`).join("")}</div>
       <div id="t-fonseca-rampa" aria-hidden="true" style="height:10px;max-width:320px;margin:8px 0 2px"></div><div id="t-fonseca-escala" style="display:flex;justify-content:space-between;max-width:320px;color:var(--sobre-noche-tenue)"></div>`;
@@ -902,7 +913,7 @@
     panelCasas.classList.toggle("on", on);
     if (!on) { capaCasas?.remove(); capaCasas = null; panelCasas.innerHTML = ""; avisar(""); return; }
     casas = casas || (await cargar("data/casas_inundables.json"));
-    if (!casas?.celdas?.length) { avisar("Todavía no hay conteo de casas en el sitio (falta correr exportar_casas_inundables.py)."); $("t-casas").setAttribute("aria-pressed", "false"); panelCasas.classList.remove("on"); return; }
+    if (!casas?.celdas?.length) { sinDatos("Todavía no hay conteo de casas en el sitio (falta correr exportar_casas_inundables.py)."); $("t-casas").setAttribute("aria-pressed", "false"); panelCasas.classList.remove("on"); return; }
     const img = L.imageOverlay("data/inundacion_sula.png", casas.limites, { opacity: 0.45, attribution: "Agua: OPERA DSWx-S1 (NASA JPL). Edificios: Google Open Buildings" });
     const lienzo = L.canvas({ padding: 0.2 });
     // Misma escala que las escuelas de la herramienta de inundación: rojo = seguido, ámbar = a veces.
@@ -930,7 +941,7 @@
     $("t-fondo").setAttribute("aria-pressed", String(on));
     if (!on) { capaFondo?.remove(); capaFondo = null; avisar(""); return; }
     fondo = fondo || (await cargar("data/batimetria_islas.json"));
-    if (!fondo?.puntos?.length) { avisar("Todavía no hay datos de profundidad en el sitio (falta correr exportar_batimetria.py)."); $("t-fondo").setAttribute("aria-pressed", "false"); return; }
+    if (!fondo?.puntos?.length) { sinDatos("Todavía no hay datos de profundidad en el sitio (falta correr exportar_batimetria.py)."); $("t-fondo").setAttribute("aria-pressed", "false"); return; }
     const lienzo = L.canvas({ padding: 0.2 });
     capaFondo = L.layerGroup(fondo.puntos.map(([la, lo, m, n]) => L.circleMarker([la, lo], { renderer: lienzo, radius: 2.5, stroke: false, fillColor: colorFondo(m), fillOpacity: 0.95 })
       .bindTooltip(`${m.toLocaleString("es")} m de profundidad (${n} fotones del láser)`))).addTo(map);
@@ -965,7 +976,7 @@
     clearTimeout(revelar);
     if (!on) { capaBosque?.remove(); capaBosque = null; panelBosque.innerHTML = ""; avisar(""); return; }
     bosque = bosque || (await cargar("data/bosque_mosquitia.json"));
-    if (!bosque?.puntos?.length) { avisar("Todavía no hay datos de pérdida de bosque en el sitio (falta correr exportar_bosque.py)."); $("t-bosque").setAttribute("aria-pressed", "false"); panelBosque.classList.remove("on"); return; }
+    if (!bosque?.puntos?.length) { sinDatos("Todavía no hay datos de pérdida de bosque en el sitio (falta correr exportar_bosque.py)."); $("t-bosque").setAttribute("aria-pressed", "false"); panelBosque.classList.remove("on"); return; }
     const lienzo = L.canvas({ padding: 0.2 });
     const punto = ([la, lo, f, p, u]) => L.circleMarker([la, lo], { renderer: lienzo, radius: Math.min(6, 1.2 + Math.sqrt(f + p) * 0.45), color: NOCHE, weight: 0.5, opacity: 0.5, fillColor: colorBosque(u), fillOpacity: 0.8 })
       .bindTooltip(`${num(f + p, 1)} ha con pérdida: ${num(f, 1)} ha fuerte (más de la mitad de la vegetación) y ${num(p, 1)} ha parcial. Última detección: ${u}`);
@@ -1015,7 +1026,7 @@
     panelCalor.classList.toggle("on", on);
     if (!on) { capaCalor?.remove(); capaCalor = null; panelCalor.innerHTML = ""; avisar(""); return; }
     calor = calor || (await cargar("data/calor.json"));
-    if (!calor?.ciudades) { avisar("Todavía no hay datos de calor en el sitio (falta correr exportar_calor.py)."); $("t-calor").setAttribute("aria-pressed", "false"); panelCalor.classList.remove("on"); return; }
+    if (!calor?.ciudades) { sinDatos("Todavía no hay datos de calor en el sitio (falta correr exportar_calor.py)."); $("t-calor").setAttribute("aria-pressed", "false"); panelCalor.classList.remove("on"); return; }
     panelCalor.innerHTML = `<div class="ciudades" role="group" aria-label="Ciudad">${Object.entries(calor.ciudades).map(([k, C]) => `<button type="button" data-c="${k}" aria-pressed="false">${esc(C.nombre)}</button>`).join("")}</div>
       <ul aria-label="Leyenda">${calor.clases.map(([d, c], i) => `<li style="--c:${c}">${i === calor.clases.length - 1 ? `+${d} °C o más` : `+${d} a +${calor.clases[i + 1][0]} °C`}</li>`).join("")}<li style="--c:${calor.fresco[1]}">${String(calor.fresco[0]).replace("-", "−")} °C o menos (más fresco)</li></ul>`;
     panelCalor.querySelectorAll(".ciudades button").forEach((b) => b.addEventListener("click", () => { ciudadCalor = b.dataset.c; dibujarCalor(); }));
