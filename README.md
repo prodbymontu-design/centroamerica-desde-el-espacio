@@ -137,6 +137,16 @@ Herramienta «Profundidad del mar (Islas de la Bahía)» en la plataforma: profu
 - Filtro (verificado el 3 de noviembre de 2026): solo celdas con al menos 5 fotones, en el mar (sin tierra) y a menos de 3 km de la costa. Más lejos, las celdas tenían pocos fotones (mediana 4) y «profundidades» de 14 a 23 m donde el mar tiene cientos de metros: era ruido del clasificador.
 - Límites: el láser solo ve el fondo en agua clara (hasta unos 30–40 m) y deja huecos entre pasadas. Es una ayuda científica, **no una carta de navegación**.
 
+## 9. Pérdida de bosque en La Mosquitia (OPERA DIST-ALERT, NASA)
+
+Herramienta «Pérdida de bosque (La Mosquitia)» en la plataforma: dónde el satélite confirmó pérdida de vegetación en los últimos 12 meses en Gracias a Dios, Iriona, Dulce Nombre de Culmí y Catacamas, en celdas de ~1 km, con hectáreas por mes y por área protegida (Río Plátano, Tawahka, Patuca, Rus Rus, Warunta, Mocorón).
+
+- Fuente: OPERA DIST-ALERT-HLS v1 (NASA JPL, LP DAAC), Landsat + Sentinel-2 a 30 m. Códigos según la especificación OPERA DIST HLS V1, tabla 4-1: se cuenta solo pérdida **confirmada** (fuerte = códigos 6 y 8, más de la mitad de la vegetación; parcial = 3 y 7). Las detecciones «primera» y «provisional» se ignoran.
+- `python exportar_bosque.py`: busca en CMR el gránulo más reciente de cada cuadro MGRS (cada uno arrastra el estado de un año), baja dos capas por cuadro (~1,5 MB; caché en `.cache_dist/`, que no se sube) y escribe `data/bosque_mosquitia.json`. Usa la cuenta de Earthdata de `~/.netrc`.
+- Áreas protegidas: los polígonos de WDPA se sacan una vez de Earth Engine (`--areas`) a `insumos/areas_mosquitia.geojson`. Esa carpeta no se publica: la licencia de WDPA no permite redistribuir los polígonos.
+- Automático: `.github/workflows/bosque-mosquitia.yml`, los lunes. **Necesita** los secretos `EARTHDATA_USER` y `EARTHDATA_PASS` en GitHub (Settings → Secrets and variables → Actions); sin ellos, la tarea avisa y no hace nada.
+- Límites: pérdida de vegetación **no es lo mismo que deforestación**: incluye quemas de sabana de pino (el pico es marzo–abril), huracanes y ríos que cambian de cauce. Las nubes retrasan la detección. Es una alerta para revisar en el terreno, no un dato oficial; la autoridad forestal es el ICF.
+
 ## Verificar antes de presentar
 
 - Las capas de NASA GIBS (`VIIRS_Black_Marble`, `VIIRS_CityLights_2012`, `VIIRS_SNPP_DayNightBand_ENCC`) y los IDs de Earth Engine pueden cambiar. Si una imagen no aparece, revisa el nombre de la capa en https://nasa-gibs.github.io/gibs-api-docs/

@@ -121,6 +121,12 @@
     .quake-panel{display:none;align-items:center;gap:10px;padding:0 14px 12px;font-size:.875rem;color:var(--sobre-noche);background:var(--noche)}
     .quake-panel output{font-weight:800;color:var(--sodio);min-width:3em}
     .quake-panel.on{display:flex}
+    .bosque-panel{display:none;padding:0 14px 14px;background:var(--noche);color:var(--sobre-noche);font-size:.875rem}
+    .bosque-panel.on{display:block}
+    .bosque-panel svg{display:block;max-width:100%;height:auto}
+    .bosque-panel table{border-collapse:collapse;margin-top:8px}
+    .bosque-panel td,.bosque-panel th{padding:3px 14px 3px 0;text-align:left;font-weight:400;color:var(--sobre-noche-tenue)}
+    .bosque-panel td.n{text-align:right;color:var(--sobre-noche);font-variant-numeric:tabular-nums}
     .quake-panel input{flex:1;accent-color:var(--sodio);min-height:44px}
     .ficha-punto dl{display:grid;grid-template-columns:auto auto;gap:2px 12px;margin:6px 0}
     .ficha-punto dt{color:#55627A}.ficha-punto dd{margin:0;font-weight:600;text-align:right}
@@ -146,6 +152,7 @@
     <button class="btn" type="button" id="t-lagos" aria-pressed="false">Nivel de lagos (SWOT)</button>
     <button class="btn" type="button" id="t-inunda" aria-pressed="false">Zonas que se inundan (Valle de Sula)</button>
     <button class="btn" type="button" id="t-fondo" aria-pressed="false">Profundidad del mar (Islas de la Bahía)</button>
+    <button class="btn" type="button" id="t-bosque" aria-pressed="false">Pérdida de bosque (La Mosquitia)</button>
     <button class="btn" type="button" id="t-bajar">Descargar capas visibles</button>
     <button class="btn" type="button" id="t-imprimir">Imprimir mapa</button>`;
   const msg = document.createElement("p");
@@ -154,7 +161,9 @@
   const panelSismos = document.createElement("div");
   panelSismos.className = "quake-panel";
   panelSismos.innerHTML = `<label for="t-anio">Hasta</label><input type="range" id="t-anio" min="1900" max="${new Date().getFullYear()}" step="1"><output id="t-anio-v"></output>`;
-  nota.after(barra, msg, panelSismos);
+  const panelBosque = document.createElement("div");
+  panelBosque.className = "bosque-panel";
+  nota.after(barra, msg, panelSismos, panelBosque);
   const avisar = (t) => { msg.textContent = t; };
 
   // ================= Compartir esta vista =================
@@ -359,6 +368,57 @@
   };
   if (!document.querySelector("#sources [data-fondo]")) $("sources")?.insertAdjacentHTML("beforeend",
     `<tr data-fondo><td>Profundidad del mar (herramienta)</td><td><a href="https://nsidc.org/data/atl24">ICESat-2 ATL24</a> (NASA), recortado con NASA Harmony</td><td>Observación</td><td>Archivo del sitio</td><td>Datos abiertos de la NASA</td><td>Solo agua clara, hasta unos 40 m; huecos entre pasadas. No es carta de navegación.</td></tr>`);
+
+  // ================= Pérdida de bosque (OPERA DIST-ALERT) =================
+  // data/bosque_mosquitia.json lo genera exportar_bosque.py: [lat, lon, ha fuerte, ha parcial, última detección].
+  // Misma regla de color que los sismos: rojo = reciente, ámbar = intermedio, gris = viejo.
+  const diasDesde = (f) => (Date.now() - Date.parse(f)) / 864e5;
+  const colorBosque = (f) => (diasDesde(f) <= 30 ? "#FF4D4D" : diasDesde(f) <= 90 ? "#F5A623" : "#9AA8C0");
+  const MES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
+  const nombreMes = (m) => `${MES[+m.slice(5, 7) - 1]} ${m.slice(2, 4)}`;
+  const fechaLarga = (f) => new Date(`${f}T12:00:00`).toLocaleDateString("es", { day: "numeric", month: "long", year: "numeric" });
+  const mesLargo = (m) => new Date(`${m}-15T12:00:00`).toLocaleDateString("es", { month: "long", year: "numeric" });
+  const TEMPORADA_QUEMAS = [2, 3, 4, 5]; // febrero a mayo, la estación seca
+  let bosque = null, capaBosque = null, revelar = null;
+  function grafMeses(serie) {
+    const W = 520, H = 120, B = 18, max = Math.max(...serie.map((x) => x[1])) || 1, ancho = (W - 4) / serie.length;
+    return `<svg viewBox="0 0 ${W} ${H}" width="${W}" role="img" aria-label="Hectáreas con pérdida detectada por mes: ${serie.map(([m, h]) => `${nombreMes(m)} ${num(h)}`).join(", ")}">
+      ${serie.map(([m, h], i) => { const alto = Math.max(1, ((H - B - 14) * h) / max); return `<rect x="${(2 + i * ancho + 2).toFixed(1)}" y="${(H - B - alto).toFixed(1)}" width="${(ancho - 4).toFixed(1)}" height="${alto.toFixed(1)}" fill="#F5A623"><title>${nombreMes(m)}: ${num(h)} ha</title></rect>
+        <text x="${(2 + i * ancho + ancho / 2).toFixed(1)}" y="${H - 4}" font-size="11" text-anchor="middle" fill="#9AA8C0">${MES[+m.slice(5, 7) - 1]}</text>`; }).join("")}
+      <text x="2" y="11" font-size="11" fill="#9AA8C0">${num(max)} ha</text></svg>`;
+  }
+  $("t-bosque").onclick = async () => {
+    const on = $("t-bosque").getAttribute("aria-pressed") !== "true";
+    $("t-bosque").setAttribute("aria-pressed", String(on));
+    panelBosque.classList.toggle("on", on);
+    clearTimeout(revelar);
+    if (!on) { capaBosque?.remove(); capaBosque = null; panelBosque.innerHTML = ""; avisar(""); return; }
+    bosque = bosque || (await cargar("data/bosque_mosquitia.json"));
+    if (!bosque?.puntos?.length) { avisar("Todavía no hay datos de pérdida de bosque en el sitio (falta correr exportar_bosque.py)."); $("t-bosque").setAttribute("aria-pressed", "false"); panelBosque.classList.remove("on"); return; }
+    const lienzo = L.canvas({ padding: 0.2 });
+    const punto = ([la, lo, f, p, u]) => L.circleMarker([la, lo], { renderer: lienzo, radius: Math.min(6, 1.2 + Math.sqrt(f + p) * 0.45), color: NOCHE, weight: 0.5, opacity: 0.5, fillColor: colorBosque(u), fillOpacity: 0.8 })
+      .bindTooltip(`${num(f + p, 1)} ha con pérdida: ${num(f, 1)} ha fuerte (más de la mitad de la vegetación) y ${num(p, 1)} ha parcial. Última detección: ${u}`);
+    capaBosque = L.layerGroup().addTo(map);
+    map.fitBounds([[bosque.caja[1], bosque.caja[0]], [bosque.caja[3], bosque.caja[2]]], { animate: !reducido });
+    // Los puntos aparecen mes a mes, en el orden en que el satélite los detectó.
+    const porMes = Object.values(bosque.puntos.reduce((g, x) => ((g[x[4].slice(0, 7)] ||= []).push(x), g), {}));
+    const paso = animar() ? Math.round(900 / porMes.length) : 0;
+    const siguiente = (i) => {
+      if (!capaBosque || i >= porMes.length) return;
+      porMes[i].forEach((x) => capaBosque.addLayer(punto(x)));
+      if (paso) revelar = setTimeout(() => siguiente(i + 1), paso); else siguiente(i + 1);
+    };
+    siguiente(0);
+    const T = bosque.total, A = Object.entries(bosque.areas).sort((a, b) => (b[1].ha_fuerte + b[1].ha_parcial) - (a[1].ha_fuerte + a[1].ha_parcial));
+    const pico = bosque.meses.reduce((a, b) => (b[1] > a[1] ? b : a));
+    panelBosque.innerHTML = `${grafMeses(bosque.meses)}
+      <table aria-label="Pérdida de vegetación por área protegida"><thead><tr><th scope="col">Área protegida</th><th scope="col">Fuerte (ha)</th><th scope="col">Parcial (ha)</th><th scope="col">Último mes (ha)</th></tr></thead>
+      <tbody>${A.map(([n, v]) => `<tr><td>${esc(n)}</td><td class="n">${num(v.ha_fuerte)}</td><td class="n">${num(v.ha_parcial)}</td><td class="n">${num(v.ha_30d)}</td></tr>`).join("")}</tbody></table>`;
+    const enQuemas = TEMPORADA_QUEMAS.includes(+pico[0].slice(5, 7));
+    avisar(`Del ${fechaLarga(bosque.desde)} al ${fechaLarga(bosque.hasta)}, el satélite confirmó pérdida de vegetación en ${num(T.ha_fuerte + T.ha_parcial)} ha de La Mosquitia: ${num(T.ha_fuerte)} ha de pérdida fuerte (más de la mitad de la vegetación, típico de un desmonte) y ${num(T.ha_parcial)} ha parcial (típico de quemas o degradación). ${num(T.ha_30d)} ha se detectaron en el último mes. El mes con más pérdida fue ${mesLargo(pico[0])}${enQuemas ? ", en plena temporada de quemas" : ""}. Rojo: detectado en el último mes. Ámbar: en los últimos 3 meses. Gris: antes. Pérdida de vegetación no siempre es deforestación (también quemas de sabana, huracanes o ríos): es una alerta para revisar en el terreno, no un dato oficial. La autoridad forestal es el ICF.`);
+  };
+  if (!document.querySelector("#sources [data-bosque]")) $("sources")?.insertAdjacentHTML("beforeend",
+    `<tr data-bosque><td>Pérdida de bosque (herramienta)</td><td><a href="https://www.jpl.nasa.gov/go/opera">OPERA DIST-ALERT-HLS</a> (NASA JPL, LP DAAC); áreas protegidas de WDPA (solo para el cálculo)</td><td>Observación</td><td>Archivo del sitio, semanal</td><td>Datos abiertos de la NASA</td><td>Landsat y Sentinel-2 a 30 m: las nubes retrasan la detección. Solo pérdida confirmada. No distingue la causa. No es un dato oficial del ICF.</td></tr>`);
 
   // ================= Descargar capas visibles =================
   const texto = (html) => { const t = document.createElement("div"); t.innerHTML = html || ""; return t.textContent.trim(); };

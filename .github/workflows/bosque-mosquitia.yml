@@ -1,0 +1,65 @@
+# Pérdida de vegetación en La Mosquitia con OPERA DIST-ALERT (NASA).
+# Necesita la cuenta gratuita de NASA Earthdata: guarda EARTHDATA_USER y EARTHDATA_PASS en
+# Settings → Secrets and variables → Actions. Sin esos secretos, la tarea avisa y no hace nada.
+# Los lunes a las 09:17 UTC (Landsat y Sentinel-2 pasan cada 2–3 días; una vez por semana basta).
+
+name: Pérdida de bosque (La Mosquitia)
+
+on:
+  schedule:
+    - cron: "17 9 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: actualizar-datos  # la misma que las otras tareas: nunca dos pushes a la vez
+  cancel-in-progress: false
+
+jobs:
+  bosque:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Credenciales de Earthdata
+        id: cuenta
+        env:
+          USUARIO: ${{ secrets.EARTHDATA_USER }}
+          CLAVE: ${{ secrets.EARTHDATA_PASS }}
+        run: |
+          if [ -z "$USUARIO" ] || [ -z "$CLAVE" ]; then
+            echo "::warning::Faltan los secretos EARTHDATA_USER y EARTHDATA_PASS; no se actualiza."
+            echo "listo=no" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          printf 'machine urs.earthdata.nasa.gov login %s password %s\n' "$USUARIO" "$CLAVE" > ~/.netrc
+          chmod 600 ~/.netrc
+          echo "listo=si" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/setup-python@v6
+        if: steps.cuenta.outputs.listo == 'si'
+        with:
+          python-version: "3.12"
+
+      - name: Pérdida de vegetación
+        if: steps.cuenta.outputs.listo == 'si'
+        run: |
+          pip install --quiet numpy rasterio pyproj h5py
+          python exportar_bosque.py
+
+      - name: Guardar cambios
+        if: steps.cuenta.outputs.listo == 'si'
+        run: |
+          git add data/bosque_mosquitia.json
+          if git diff --cached --quiet; then
+            echo "Sin cambios."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "datos: pérdida de bosque en La Mosquitia ($(date -u +%Y-%m-%dT%H:%MZ))"
+          git pull --rebase --quiet
+          git push
