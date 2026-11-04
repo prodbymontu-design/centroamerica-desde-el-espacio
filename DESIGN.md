@@ -180,3 +180,47 @@ Nada se mueve solo, salvo lo que se mueve en la realidad (la Estación Espacial)
 - Sin píldoras, sin emojis, sin «·».
 - Un solo momento orquestado por página: en Eta e Iota sigue siendo la cortina; en la plataforma no se agrega ninguno (la Estación Espacial se mueve porque se mueve de verdad).
 - **Quitar un accesorio:** descarto la idea de animar el conteo de los números de 0 a su valor; basta con que aparezcan en orden.
+
+# Anexo 2 (noviembre de 2026): la plataforma como visor, al estilo Google Earth
+
+Pedido del usuario: «un mapa grande en la plataforma y íconos para las herramientas tipo Google Earth».
+
+## Diagnóstico (celular, 375 px)
+- El mapa empezaba a 856 px: una pantalla entera de título, texto y enlaces antes de verlo.
+- 22 herramientas como enlaces de texto sin orden, 888 px de alto, **debajo** del mapa: al tocar una, el mapa quedaba fuera de la pantalla y el resultado aparecía aún más abajo.
+
+## Concepto
+El mapa es la página. Ocupa todo el ancho y el alto disponible bajo la barra del sitio; todo lo demás flota sobre él como placas oscuras.
+
+```
+┌──────────────────────────────────────────────────────────────┐
+│ Centroamérica desde el espacio   Eta e Iota  Plataforma  …   │  barra del sitio
+├────┬─────────────────────────────────────────────┬───────────┤
+│ ◇  │ ┌ Agua ───────────────┐                      │ [Buscar ] │
+│Capas│ │ Zonas que se inundan│                      │       [+] │
+│ ▶  │ │ Casas en zonas …    │        MAPA          │       [−] │
+│Reco│ │ Lagos y ríos        │                      │           │
+│ ◌  │ └─────────────────────┘                      │           │
+│Agua│ ┌ Resultado ─────────────────────── [Ocultar]┐│  leyenda  │
+│ …  │ │ texto de la herramienta + su panel         ││           │
+│ ⋯  │ └────────────────────────────────────────────┘│           │
+└────┴─────────────────────────────────────────────┴───────────┘
+  riel   cajón (uno a la vez)       hoja de resultados
+```
+En el celular el riel pasa a ser una barra inferior y el cajón y la hoja suben desde abajo (hojas inferiores), nunca a la vez.
+
+## Riel de íconos
+- 7 botones: Capas, Recorrido, Agua, Bosque, Noche, Tierra, Más. Ícono de trazo propio (SVG en línea, sin emojis) con la palabra debajo: en el celular no hay «hover» para un tooltip.
+- 48 × 48 px como mínimo; `aria-expanded` y `aria-controls` hacia el cajón; Esc cierra.
+- Un punto ámbar sobre el ícono avisa que una herramienta de ese grupo está encendida.
+
+## Reglas
+1. Una herramienta de datos a la vez: encender una apaga la anterior (como el recorrido guiado). Las utilidades (¿Qué hay aquí?, medir, sismos) conviven.
+2. El resultado siempre aparece **sobre el mapa** (hoja), nunca fuera de la pantalla.
+3. El título, el texto de presentación y el aviso completo de «no es un sistema oficial de alerta» bajan debajo del visor; sobre el mapa queda una versión corta permanente del aviso.
+4. Zoom y buscador a la derecha; la leyenda abajo a la derecha.
+
+## Auditoría
+- No es «todo en tarjetas idénticas»: hay tres piezas con funciones distintas (riel, cajón, hoja), todas de la placa oscura existente.
+- Sin eyebrows en mayúsculas, sin «→» en botones, sin monoespaciada.
+- Lo que se quitó: la barra de 22 enlaces bajo el mapa.

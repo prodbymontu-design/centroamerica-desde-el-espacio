@@ -112,12 +112,45 @@
   // ================= Barra de herramientas =================
   const css = document.createElement("style");
   css.textContent = `
-    .tools{display:flex;flex-wrap:wrap;gap:2px 18px;padding:6px 14px;background:var(--noche)}
-    .tools .btn{all:unset;cursor:pointer;min-height:44px;display:inline-flex;align-items:center;color:var(--sobre-noche-tenue);font-size:.9375rem;text-decoration:underline;text-decoration-color:transparent;text-decoration-thickness:2px;text-underline-offset:.35em}
-    .tools .btn:hover{color:var(--sobre-noche)}
-    .tools .btn:focus-visible{outline:3px solid var(--sodio);outline-offset:2px}
-    .tools .btn[aria-pressed="true"]{color:var(--sobre-noche);text-decoration-color:var(--sodio)}
-    .tools-msg{padding:0 14px 12px;margin:0;font-size:.875rem;color:var(--sobre-noche-tenue);background:var(--noche)}
+    /* Visor (DESIGN.md, anexo 2): riel de íconos, cajón y hoja de resultados sobre el mapa. */
+    .riel{position:absolute;z-index:1100;left:10px;top:10px;max-height:calc(100% - 20px);overflow-y:auto;width:68px;display:flex;flex-direction:column;gap:2px;padding:6px;box-sizing:border-box;background:rgba(4,6,10,.92);border:1px solid #262D36;border-radius:12px}
+    .riel button{all:unset;box-sizing:border-box;position:relative;width:100%;min-height:56px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border-radius:8px;color:var(--sobre-noche-tenue);font:600 .75rem/1 var(--familia);cursor:pointer;text-align:center}
+    .riel button:hover{color:var(--sobre-noche);background:rgba(238,241,245,.08)}
+    .riel button[aria-expanded="true"],.riel button[aria-pressed="true"]{color:#04060A;background:var(--sodio)}
+    .riel button:focus-visible{outline:3px solid var(--sodio);outline-offset:2px}
+    .riel svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+    .riel button[data-activo]::after{content:"";position:absolute;top:7px;right:9px;width:8px;height:8px;border-radius:50%;background:var(--sodio);box-shadow:0 0 0 2px #04060A}
+    .cajon,.hoja{--tinta:var(--sobre-noche);--tenue:var(--sobre-noche-tenue);--linea:#262D36;--sodio-texto:var(--sodio);--ink:var(--sobre-noche);--muted:var(--sobre-noche-tenue);--line:#262D36;--accent:var(--sodio);--sodium:var(--sodio);
+      position:absolute;box-sizing:border-box;overflow-y:auto;overscroll-behavior:contain;background:rgba(4,6,10,.95);color:var(--sobre-noche);border:1px solid #262D36;border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.45)}
+    .cajon{z-index:1090;left:88px;top:10px;width:min(330px,calc(100% - 100px));max-height:calc(100% - 20px);padding:4px 14px 14px}
+    .cajon-cab,.hoja-cab{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:48px}
+    .cajon-cab h2{font-size:1.0625rem;margin:0;color:var(--sobre-noche)}
+    .hoja-cab{padding:0 6px 0 14px;position:sticky;top:0;background:rgba(4,6,10,.98);z-index:1}
+    .hoja-cab b{font-size:.8125rem;color:var(--sobre-noche-tenue);font-weight:600}
+    .cerrar{all:unset;cursor:pointer;min-width:44px;min-height:44px;display:inline-flex;align-items:center;justify-content:center;border-radius:8px;color:var(--sobre-noche-tenue);font:600 .875rem var(--familia);padding:0 8px}
+    .cerrar:hover{color:var(--sobre-noche);background:rgba(238,241,245,.08)}
+    .cerrar:focus-visible{outline:3px solid var(--sodio);outline-offset:2px}
+    .hoja{z-index:1080;left:88px;bottom:10px;width:min(470px,calc(100% - 100px));max-height:46%;padding:0 0 6px}
+    .hoja.min{overflow:hidden}
+    .hoja.min .hoja-cuerpo{display:none}
+    .tools .grupo[hidden]{display:none}
+    .tools .grupo-btns{display:flex;flex-direction:column}
+    .tools .btn{all:unset;box-sizing:border-box;cursor:pointer;min-height:44px;display:flex;align-items:center;padding:0 10px;border-radius:8px;color:var(--sobre-noche);font-size:.9375rem;border-left:3px solid transparent}
+    .tools .btn:hover{background:rgba(238,241,245,.08)}
+    .tools .btn:focus-visible{outline:3px solid var(--sodio);outline-offset:-3px}
+    .tools .btn[aria-pressed="true"]{border-left-color:var(--sodio);background:rgba(242,176,69,.12);font-weight:700}
+    .cajon .mapnote{color:var(--sobre-noche-tenue)}
+    @media (min-width:1180px){.visor.con-cajon .hoja{left:430px;width:min(470px,calc(100% - 440px))}}
+    @media (max-width:700px){
+      .riel{top:auto;left:0;right:0;bottom:0;width:auto;max-height:none;flex-direction:row;gap:0;padding:4px 2px calc(4px + env(safe-area-inset-bottom));border-radius:0;border-width:1px 0 0}
+      .riel button{flex:1;min-width:0;min-height:56px;font-size:.6875rem}
+      .cajon,.hoja{left:0;right:0;width:auto;bottom:var(--alto-riel,66px);border-radius:12px 12px 0 0}
+      .cajon{top:auto;max-height:62%}
+      .hoja{max-height:44%}
+      .visor.con-cajon .hoja{display:none}
+      .visor .leaflet-bottom{bottom:var(--alto-riel,66px)}
+    }
+    .tools-msg{padding:0 14px 12px;margin:0;font-size:.875rem;color:var(--sobre-noche-tenue)}
     .tools-msg:empty{display:none}
     .quake-panel{display:none;align-items:center;gap:10px;padding:0 14px 12px;font-size:.875rem;color:var(--sobre-noche);background:var(--noche)}
     .quake-panel output{font-weight:800;color:var(--sodio);min-width:3em}
@@ -157,9 +190,9 @@
     .ficha-punto dt{color:#55627A}.ficha-punto dd{margin:0;font-weight:600;text-align:right}
     .print-only{display:none}
     @media print{
-      header.top .btn,#nav,#menu,.tools,.tools-msg,.quake-panel,.sections,#lists,.leaflet-control-zoom{display:none!important}
-      .layout,main.layout{display:block!important}
-      #map{height:640px!important;width:100%!important;break-inside:avoid}
+      header.top .btn,#nav,.riel,.cajon,.hoja-cab,.aviso-mapa,.sections,#lists,.leaflet-control-zoom{display:none!important}
+      .visor{height:640px!important;break-inside:avoid}
+      .hoja{position:static!important;width:auto!important;max-height:none!important;background:#fff!important;color:#000!important;border:0!important;box-shadow:none!important}
       .print-only{display:block;font-size:.85rem;margin:8px 0}
       body{background:#fff!important}
     }`;
@@ -168,31 +201,22 @@
   const nota = $("mapnote");
   const barra = document.createElement("div");
   barra.className = "tools";
-  barra.setAttribute("role", "toolbar");
+  barra.setAttribute("role", "group");
   barra.setAttribute("aria-label", "Herramientas del mapa");
-  barra.innerHTML = `
-    <button class="btn" type="button" id="t-recorrido" aria-pressed="false">Recorrido guiado</button>
-    <button class="btn" type="button" id="t-compartir">Copiar enlace de esta vista</button>
-    <button class="btn" type="button" id="t-aqui" aria-pressed="false">¿Qué hay aquí?</button>
-    <button class="btn" type="button" id="t-medir" aria-pressed="false">Medir distancia y área</button>
-    <button class="btn" type="button" id="t-preguntas" aria-pressed="false">Preguntas al mapa</button>
-    <button class="btn" type="button" id="t-noche" aria-pressed="false">La noche año por año</button>
-    <button class="btn" type="button" id="t-antes" aria-pressed="false">Antes y después (satélite)</button>
-    <button class="btn" type="button" id="t-apagon" aria-pressed="false">Reporte de apagones</button>
-    <button class="btn" type="button" id="t-sismos" aria-pressed="false">Sismos fuertes desde 1900</button>
-    <button class="btn" type="button" id="t-fallas" aria-pressed="false">Fallas y volcanes</button>
-    <button class="btn" type="button" id="t-lagos" aria-pressed="false">Nivel de lagos y ríos (SWOT)</button>
-    <button class="btn" type="button" id="t-inunda" aria-pressed="false">Zonas que se inundan (Valle de Sula)</button>
-    <button class="btn" type="button" id="t-casas" aria-pressed="false">Casas en zonas que se inundan (Valle de Sula)</button>
-    <button class="btn" type="button" id="t-fondo" aria-pressed="false">Profundidad del mar (Islas de la Bahía)</button>
-    <button class="btn" type="button" id="t-bosque" aria-pressed="false">Pérdida de bosque (La Mosquitia)</button>
-    <button class="btn" type="button" id="t-calor" aria-pressed="false">Islas de calor (ciudades)</button>
-    <button class="btn" type="button" id="t-altura" aria-pressed="false">Altura del bosque (GEDI)</button>
-    <button class="btn" type="button" id="t-seco" aria-pressed="false">Estrés de la vegetación (Corredor Seco)</button>
-    <button class="btn" type="button" id="t-fonseca" aria-pressed="false">Color del Golfo de Fonseca</button>
-    <button class="btn" type="button" id="t-bajar">Descargar capas visibles</button>
-    <button class="btn" type="button" id="t-imprimir">Imprimir mapa</button>
-    <button class="btn" type="button" id="t-offline">Guardar para usar sin internet</button>`;
+  // Herramientas agrupadas por tema: cada grupo es un ícono del riel (el 0, el recorrido, es un ícono directo).
+  const GRUPOS = [
+    ["Para presentar", [["t-recorrido", "Recorrido guiado", 1]]],
+    ["Agua", [["t-inunda", "Zonas que se inundan", 1], ["t-casas", "Casas en zonas inundables", 1], ["t-lagos", "Lagos y ríos (SWOT)", 1],
+      ["t-fonseca", "Golfo de Fonseca", 1], ["t-fondo", "Profundidad del arrecife", 1]]],
+    ["Bosque y clima", [["t-bosque", "Pérdida de bosque", 1], ["t-altura", "Altura del bosque", 1], ["t-seco", "Corredor Seco", 1], ["t-calor", "Islas de calor", 1]]],
+    ["Luz y cambios", [["t-noche", "La noche año por año", 1], ["t-apagon", "Apagones tras un desastre", 1], ["t-antes", "Antes y después", 1]]],
+    ["Tierra", [["t-sismos", "Sismos fuertes desde 1900", 1], ["t-fallas", "Fallas y volcanes", 1]]],
+    ["Herramientas", [["t-aqui", "¿Qué hay aquí?", 1], ["t-medir", "Medir distancia y área", 1], ["t-preguntas", "Preguntas al mapa", 1],
+      ["t-compartir", "Copiar enlace de esta vista"], ["t-bajar", "Descargar capas visibles"], ["t-imprimir", "Imprimir mapa"], ["t-offline", "Guardar para usar sin internet"]]],
+  ];
+  // Cada grupo se muestra solo en el cajón, cuando se toca su ícono del riel.
+  barra.innerHTML = GRUPOS.map(([titulo, botones], g) => `<div class="grupo" data-g="${g}" hidden role="group" aria-label="${titulo}"><div class="grupo-btns">
+    ${botones.map(([id, texto, conmuta]) => `<button class="btn" type="button" id="${id}"${conmuta ? ' aria-pressed="false"' : ""}>${texto}</button>`).join("")}</div></div>`).join("");
   const msg = document.createElement("p");
   msg.className = "tools-msg";
   msg.setAttribute("aria-live", "polite");
@@ -221,7 +245,108 @@
   panelRecorrido.className = "calor-panel";
   panelRecorrido.setAttribute("role", "region");
   panelRecorrido.setAttribute("aria-label", "Recorrido guiado");
-  nota.after(barra, panelRecorrido, msg, panelPreguntas, panelAntes, panelNoche, panelSismos, panelBosque, panelCalor, panelCasas, panelAltura, panelSeco, panelFonseca);
+
+  // ================= Visor: riel de íconos, cajón y hoja de resultados (DESIGN.md, anexo 2) =================
+  const visor = $("visor");
+  const ICONO = {
+    capas: '<path d="M12 3 3 8l9 5 9-5-9-5Z"/><path d="m3 12.5 9 5 9-5"/><path d="m3 17 9 5 9-5"/>',
+    recorrido: '<circle cx="12" cy="12" r="9"/><path d="M10 8.5v7l6-3.5-6-3.5Z"/>',
+    agua: '<path d="M12 3c3.5 4.5 6 7.6 6 10.5a6 6 0 0 1-12 0C6 10.6 8.5 7.5 12 3Z"/>',
+    bosque: '<path d="M12 3 6.5 11h3L6 16h12l-3.5-5h3L12 3Z"/><path d="M12 16v5"/>',
+    noche: '<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5Z"/>',
+    tierra: '<path d="M3 20 9.5 8l3.5 6 2-3 6 9H3Z"/>',
+    mas: '<circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/>',
+  };
+  // [clave, texto, título del cajón, grupo de GRUPOS (null = capas del mapa; "t-…" = acción directa)]
+  const RIEL = [["capas", "Capas", "Capas del mapa", null], ["recorrido", "Recorrido", "", "t-recorrido"], ["agua", "Agua", "Agua", 1],
+    ["bosque", "Bosque", "Bosque y clima", 2], ["noche", "Noche", "Luz y cambios", 3], ["tierra", "Tierra", "Tierra", 4], ["mas", "Más", "Herramientas", 5]];
+  const riel = document.createElement("nav");
+  riel.className = "riel";
+  riel.setAttribute("aria-label", "Herramientas del mapa");
+  riel.innerHTML = RIEL.map(([k, t, , g]) => `<button type="button" data-k="${k}" ${typeof g === "string" ? 'aria-pressed="false"' : 'aria-expanded="false" aria-controls="cajon"'}><svg viewBox="0 0 24 24" aria-hidden="true">${ICONO[k]}</svg>${t}</button>`).join("");
+  const cajon = document.createElement("section");
+  cajon.className = "cajon"; cajon.id = "cajon"; cajon.hidden = true;
+  cajon.setAttribute("aria-labelledby", "cajon-tit");
+  cajon.innerHTML = `<div class="cajon-cab"><h2 id="cajon-tit"></h2><button type="button" class="cerrar" id="cajon-cerrar" aria-label="Cerrar el panel">Cerrar</button></div><div id="cajon-capas"></div>`;
+  cajon.querySelector("#cajon-capas").append(nota, $("menu"));
+  cajon.append(barra);
+  const hoja = document.createElement("section");
+  hoja.className = "hoja"; hoja.hidden = true;
+  hoja.setAttribute("aria-label", "Resultado de la herramienta");
+  hoja.innerHTML = `<div class="hoja-cab"><b>Resultado</b><button type="button" class="cerrar" id="hoja-min" aria-expanded="true">Ocultar</button></div><div class="hoja-cuerpo"></div>`;
+  hoja.querySelector(".hoja-cuerpo").append(panelRecorrido, msg, panelPreguntas, panelAntes, panelNoche, panelSismos, panelBosque, panelCalor, panelCasas, panelAltura, panelSeco, panelFonseca);
+  visor.append(riel, cajon, hoja);
+  const enCelular = () => matchMedia("(max-width: 700px)").matches;
+  let abierto = null;
+  function abrirCajon(k) {
+    const [, , titulo, g] = RIEL.find((r) => r[0] === k);
+    abierto = k;
+    riel.querySelectorAll("[aria-expanded]").forEach((b) => b.setAttribute("aria-expanded", String(b.dataset.k === k)));
+    $("cajon-tit").textContent = titulo;
+    cajon.querySelector("#cajon-capas").hidden = g !== null;
+    barra.hidden = g === null;
+    barra.querySelectorAll(".grupo").forEach((d) => { d.hidden = +d.dataset.g !== g; });
+    cajon.hidden = false; visor.classList.add("con-cajon");
+    cajon.scrollTop = 0;
+    (cajon.querySelector(g === null ? "#menu input, #menu button" : `.grupo[data-g="${g}"] .btn`) || $("cajon-cerrar")).focus({ preventScroll: true });
+  }
+  function cerrarCajon(devolverFoco) {
+    if (!abierto) return;
+    const k = abierto; abierto = null;
+    cajon.hidden = true; visor.classList.remove("con-cajon");
+    riel.querySelectorAll("[aria-expanded]").forEach((b) => b.setAttribute("aria-expanded", "false"));
+    if (devolverFoco) riel.querySelector(`[data-k="${k}"]`).focus();
+  }
+  riel.addEventListener("click", (e) => {
+    const b = e.target.closest("button"); if (!b) return;
+    const [, , , g] = RIEL.find((r) => r[0] === b.dataset.k);
+    if (typeof g === "string") { cerrarCajon(); $(g).click(); return; }
+    abierto === b.dataset.k ? cerrarCajon() : abrirCajon(b.dataset.k);
+  });
+  $("cajon-cerrar").onclick = () => cerrarCajon(true);
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && abierto) cerrarCajon(true); });
+  // Una herramienta de datos a la vez (DESIGN.md, anexo 2): encender una apaga la anterior.
+  const EXCLUSIVAS = ["t-inunda", "t-casas", "t-lagos", "t-fonseca", "t-fondo", "t-bosque", "t-altura", "t-seco", "t-calor", "t-noche", "t-apagon", "t-antes", "t-fallas", "t-preguntas"];
+  barra.addEventListener("click", (e) => {
+    const b = e.target.closest(".btn"); if (!b) return;
+    if (EXCLUSIVAS.includes(b.id) && b.getAttribute("aria-pressed") !== "true")
+      EXCLUSIVAS.forEach((id) => { if (id !== b.id && $(id).getAttribute("aria-pressed") === "true") $(id).click(); });
+    if (enCelular()) setTimeout(() => cerrarCajon(), 0); // en el celular, el resultado necesita la pantalla
+  }, true);
+  // Hoja: visible cuando hay un texto o un panel encendido; el punto del riel marca el grupo activo.
+  const hojaCuerpo = hoja.querySelector(".hoja-cuerpo");
+  // Solo escribe si el valor cambia, y no observa el riel: si no, el observador se dispararía a sí mismo.
+  function actualizar() {
+    const vacia = !msg.textContent.trim() && !hojaCuerpo.querySelector(":scope > .on");
+    if (hoja.hidden !== vacia) hoja.hidden = vacia;
+    RIEL.forEach(([k, , , g]) => {
+      const b = riel.querySelector(`[data-k="${k}"]`);
+      if (typeof g === "string") {
+        const v = $(g).getAttribute("aria-pressed") || "false";
+        if (b.getAttribute("aria-pressed") !== v) b.setAttribute("aria-pressed", v);
+        return;
+      }
+      const activo = g !== null && !!barra.querySelector(`.grupo[data-g="${g}"] [aria-pressed="true"]`);
+      if (activo !== b.hasAttribute("data-activo")) b.toggleAttribute("data-activo", activo);
+    });
+  }
+  const observador = new MutationObserver(actualizar);
+  observador.observe(hojaCuerpo, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ["class"] });
+  observador.observe(barra, { subtree: true, attributes: true, attributeFilter: ["aria-pressed"] });
+  $("hoja-min").onclick = () => {
+    const min = hoja.classList.toggle("min");
+    $("hoja-min").textContent = min ? "Mostrar" : "Ocultar";
+    $("hoja-min").setAttribute("aria-expanded", String(!min));
+  };
+  // El mapa llena la pantalla bajo la barra del sitio; el zoom va a la derecha, lejos del riel.
+  const medir_ = () => {
+    document.documentElement.style.setProperty("--alto-barra", `${document.querySelector("header.placa")?.offsetHeight || 64}px`);
+    document.documentElement.style.setProperty("--alto-riel", enCelular() ? `${riel.offsetHeight}px` : "0px");
+    map.invalidateSize();
+  };
+  map.zoomControl?.setPosition("topright");
+  medir_();
+  addEventListener("resize", medir_);
   const avisar = (t) => { msg.textContent = t; };
 
   // ================= Compartir esta vista =================
@@ -956,7 +1081,7 @@
       <div class="ciudades"><button type="button" id="t-rec-ant" ${i === 0 ? "disabled" : ""}>Anterior</button><button type="button" id="t-rec-sig">${i === RECORRIDO.length - 1 ? "Terminar el recorrido" : `Siguiente: ${RECORRIDO[i + 1].t}`}</button></div>`;
     $("t-rec-ant").onclick = () => irPaso(i - 1);
     $("t-rec-sig").onclick = () => (i === RECORRIDO.length - 1 ? terminarRecorrido() : irPaso(i + 1));
-    $(P.b).click();
+    if ($(P.b).getAttribute("aria-pressed") !== "true") $(P.b).click(); // si ya estaba encendida, se queda así
     if (P.luego) setTimeout(P.luego, 1500); // espera a que la herramienta cargue sus datos
     $("t-rec-tit").focus({ preventScroll: true });
   }
@@ -1018,7 +1143,7 @@
   // ================= Imprimir =================
   const pie = document.createElement("p");
   pie.className = "print-only";
-  nota.before(pie);
+  visor.after(pie); // debajo del mapa impreso
   $("t-imprimir").onclick = () => {
     pie.textContent = `Impreso el ${new Date().toLocaleString("es")} desde ${location.href}. Capas: ${capasActivas().map((id) => REG[id].name).join(", ") || "ninguna"}. No es un sistema oficial de alerta: siga a COPECO o a Protección Civil.`;
     map.invalidateSize();

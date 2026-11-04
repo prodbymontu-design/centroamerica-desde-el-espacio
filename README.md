@@ -251,6 +251,10 @@ Herramienta «Antes y después (satélite)»: cortina entre dos mosaicos anuales
 
 Herramienta «Preguntas al mapa»: 4 preguntas que cruzan capas, calculadas en el navegador con los archivos del sitio (sin servidor ni base de datos), con tabla, puntos en el mapa y descarga en CSV: escuelas y salud con agua cerca seguido, en las zonas más calientes, municipios con más estrés y más gente en el Corredor Seco, y techos en zonas inundables con sus escuelas. No usa DuckDB-WASM (lo proponía el documento de ideas): pesaría varios MB en el celular para datos que caben en unos pocos JSON. Para sumar una pregunta, agregar un objeto a `PREGUNTAS` en `herramientas.js`.
 
+## 23. La plataforma como visor (noviembre de 2026)
+
+La plataforma es un mapa a pantalla completa al estilo Google Earth (DESIGN.md, anexo 2): riel de íconos a la izquierda (Capas, Recorrido, Agua, Bosque, Noche, Tierra, Más), un cajón con las herramientas del grupo y una hoja con el resultado, ambos sobre el mapa. En el celular el riel es una barra inferior y el cajón y la hoja suben desde abajo. Encender una herramienta de datos apaga la anterior. Todo se arma en `herramientas.js` (`GRUPOS`, `RIEL`); para sumar una herramienta, agregarla a su grupo en `GRUPOS` y, si es de datos, a `EXCLUSIVAS`.
+
 ## Verificar antes de presentar
 
 - Las capas de NASA GIBS (`VIIRS_Black_Marble`, `VIIRS_CityLights_2012`, `VIIRS_SNPP_DayNightBand_ENCC`) y los IDs de Earth Engine pueden cambiar. Si una imagen no aparece, revisa el nombre de la capa en https://nasa-gibs.github.io/gibs-api-docs/

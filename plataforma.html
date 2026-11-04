@@ -38,14 +38,15 @@ h2{font-weight:700;font-size:1.5rem;line-height:1.15;margin:0 0 10px;letter-spac
 #theme:hover{color:var(--tinta)}
 .banner{margin:0 0 24px;font-size:.9375rem;max-width:var(--medida)}
 .banner.warn{border-left:3px solid var(--perdida);padding:2px 0 2px 14px}
-.layout{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(300px,1fr);gap:clamp(20px,3vw,40px);align-items:start}
-@media (max-width:920px){.layout{grid-template-columns:1fr}}
-.mapcard{overflow:hidden;background:var(--noche);color:var(--sobre-noche);position:sticky;top:16px}
-@media (max-width:920px){.mapcard{position:relative;top:auto}}
-#map{height:min(74vh,760px);min-height:420px;background:var(--noche)}
-.mapnote{padding:8px 14px;background:var(--noche);color:var(--sobre-noche-tenue);font-size:.8125rem;margin:0}
-.panel{max-height:min(80vh,860px);overflow-y:auto;padding-right:4px}
-@media (max-width:920px){.panel{max-height:none}}
+/* Visor (DESIGN.md, anexo 2): el mapa llena la pantalla bajo la barra del sitio. */
+.visor{position:relative;height:calc(100svh - var(--alto-barra,64px));min-height:520px;background:var(--noche);color:var(--sobre-noche);overflow:hidden}
+#map{position:absolute;inset:0;background:var(--noche)}
+.mapnote{margin:0 0 10px;color:var(--tenue);font-size:.8125rem}
+.aviso-mapa{position:absolute;z-index:500;left:50%;transform:translateX(-50%);top:10px;padding:6px 12px;border-radius:999px;background:rgba(4,6,10,.88);color:var(--sobre-noche);font-size:.8125rem;border:1px solid #3A2420;text-decoration:none;white-space:nowrap}
+.aviso-mapa::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--perdida);margin-right:8px;vertical-align:1px}
+.aviso-mapa:hover{text-decoration:underline}
+.aviso-mapa:focus-visible{outline:3px solid var(--sodio);outline-offset:2px}
+@media (max-width:700px){.aviso-mapa{top:auto;bottom:calc(var(--alto-riel,64px) + 8px);font-size:.75rem}}
 fieldset{border:0;margin:0 0 18px;padding:0}
 legend{font-weight:800;font-size:1.0625rem;padding:0;margin-bottom:4px}
 .row{display:grid;grid-template-columns:auto 1fr auto;gap:2px 12px;align-items:center;padding:6px 0;min-height:44px}
@@ -122,6 +123,13 @@ th{font-weight:700;color:var(--tenue);font-size:.8125rem}
     <a href="cielo.html">El cielo</a>
   </nav>
 </header>
+<!-- Visor: el mapa ocupa la pantalla; herramientas.js arma encima el riel de íconos, el cajón y la hoja de resultados (DESIGN.md, anexo 2). -->
+<main class="visor" id="visor" aria-label="Mapa">
+  <div id="map"></div>
+  <p class="mapnote" id="mapnote">Marca capas en la lista. Hospitales y escuelas aparecen al acercarte (zoom 10 o más).</p>
+  <aside class="panel" aria-label="Capas del mapa" id="menu"></aside>
+  <a class="aviso-mapa" href="#aviso">No es un sistema oficial de alerta</a>
+</main>
 <div class="wrap">
 <header class="top">
   <div>
@@ -132,15 +140,8 @@ th{font-weight:700;color:var(--tenue);font-size:.8125rem}
   <button class="btn" id="theme" type="button" aria-pressed="false">Cambiar a modo claro</button>
 </header>
 
-<p class="banner warn" role="note"><strong>Esta plataforma no es un sistema oficial de alerta.</strong> Los datos pueden tener retraso, errores o venir de modelos. En una emergencia, sigue las indicaciones de <a href="https://copeco.gob.hn/" rel="noopener">COPECO</a> (Honduras) o de <a href="https://www.proteccioncivil.gob.sv/" rel="noopener">Protección Civil</a> (El Salvador).</p>
+<p class="banner warn" role="note" id="aviso" tabindex="-1"><strong>Esta plataforma no es un sistema oficial de alerta.</strong> Los datos pueden tener retraso, errores o venir de modelos. En una emergencia, sigue las indicaciones de <a href="https://copeco.gob.hn/" rel="noopener">COPECO</a> (Honduras) o de <a href="https://www.proteccioncivil.gob.sv/" rel="noopener">Protección Civil</a> (El Salvador).</p>
 
-<main class="layout">
-  <section class="mapcard" aria-label="Mapa">
-    <div id="map"></div>
-    <p class="mapnote" id="mapnote">Marca capas en el menú. Hospitales y escuelas aparecen al acercarte (zoom 10 o más).</p>
-  </section>
-  <aside class="panel" aria-label="Capas del mapa" id="menu"></aside>
-</main>
 <p class="sr" id="live" aria-live="polite"></p>
 
 <div class="sections">
@@ -586,7 +587,7 @@ const LEGENDS={
 };
 LAYERS.forEach(l=>{ if(!l.legend&&LEGENDS[l.id]) l.legend=LEGENDS[l.id]; if(REG[l.id]) REG[l.id].legend=l.legend; });
 
-const legendCtl=L.control({position:"bottomleft"});
+const legendCtl=L.control({position:"bottomright"});
 legendCtl.onAdd=()=>{ const d=L.DomUtil.create("div","legend"); d.id="legend"; L.DomEvent.disableClickPropagation(d); L.DomEvent.disableScrollPropagation(d); return d; };
 legendCtl.addTo(map);
 let hiddenNums=0;
