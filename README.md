@@ -206,6 +206,21 @@ Herramienta «Color del Golfo de Fonseca»: sedimento (NDTI, Lacaux et al. 2007)
 
 Dentro de «La noche año por año»: los 569 municipios ordenados del más oscuro al más iluminado por luz media del último año completo, con descarga en CSV (luz de cada año desde 2014). Sale de `data/noche_anual.json`; no necesita script propio. Para darle DOI (Zenodo) hay que subirlo con una cuenta propia. geoBoundaries trae en El Salvador 10 polígonos sin nombre («Null», cuerpos de agua): se excluyen.
 
+## 17. Nivel de ríos con SWOT
+
+La herramienta «Nivel de lagos y ríos (SWOT)» suma tramos de río: el Ulúa junto a El Progreso (tramo de 128 m de ancho) y el Lempa cerca de su desembocadura (243 m), con unas 55 pasadas buenas cada uno desde 2023.
+
+- `python exportar_swot_rios.py`: busca el tramo (reach_id de SWORD) en un archivo RiverSP Reach (~8 MB, cuenta Earthdata, una sola vez; los códigos quedan en `data/swot_rios_ids.json`) y pide la serie a Hydrocron. `--series` solo actualiza las series, sin cuenta: se puede sumar a la tarea semanal de SWOT.
+- El Chamelecón y el Choluteca **no** se pueden medir: no tienen tramos de 60 m o más en SWORD cerca de las ciudades.
+- SWOT pasa cada ~21 días: sirve para ver la temporada, no para avisar de crecidas.
+
+## 18. Fallas activas y volcanes
+
+Herramienta «Fallas y volcanes»: 33 volcanes del Holoceno (Smithsonian GVP; triángulo rojo si hizo erupción desde 1900) y 74 fallas activas (GEM Global Active Faults / CCAF-DB, CC BY-SA 4.0), coloreadas por tipo de movimiento.
+
+- `python exportar_fallas_volcanes.py` (sin cuenta) escribe `data/fallas_volcanes.json` (64 KB). De los volcanes se guardan solo datos básicos y el enlace a la ficha del Smithsonian, no sus textos. El archivo de fallas derivado queda bajo CC BY-SA 4.0.
+- Escala regional: la traza de una falla puede diferir cientos de metros. No es un mapa oficial de amenaza.
+
 ## Verificar antes de presentar
 
 - Las capas de NASA GIBS (`VIIRS_Black_Marble`, `VIIRS_CityLights_2012`, `VIIRS_SNPP_DayNightBand_ENCC`) y los IDs de Earth Engine pueden cambiar. Si una imagen no aparece, revisa el nombre de la capa en https://nasa-gibs.github.io/gibs-api-docs/

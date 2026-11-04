@@ -1,0 +1,18 @@
+{
+ "ulua": {
+  "reach_id": "75372000091",
+  "sword_nombre": "",
+  "dist_km": 3.7,
+  "ancho_ref_m": 128,
+  "lat": 15.4031858,
+  "lon": -87.8439943
+ },
+ "lempa": {
+  "reach_id": "77114000021",
+  "sword_nombre": "",
+  "dist_km": 1.2,
+  "ancho_ref_m": 243,
+  "lat": 13.41521308,
+  "lon": -88.7107277
+ }
+}

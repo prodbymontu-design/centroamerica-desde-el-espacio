@@ -34,6 +34,7 @@
     @keyframes late{from{transform:scale(.4);opacity:.9}to{transform:scale(2.2);opacity:0}}
     path.entra{transform-box:fill-box;transform-origin:center;animation:crece ${PUNTO_MS}ms cubic-bezier(.2,.7,.3,1) both}
     .leaflet-marker-icon.entra > *{animation:sube 300ms ease-out both;animation-delay:inherit}
+    .volcan{width:0;height:0;border-left:7px solid transparent;border-right:7px solid transparent;border-bottom:12px solid var(--v);filter:drop-shadow(0 0 1px #04060A)}
     .anillo{width:44px;height:44px;border-radius:50%;border:2px solid #EEF1F5;animation:late 700ms ease-out both}
     .leaflet-labels-pane{opacity:.55}
     @media (prefers-reduced-motion:reduce){path.entra,.leaflet-marker-icon.entra > *,.anillo{animation:none}}`;
@@ -172,7 +173,8 @@
     <button class="btn" type="button" id="t-aqui" aria-pressed="false">¿Qué hay aquí?</button>
     <button class="btn" type="button" id="t-noche" aria-pressed="false">La noche año por año</button>
     <button class="btn" type="button" id="t-sismos" aria-pressed="false">Sismos fuertes desde 1900</button>
-    <button class="btn" type="button" id="t-lagos" aria-pressed="false">Nivel de lagos (SWOT)</button>
+    <button class="btn" type="button" id="t-fallas" aria-pressed="false">Fallas y volcanes</button>
+    <button class="btn" type="button" id="t-lagos" aria-pressed="false">Nivel de lagos y ríos (SWOT)</button>
     <button class="btn" type="button" id="t-inunda" aria-pressed="false">Zonas que se inundan (Valle de Sula)</button>
     <button class="btn" type="button" id="t-casas" aria-pressed="false">Casas en zonas que se inundan (Valle de Sula)</button>
     <button class="btn" type="button" id="t-fondo" aria-pressed="false">Profundidad del mar (Islas de la Bahía)</button>
@@ -419,9 +421,34 @@
   };
   anio.addEventListener("input", () => sismos && dibujarSismos());
 
+  // ================= Fallas activas y volcanes =================
+  // data/fallas_volcanes.json lo genera exportar_fallas_volcanes.py (Smithsonian GVP + GEM, CC BY-SA 4.0).
+  // Triángulo = volcán (rojo si hizo erupción desde 1900). Línea = falla, color por cómo se mueve.
+  const COLOR_FALLA = (t) => (/Subduction/.test(t) ? "#FF4D4D" : /Dextral|Sinistral/.test(t) && !/Normal/.test(t) ? "#F5A623" : "#C9B27A");
+  const MOV = (t) => (/Subduction/.test(t) ? "subducción (una placa se mete bajo otra)" : /Dextral|Sinistral/.test(t) && !/Normal/.test(t) ? "de rumbo (los bloques se deslizan de lado)" : "normal (un bloque baja respecto del otro)");
+  const erupcion = (a) => (a == null ? "sin erupción registrada en tiempos históricos" : a < 0 ? `última erupción hacia el ${num(-a)} a. C.` : `última erupción en ${a}`);
+  let fallas = null, capaFallas = null;
+  $("t-fallas").onclick = async () => {
+    const on = $("t-fallas").getAttribute("aria-pressed") !== "true";
+    $("t-fallas").setAttribute("aria-pressed", String(on));
+    if (!on) { capaFallas?.remove(); capaFallas = null; avisar(""); return; }
+    fallas = fallas || (await cargar("data/fallas_volcanes.json"));
+    if (!fallas?.volcanes) { avisar("Todavía no hay datos de fallas y volcanes en el sitio (falta correr exportar_fallas_volcanes.py)."); $("t-fallas").setAttribute("aria-pressed", "false"); return; }
+    const lineas = L.geoJSON(fallas.fallas, { style: (f) => ({ color: COLOR_FALLA(f.properties.tipo), weight: 2, opacity: 0.85, dashArray: /Subduction/.test(f.properties.tipo) ? "6 4" : null }) })
+      .bindTooltip((l) => `${l.feature.properties.n ? esc(l.feature.properties.n) + ": " : ""}falla ${MOV(l.feature.properties.tipo)}`);
+    const volcanes = fallas.volcanes.map((v) => L.marker([v.lat, v.lon], { keyboard: false, icon: L.divIcon({ className: "", iconSize: [14, 12], iconAnchor: [7, 10], html: `<div class="volcan" style="--v:${v.ultima >= 1900 ? "#FF4D4D" : "#9AA8C0"}"></div>` }) })
+      .bindTooltip(`${esc(v.n)} (${esc(v.pais)}): ${erupcion(v.ultima)}`)
+      .bindPopup(`<b>${esc(v.n)}</b>, ${esc(v.pais)}<br>${esc(v.tipo)}${v.alt ? `, ${num(v.alt)} m` : ""}<br>${erupcion(v.ultima)}<br><a href="https://volcano.si.edu/volcano.cfm?vn=${v.id}" rel="noopener">Ficha del Smithsonian</a>`));
+    capaFallas = L.layerGroup([lineas, ...volcanes]).addTo(map);
+    const recientes = fallas.volcanes.filter((v) => v.ultima >= 1900).map((v) => `${v.n} (${v.ultima})`);
+    avisar(`${fallas.volcanes.length} volcanes activos en los últimos ~11 700 años (Smithsonian) y ${fallas.fallas.features.length} fallas activas (GEM). Rojo: volcanes con erupción desde 1900: ${recientes.join(", ")}. Líneas: fallas normales (beige), de rumbo (ámbar) y la zona de subducción del Pacífico (rojo, discontinua), donde nacen los sismos más grandes. Enciende «Sismos fuertes desde 1900» para verlos juntos. No es un mapa oficial de amenaza: para eso, COPECO y el MARN.`);
+  };
+  if (!document.querySelector("#sources [data-fallas]")) $("sources")?.insertAdjacentHTML("beforeend",
+    `<tr data-fallas><td>Fallas y volcanes (herramienta)</td><td><a href="https://volcano.si.edu/">Global Volcanism Program</a> (Smithsonian) y <a href="https://github.com/GEMScienceTools/gem-global-active-faults">GEM Global Active Faults</a> (Styron y Pagani, 2020; CCAF-DB)</td><td>Referencia</td><td>Archivo del sitio</td><td>GVP: con cita; GEM: CC BY-SA 4.0</td><td>Fallas a escala regional: la ubicación exacta puede diferir cientos de metros. No es un mapa oficial de amenaza.</td></tr>`);
+
   // ================= Nivel de lagos (SWOT) =================
   // data/swot_lagos.json lo genera exportar_swot.py: [fecha, nivel_m, area_km2, calidad 0–3] por pasada.
-  let lagos = null, capaLagos = null;
+  let lagos = null, rios = null, capaLagos = null;
   function grafLago(L_) {
     const p = L_.puntos.filter((x) => x[3] <= 1), W = 260, H = 110, P = 26;
     if (p.length < 2) return "<p>Muy pocas pasadas de buena calidad para graficar.</p>";
@@ -439,6 +466,7 @@
     $("t-lagos").setAttribute("aria-pressed", String(on));
     if (!on) { capaLagos?.remove(); capaLagos = null; avisar(""); return; }
     lagos = lagos || (await cargar("data/swot_lagos.json"));
+    rios = rios || (await cargar("data/swot_rios.json"));
     if (!lagos?.lagos) { avisar("Todavía no hay datos de SWOT en el sitio (falta correr exportar_swot.py)."); $("t-lagos").setAttribute("aria-pressed", "false"); return; }
     capaLagos = L.layerGroup(Object.values(lagos.lagos).map((L_) => {
       const buenos = L_.puntos.filter((x) => x[3] <= 1), ult = buenos.at(-1);
@@ -447,9 +475,20 @@
         .bindPopup(`<b>${esc(L_.nombre)}</b><br>${ult ? `Último nivel de buena calidad: <b>${ult[1].toFixed(2)} m</b> (${ult[0]})` : "Sin pasadas de buena calidad"}
           <br>${buenos.length} pasadas buenas de ${L_.puntos.length} desde 2023${grafLago(L_)}
           <small style="color:#55627A">Nivel sobre el geoide (m). Producto provisional de SWOT (NASA/CNES): puede tener errores de decímetros; pasa cada ~21 días. No usar para operar embalses.</small>`, { maxWidth: 300 });
-    })).addTo(map);
+    }));
+    // Ríos: mismo gráfico; el tercer dato es el ancho (m) en vez del área. Punto más chico y celeste, como la capa de caudal.
+    Object.values(rios?.rios || {}).forEach((R) => {
+      const buenos = R.puntos.filter((x) => x[3] <= 1), ult = buenos.at(-1);
+      capaLagos.addLayer(L.circleMarker([R.lat, R.lon], { radius: 7, color: NOCHE, weight: 1, opacity: 0.5, fillColor: "#7FB0F0", fillOpacity: 0.95 })
+        .bindTooltip(R.nombre)
+        .bindPopup(`<b>${esc(R.nombre)}</b><br>${ult ? `Último nivel de buena calidad: <b>${ult[1].toFixed(2)} m</b>, ${ult[2]} m de ancho (${ult[0]})` : "Sin pasadas de buena calidad"}
+          <br>${buenos.length} pasadas buenas de ${R.puntos.length} desde 2023${grafLago(R)}
+          <small style="color:#55627A">Tramo de río de SWORD (${R.reach_id}). Nivel sobre el geoide; SWOT pasa cada ~21 días: no avisa de crecidas a tiempo. Para alertas, COPECO y el SNET.</small>`, { maxWidth: 300 }));
+    });
+    capaLagos.addTo(map);
     entrar("lagos", capaLagos.getLayers());
-    avisar(`${Object.keys(lagos.lagos).length} lagos y embalses medidos por el satélite SWOT (NASA/CNES). Toca uno para ver su nivel desde 2023.`);
+    const nr = Object.keys(rios?.rios || {}).length;
+    avisar(`${Object.keys(lagos.lagos).length} lagos y embalses (azul) y ${nr} ríos (celeste) medidos por el satélite SWOT (NASA/CNES). Toca uno para ver su nivel desde 2023. El Chamelecón y el Choluteca no salen: son más angostos de lo que SWOT mide bien (unos 60 m).`);
   };
   if (!document.querySelector("#sources [data-swot]")) $("sources")?.insertAdjacentHTML("beforeend",
     `<tr data-swot><td>Nivel de lagos (herramienta)</td><td><a href="https://podaac.jpl.nasa.gov/SWOT">SWOT</a> (NASA/CNES) vía Hydrocron</td><td>Observación</td><td>Archivo del sitio</td><td>Datos abiertos de la NASA</td><td>Producto provisional; una pasada cada ~21 días; nivel sobre el geoide.</td></tr>`);
