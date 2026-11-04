@@ -84,6 +84,19 @@
       requestAnimationFrame(() => { el.style.transition = "opacity 250ms ease-out"; el.style.opacity = final; });
     });
   }
+  // Apagar una capa del menú: se desvanece 180 ms y después se quita (sus puntos, de una vez).
+  const SALIDA_MS = 180;
+  const quitar = map.removeLayer.bind(map);
+  map.removeLayer = (capa) => {
+    const esDelMenu = Object.values(REG).some((R) => R.layer === capa);
+    if (!esDelMenu || !animar() || !map.hasLayer(capa)) return quitar(capa);
+    const elementos = [];
+    const juntar = (c) => { const el = c.getContainer?.() || c.getElement?.(); if (el) elementos.push(el); c.eachLayer?.(juntar); };
+    juntar(capa);
+    elementos.forEach((el) => { el.style.transition = `opacity ${SALIDA_MS}ms ease-in`; el.style.opacity = 0; });
+    setTimeout(() => { if (map.hasLayer(capa)) quitar(capa); }, SALIDA_MS);
+    return map;
+  };
   // Elegir un lugar (listas, búsqueda): el mapa vuela y un anillo late una vez donde aterriza.
   const volar = map.flyTo.bind(map);
   map.flyTo = (destino, zoom, opciones) => {

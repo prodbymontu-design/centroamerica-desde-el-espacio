@@ -87,6 +87,9 @@ header.top h1{font-size:clamp(2.6rem,7vw,5.2rem);font-weight:800;letter-spacing:
 .leaflet-tooltip{font:700 12px var(--familia)}
 .star-icon{color:#9FE8FF;font-size:22px;line-height:22px;text-align:center;text-shadow:0 0 3px #000,0 0 6px #000}
 .star-icon.sel{color:#fff;font-size:28px}
+@keyframes late{from{transform:scale(.4);opacity:.9}to{transform:scale(2.2);opacity:0}}
+.anillo{width:44px;height:44px;border-radius:50%;border:2px solid var(--sobre-noche);animation:late 700ms ease-out both}
+@media (prefers-reduced-motion:reduce){.anillo{display:none}}
 .legal{margin:clamp(56px,8vw,96px) 0 0;padding-top:32px;border-top:1px solid var(--linea);color:var(--tenue);font-size:.875rem;max-width:var(--medida)}
 </style>
 </head>
@@ -194,6 +197,14 @@ const rad=(it,y)=>it.radiance?it.radiance[y]??null:null;
 
 // ================= Mapa =================
 const map=L.map("map",{zoomSnap:0.25,worldCopyJump:false,minZoom:5,maxZoom:11}).setView(CFG.center,CFG.zoom);
+// Elegir un lugar: el mapa vuela y un anillo late una vez donde aterriza (DESIGN.md, anexo del mapa).
+{ const conAnillo=(volar)=>function(destino,...resto){ const r=volar.call(this,destino,...resto);
+    if(!matchMedia("(prefers-reduced-motion: reduce)").matches&&document.visibilityState==="visible") this.once("moveend",()=>{
+      const centro=destino.getCenter?destino.getCenter():destino;
+      const a=L.marker(centro,{icon:L.divIcon({className:"",html:'<div class="anillo"></div>',iconSize:[44,44],iconAnchor:[22,22]}),interactive:false,keyboard:false}).addTo(this);
+      setTimeout(()=>a.remove(),800); });
+    return r; };
+  map.flyTo=conAnillo(map.flyTo); } // flyToBounds llama a flyTo: un solo anillo
 map.attributionControl.setPrefix(false);
 // CARTO pasó a exigir clave en 2026 (marca "API KEY REQUIRED"); Esri Dark Gray Reference no la pide.
 const labels=L.tileLayer("https://services.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}",
@@ -234,7 +245,7 @@ function drawMarkers(){
   if(tab==="cities"||tab==="protected"){
     items("cities").forEach(c=>{
       const r=rad(c,yr), radius=r==null?6:Math.max(5,Math.min(22,3+2.6*Math.sqrt(r)));
-      const m=L.circleMarker([c.lat,c.lon],{radius,color:selected===c.id?"#fff":"#FFE2A8",weight:selected===c.id?3:1.5,fillColor:"#F5A623",
+      const m=L.circleMarker([c.lat,c.lon],{radius,color:selected===c.id?"#EEF1F5":"#04060A",weight:selected===c.id?3:1,opacity:selected===c.id?1:.5,fillColor:"#F5A623",
         fillOpacity:tab==="cities"?0.55:0.2,opacity:tab==="cities"?1:0.4,interactive:tab==="cities"});
       if(tab==="cities"){ m.bindTooltip(`${c.name}${r!=null?`: ${fmt(r)}`:""}`,{direction:"top"}); m.on("click",()=>select(c.id)); }
       m.addTo(gCities);

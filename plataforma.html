@@ -336,7 +336,8 @@ const LAYERS=[
     RIOS.forEach((r,i)=>{const day=d[i]?.daily; if(!day) return; const k=day.time.indexOf(today), vals=day.river_discharge;
       const now=vals[k>=0?k:7], fut=vals.slice((k>=0?k:7)+1).filter(x=>x!=null), mx=fut.length?Math.max(...fut):null;
       rows.push({r,now,mx,vals});
-      L.circleMarker([r.lat,r.lon],{radius:8,color:"#fff",weight:1.5,dashArray:"3 3",fillColor:"#4FA3FF",fillOpacity:.85})
+      // Modelo por lugar = número (DESIGN.md): caudal de hoy en m³/s, en azul agua.
+      L.marker([r.lat,r.lon],{icon:valIcon(now!=null?Math.round(now).toLocaleString("es"):"s/d","#7FB0F0"),keyboard:false,title:`Río ${r.name}`})
         .bindPopup(`<b>Río ${esc(r.name)}</b> (punto aproximado)<br>Hoy: ${now!=null?now.toFixed(0)+" m³/s":"sin dato"}<br>Máximo próximos 7 días: ${mx!=null?mx.toFixed(0)+" m³/s":"sin dato"}${spark(vals)}<small>Modelo GloFAS. ${r.check?"Punto por verificar. ":""}Celda usada: ${d[i].latitude.toFixed(3)}, ${d[i].longitude.toFixed(3)}</small>`).addTo(g);});
     if(!rows.length) throw new Error("Open-Meteo respondió sin valores");
     setStatus(id,"ok","Caudal simulado: 7 días atrás y 7 de pronóstico. No reemplaza las estaciones hidrométricas.");
