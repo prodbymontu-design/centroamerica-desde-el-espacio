@@ -144,6 +144,7 @@
     .noche-panel .fila{display:flex;align-items:center;gap:12px}
     .noche-panel input{flex:1;accent-color:var(--sodio);min-height:44px}
     .noche-panel output{font-weight:800;color:var(--sodio);min-width:4.5em;font-variant-numeric:tabular-nums}
+    .noche-panel select{min-height:44px;background:var(--noche);color:var(--sobre-noche);border:1px solid var(--sobre-noche-tenue);border-radius:6px;padding:0 8px}
     .noche-panel .rampa{height:10px;max-width:320px;margin:4px 0 2px;background:linear-gradient(90deg,var(--r))}
     .noche-panel .escala{display:flex;justify-content:space-between;max-width:320px;color:var(--sobre-noche-tenue)}
     .noche-panel ol{margin:10px 0 0;padding-left:1.4em;color:var(--sobre-noche-tenue)}
@@ -175,6 +176,7 @@
     <button class="btn" type="button" id="t-aqui" aria-pressed="false">¿Qué hay aquí?</button>
     <button class="btn" type="button" id="t-medir" aria-pressed="false">Medir distancia y área</button>
     <button class="btn" type="button" id="t-noche" aria-pressed="false">La noche año por año</button>
+    <button class="btn" type="button" id="t-antes" aria-pressed="false">Antes y después (satélite)</button>
     <button class="btn" type="button" id="t-apagon" aria-pressed="false">Reporte de apagones</button>
     <button class="btn" type="button" id="t-sismos" aria-pressed="false">Sismos fuertes desde 1900</button>
     <button class="btn" type="button" id="t-fallas" aria-pressed="false">Fallas y volcanes</button>
@@ -210,11 +212,13 @@
   panelSeco.className = "calor-panel";
   const panelFonseca = document.createElement("div");
   panelFonseca.className = "calor-panel";
+  const panelAntes = document.createElement("div");
+  panelAntes.className = "noche-panel";
   const panelRecorrido = document.createElement("div");
   panelRecorrido.className = "calor-panel";
   panelRecorrido.setAttribute("role", "region");
   panelRecorrido.setAttribute("aria-label", "Recorrido guiado");
-  nota.after(barra, panelRecorrido, msg, panelNoche, panelSismos, panelBosque, panelCalor, panelCasas, panelAltura, panelSeco, panelFonseca);
+  nota.after(barra, panelRecorrido, msg, panelAntes, panelNoche, panelSismos, panelBosque, panelCalor, panelCasas, panelAltura, panelSeco, panelFonseca);
   const avisar = (t) => { msg.textContent = t; };
 
   // ================= Compartir esta vista =================
@@ -305,6 +309,53 @@
       <small style="color:#55627A">Distancia en línea recta. OSM puede estar incompleto. No indica si la zona se inunda.</small>
       ${f ? `<br><a href="municipios.html">Ver la ficha completa del municipio</a>` : ""}</div>`);
   });
+
+  // ================= Antes y después (Sentinel-2 cloudless de EOX) =================
+  // Dos capas en paneles propios recortados por una cortina (como en valle-sula.html).
+  // 2016: CC BY 4.0. 2018 en adelante: CC BY-NC-SA 4.0 (solo uso no comercial).
+  const EOX = (capa) => `https://tiles.maps.eox.at/wmts/1.0.0/${capa}/default/g/{z}/{y}/{x}.jpg`;
+  const ANIOS_EOX = { 2016: "s2cloudless_3857", ...Object.fromEntries([2018, 2019, 2020, 2021, 2022, 2023, 2024, 2025].map((a) => [a, `s2cloudless-${a}_3857`])) };
+  const ATRIB_EOX = (a) => `Sentinel-2 cloudless ${a} de <a href="https://s2maps.eu">EOX</a> (Copernicus Sentinel)`;
+  let capaAntes = null, capaDespues = null;
+  const barraAntes = Object.assign(document.createElement("div"), { ariaHidden: "true" });
+  barraAntes.style.cssText = "position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:#EEF1F5;z-index:450;pointer-events:none;display:none";
+  map.getContainer().appendChild(barraAntes);
+  ["antes", "despues"].forEach((p, i) => { if (!map.getPane(p)) map.createPane(p).style.zIndex = 250 + i; });
+  function recortarAntes() {
+    if (!capaAntes) return;
+    const t = $("t-antes-c").value / 100, size = map.getSize();
+    const nw = map.containerPointToLayerPoint([0, 0]), se = map.containerPointToLayerPoint(size), x = nw.x + size.x * t;
+    map.getPane("antes").style.clip = `rect(${nw.y}px,${x}px,${se.y}px,${nw.x}px)`;
+    map.getPane("despues").style.clip = `rect(${nw.y}px,${se.x}px,${se.y}px,${x}px)`;
+    barraAntes.style.left = `${t * 100}%`;
+  }
+  function capasAntes() {
+    capaAntes?.remove(); capaDespues?.remove();
+    const a = $("t-antes-a").value, d = $("t-antes-d").value;
+    capaAntes = L.tileLayer(EOX(ANIOS_EOX[a]), { pane: "antes", maxNativeZoom: 15, maxZoom: 18, attribution: ATRIB_EOX(a) }).addTo(map);
+    capaDespues = L.tileLayer(EOX(ANIOS_EOX[d]), { pane: "despues", maxNativeZoom: 15, maxZoom: 18, attribution: ATRIB_EOX(d) }).addTo(map);
+    recortarAntes();
+    avisar(`Izquierda: ${a}. Derecha: ${d}. Mueve la cortina para comparar. Busca tu colonia en el buscador del mapa y acércate (zoom 13 a 15). Son mosaicos anuales sin nubes de Sentinel-2 (10 m por píxel): se ven calles nuevas, colonias, cultivos, ríos que cambiaron de cauce y bosque que desapareció, no casas sueltas.`);
+  }
+  $("t-antes").onclick = () => {
+    const on = $("t-antes").getAttribute("aria-pressed") !== "true";
+    $("t-antes").setAttribute("aria-pressed", String(on));
+    panelAntes.classList.toggle("on", on);
+    barraAntes.style.display = on ? "block" : "none";
+    if (!on) { capaAntes?.remove(); capaDespues?.remove(); capaAntes = capaDespues = null; panelAntes.innerHTML = ""; avisar(""); return; }
+    const opciones = (sel) => Object.keys(ANIOS_EOX).map((a) => `<option ${a == sel ? "selected" : ""}>${a}</option>`).join("");
+    panelAntes.innerHTML = `<div class="fila"><label for="t-antes-c">Cortina</label><input type="range" id="t-antes-c" min="0" max="100" value="50"></div>
+      <div class="fila"><label for="t-antes-a">Antes</label><select id="t-antes-a">${opciones(2016)}</select>
+      <label for="t-antes-d">Después</label><select id="t-antes-d">${opciones(2025)}</select></div>`;
+    $("t-antes-c").addEventListener("input", recortarAntes);
+    $("t-antes-a").addEventListener("change", capasAntes);
+    $("t-antes-d").addEventListener("change", capasAntes);
+    if (map.getZoom() < 12) map.setView([14.08, -87.2], 13, { animate: !reducido });
+    capasAntes();
+  };
+  map.on("move zoom resize", recortarAntes);
+  if (!document.querySelector("#sources [data-antes]")) $("sources")?.insertAdjacentHTML("beforeend",
+    `<tr data-antes><td>Antes y después (herramienta)</td><td><a href="https://s2maps.eu">Sentinel-2 cloudless</a> de EOX IT Services (Copernicus Sentinel)</td><td>Imagen</td><td>Servicio de EOX</td><td>2016: CC BY 4.0; 2018–2025: CC BY-NC-SA 4.0 (no comercial)</td><td>Mosaicos anuales a 10 m. No sirven para ver casas sueltas.</td></tr>`);
 
   // ================= La noche año por año (VIIRS, 2014 a hoy) =================
   // data/noche_anual.json y data/noche_<año>.png los genera exportar_noche_anual.py.

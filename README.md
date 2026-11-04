@@ -241,6 +241,12 @@ Herramienta «Reporte de apagones»: tras un huracán, sismo o inundación, qué
 - Existe una versión casi en tiempo real (VNP46A1_NRT, 1–2 días), pero sin la corrección de ángulo y luna que hace comparables las noches; no se usa.
 - Para correrlo desde GitHub Actions haría falta una cuenta de servicio de Earth Engine guardada como secreto; hoy se corre desde la Mac.
 
+## 21. Antes y después (Sentinel-2 cloudless)
+
+Herramienta «Antes y después (satélite)»: cortina entre dos mosaicos anuales sin nubes de Sentinel-2 (EOX), de 2016 y de 2018 a 2025, a 10 m. Sirve para ver colonias nuevas, cultivos, ríos y bosque que cambiaron. Sin script: las imágenes vienen del servicio de EOX.
+
+- Licencias: 2016, CC BY 4.0; 2018–2025, **CC BY-NC-SA 4.0 (solo uso no comercial)**. Si el sitio llegara a cobrarse, hay que quitar esos años o pagar la licencia comercial de EOX.
+
 ## Verificar antes de presentar
 
 - Las capas de NASA GIBS (`VIIRS_Black_Marble`, `VIIRS_CityLights_2012`, `VIIRS_SNPP_DayNightBand_ENCC`) y los IDs de Earth Engine pueden cambiar. Si una imagen no aparece, revisa el nombre de la capa en https://nasa-gibs.github.io/gibs-api-docs/
