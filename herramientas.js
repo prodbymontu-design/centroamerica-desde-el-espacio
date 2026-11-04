@@ -175,6 +175,7 @@
     <button class="btn" type="button" id="t-compartir">Copiar enlace de esta vista</button>
     <button class="btn" type="button" id="t-aqui" aria-pressed="false">¿Qué hay aquí?</button>
     <button class="btn" type="button" id="t-medir" aria-pressed="false">Medir distancia y área</button>
+    <button class="btn" type="button" id="t-preguntas" aria-pressed="false">Preguntas al mapa</button>
     <button class="btn" type="button" id="t-noche" aria-pressed="false">La noche año por año</button>
     <button class="btn" type="button" id="t-antes" aria-pressed="false">Antes y después (satélite)</button>
     <button class="btn" type="button" id="t-apagon" aria-pressed="false">Reporte de apagones</button>
@@ -214,11 +215,13 @@
   panelFonseca.className = "calor-panel";
   const panelAntes = document.createElement("div");
   panelAntes.className = "noche-panel";
+  const panelPreguntas = document.createElement("div");
+  panelPreguntas.className = "calor-panel";
   const panelRecorrido = document.createElement("div");
   panelRecorrido.className = "calor-panel";
   panelRecorrido.setAttribute("role", "region");
   panelRecorrido.setAttribute("aria-label", "Recorrido guiado");
-  nota.after(barra, panelRecorrido, msg, panelAntes, panelNoche, panelSismos, panelBosque, panelCalor, panelCasas, panelAltura, panelSeco, panelFonseca);
+  nota.after(barra, panelRecorrido, msg, panelPreguntas, panelAntes, panelNoche, panelSismos, panelBosque, panelCalor, panelCasas, panelAltura, panelSeco, panelFonseca);
   const avisar = (t) => { msg.textContent = t; };
 
   // ================= Compartir esta vista =================
@@ -867,6 +870,67 @@
   };
   if (!document.querySelector("#sources [data-calor]")) $("sources")?.insertAdjacentHTML("beforeend",
     `<tr data-calor><td>Islas de calor (herramienta)</td><td><a href="https://ecostress.jpl.nasa.gov/">ECOSTRESS</a> (NASA JPL, LP DAAC), desde 2018</td><td>Observación</td><td>Archivo del sitio</td><td>Datos abiertos de la NASA</td><td>Temperatura de la superficie a 70 m, no del aire. Solo tardes despejadas; diferencia frente a la mediana del recuadro.</td></tr>`);
+
+  // ================= Preguntas al mapa =================
+  // Preguntas que cruzan capas, calculadas en el navegador con los archivos del sitio (sin servidor).
+  // Cada respuesta: tabla, puntos en el mapa cuando hay ubicación y descarga en CSV.
+  let capaPreguntas = null, respuesta = null;
+  const PREGUNTAS = [
+    { t: "¿Qué escuelas y centros de salud del Valle de Sula tienen agua cerca seguido?", cols: ["Lugar", "Tipo", "% de pasadas con agua a <100 m"],
+      calc: async () => (await cargar("data/inundacion_sula.json"))?.lugares.map((p) => ({ fila: [p.n, p.tipo === "salud" ? "Salud" : "Escuela", p.frec], lat: p.lat, lon: p.lon })),
+      nota: "OPERA DSWx-S1 desde agosto de 2024. OpenStreetMap está incompleto: faltan muchas escuelas." },
+    { t: "¿Qué escuelas y centros de salud están en las zonas más calientes de cada ciudad?", cols: ["Lugar", "Ciudad", "Tipo", "°C sobre su entorno"],
+      calc: async () => Object.values((await cargar("data/calor.json"))?.ciudades || {}).flatMap((C) => C.lugares.map((p) => ({ fila: [p.n, C.nombre, p.tipo === "salud" ? "Salud" : "Escuela", p.anom], lat: p.lat, lon: p.lon }))).sort((a, b) => b.fila[3] - a.fila[3]),
+      nota: "Temperatura de la superficie en tardes despejadas (ECOSTRESS), no del aire. San Salvador entero es isla de calor frente a su anillo verde." },
+    { t: "¿Dónde coinciden más estrés de la vegetación y más gente en el Corredor Seco?", cols: ["Municipio", "País", "Diferencia de ESI", "Población 2025"],
+      calc: async () => {
+        const [s_, m] = await Promise.all([cargar("data/corredor_seco.json"), cargar("data/municipios.json")]);
+        return Object.entries(s_?.municipios || {}).filter(([, x]) => x.anom < -0.15 && x.cobertura >= 0.5)
+          .map(([id, x]) => ({ fila: [x.n, x.p, x.anom, m?.municipios?.[id]?.pob ?? null], lat: x.lat, lon: x.lon })).sort((a, b) => (b.fila[3] || 0) - (a.fila[3] || 0));
+      },
+      nota: "ESI de los últimos 60 días frente a 2019–2025 (más negativo = más estrés). Población: WorldPop 2025, estimación por modelo." },
+    { t: "¿Qué municipios tienen más techos en zonas que se inundan, y cuántas escuelas tienen?", cols: ["Municipio", "Techos (seguido)", "Techos (a veces)", "Escuelas en OSM"],
+      calc: async () => {
+        const [c, m] = await Promise.all([cargar("data/casas_inundables.json"), cargar("data/municipios.json")]);
+        const C = await centrosMunicipios(), porNombre = Object.fromEntries(Object.entries(C).filter(([, v]) => v.p === "HN").map(([id, v]) => [v.n, id]));
+        return (c?.municipios || []).filter((x) => x.seguido + x.a_veces > 0).map((x) => {
+          const id = porNombre[x.n];
+          return { fila: [x.n, x.seguido, x.a_veces, id ? m?.municipios?.[id]?.esc ?? null : null], lat: id && C[id].c[0], lon: id && C[id].c[1] };
+        });
+      },
+      nota: "Techos detectados por satélite (Google Open Buildings), no viviendas. Es un mínimo: el radar casi no ve agua entre casas." },
+  ];
+  async function responder(i) {
+    const P = PREGUNTAS[i];
+    capaPreguntas?.remove();
+    panelPreguntas.querySelectorAll("[data-q]").forEach((b) => b.setAttribute("aria-pressed", String(+b.dataset.q === i)));
+    const filas = (await P.calc()) || [];
+    respuesta = { P, filas };
+    const fmt = (v) => (typeof v === "number" ? num(v, Number.isInteger(v) ? 0 : 2) : v == null ? "sin dato" : esc(v));
+    $("t-preg-res").innerHTML = filas.length ? `<table aria-label="${esc(P.t)}"><thead><tr>${P.cols.map((c) => `<th scope="col">${c}</th>`).join("")}</tr></thead>
+      <tbody>${filas.slice(0, 15).map((f) => `<tr>${f.fila.map((v, j) => `<td${j && typeof v === "number" ? ' class="n"' : ""}>${fmt(v)}</td>`).join("")}</tr>`).join("")}</tbody></table>
+      <p style="margin:6px 0 0;color:var(--sobre-noche-tenue)">${filas.length > 15 ? `Se muestran 15 de ${filas.length}. ` : ""}${P.nota}</p>
+      <div class="ciudades"><button type="button" id="t-preg-csv">Descargar la respuesta (CSV)</button></div>` : `<p>Sin resultados con los datos actuales.</p>`;
+    const conLugar = filas.filter((f) => f.lat && f.lon);
+    capaPreguntas = L.layerGroup(conLugar.map((f) => L.circleMarker([f.lat, f.lon], { radius: 6, color: NOCHE, weight: 1, opacity: 0.6, fillColor: "#F2B045", fillOpacity: 0.9 }).bindTooltip(esc(String(f.fila[0]))))).addTo(map);
+    if (conLugar.length) map.fitBounds(L.latLngBounds(conLugar.map((f) => [f.lat, f.lon])).pad(0.2), { animate: !reducido, maxZoom: 12 });
+    avisar(`${filas.length} resultado(s). ${P.nota}`);
+    $("t-preg-csv")?.addEventListener("click", () => {
+      const q = (v) => (v == null ? "" : typeof v === "number" ? v : `"${String(v).replace(/"/g, '""')}"`);
+      const csv = [`# ${P.t} (Centroamérica desde el espacio, ${hoy()}). ${P.nota}`, [...P.cols, "lat", "lon"].map(q).join(","),
+        ...filas.map((f) => [...f.fila, f.lat ?? "", f.lon ?? ""].map(q).join(","))].join("\n");
+      const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" })), download: `pregunta-${i + 1}-${hoy()}.csv` });
+      a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    });
+  }
+  $("t-preguntas").onclick = () => {
+    const on = $("t-preguntas").getAttribute("aria-pressed") !== "true";
+    $("t-preguntas").setAttribute("aria-pressed", String(on));
+    panelPreguntas.classList.toggle("on", on);
+    if (!on) { capaPreguntas?.remove(); capaPreguntas = null; panelPreguntas.innerHTML = ""; avisar(""); return; }
+    panelPreguntas.innerHTML = `<div class="ciudades" role="group" aria-label="Preguntas" style="flex-direction:column;align-items:flex-start">${PREGUNTAS.map((P, i) => `<button type="button" data-q="${i}" aria-pressed="false">${P.t}</button>`).join("")}</div><div id="t-preg-res" aria-live="polite"></div>`;
+    panelPreguntas.querySelectorAll("[data-q]").forEach((b) => b.addEventListener("click", () => responder(+b.dataset.q)));
+  };
 
   // ================= Recorrido guiado (modo historia) =================
   // Cada paso apaga la herramienta anterior, enciende la suya y deja que su texto muestre las cifras.

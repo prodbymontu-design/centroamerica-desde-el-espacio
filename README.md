@@ -247,6 +247,10 @@ Herramienta «Antes y después (satélite)»: cortina entre dos mosaicos anuales
 
 - Licencias: 2016, CC BY 4.0; 2018–2025, **CC BY-NC-SA 4.0 (solo uso no comercial)**. Si el sitio llegara a cobrarse, hay que quitar esos años o pagar la licencia comercial de EOX.
 
+## 22. Preguntas al mapa
+
+Herramienta «Preguntas al mapa»: 4 preguntas que cruzan capas, calculadas en el navegador con los archivos del sitio (sin servidor ni base de datos), con tabla, puntos en el mapa y descarga en CSV: escuelas y salud con agua cerca seguido, en las zonas más calientes, municipios con más estrés y más gente en el Corredor Seco, y techos en zonas inundables con sus escuelas. No usa DuckDB-WASM (lo proponía el documento de ideas): pesaría varios MB en el celular para datos que caben en unos pocos JSON. Para sumar una pregunta, agregar un objeto a `PREGUNTAS` en `herramientas.js`.
+
 ## Verificar antes de presentar
 
 - Las capas de NASA GIBS (`VIIRS_Black_Marble`, `VIIRS_CityLights_2012`, `VIIRS_SNPP_DayNightBand_ENCC`) y los IDs de Earth Engine pueden cambiar. Si una imagen no aparece, revisa el nombre de la capa en https://nasa-gibs.github.io/gibs-api-docs/
