@@ -141,6 +141,7 @@
     .tools .btn[aria-pressed="true"]{border-left-color:var(--sodio);background:rgba(242,176,69,.12);font-weight:700}
     .cajon .mapnote{color:var(--sobre-noche-tenue)}
     @media (min-width:1180px){.visor.con-cajon .hoja{left:430px;width:min(470px,calc(100% - 440px))}}
+    @media (min-width:701px){.visor.con-cajon .aviso-mapa{left:calc(428px + (100% - 492px) / 2);width:max-content;max-width:calc(100% - 492px);white-space:normal;text-align:center}}
     @media (max-width:700px){
       .riel{top:auto;left:0;right:0;bottom:0;width:auto;max-height:none;flex-direction:row;gap:0;padding:4px 2px calc(4px + env(safe-area-inset-bottom));border-radius:0;border-width:1px 0 0}
       .riel button{flex:1;min-width:0;min-height:56px;font-size:.6875rem}
