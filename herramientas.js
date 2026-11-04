@@ -145,6 +145,7 @@
     <button class="btn" type="button" id="t-sismos" aria-pressed="false">Sismos fuertes desde 1900</button>
     <button class="btn" type="button" id="t-lagos" aria-pressed="false">Nivel de lagos (SWOT)</button>
     <button class="btn" type="button" id="t-inunda" aria-pressed="false">Zonas que se inundan (Valle de Sula)</button>
+    <button class="btn" type="button" id="t-fondo" aria-pressed="false">Profundidad del mar (Islas de la Bahía)</button>
     <button class="btn" type="button" id="t-bajar">Descargar capas visibles</button>
     <button class="btn" type="button" id="t-imprimir">Imprimir mapa</button>`;
   const msg = document.createElement("p");
@@ -338,6 +339,26 @@
   };
   if (!document.querySelector("#sources [data-inunda]")) $("sources")?.insertAdjacentHTML("beforeend",
     `<tr data-inunda><td>Zonas que se inundan (herramienta)</td><td><a href="https://www.jpl.nasa.gov/go/opera">OPERA DSWx-S1</a> (NASA JPL) y JRC Global Surface Water</td><td>Observación</td><td>Archivo del sitio</td><td>Datos abiertos de la NASA; JRC CC BY 4.0</td><td>Solo Valle de Sula, desde agosto de 2024. Radar: puede confundir pavimento mojado o sombras. No es un mapa oficial de amenaza.</td></tr>`);
+
+  // ================= Profundidad del mar (ICESat-2 ATL24) =================
+  // data/batimetria_islas.json lo genera exportar_batimetria.py: [lat, lon, profundidad m, fotones].
+  const FONDO = [[5, "#CFE2FB"], [10, "#7FB0F0"], [20, "#3B7DD8"], [30, "#24538F"], [Infinity, "#1C2F4A"]];
+  const colorFondo = (m) => FONDO.find(([hasta]) => m < hasta)[1];
+  let fondo = null, capaFondo = null;
+  $("t-fondo").onclick = async () => {
+    const on = $("t-fondo").getAttribute("aria-pressed") !== "true";
+    $("t-fondo").setAttribute("aria-pressed", String(on));
+    if (!on) { capaFondo?.remove(); capaFondo = null; avisar(""); return; }
+    fondo = fondo || (await cargar("data/batimetria_islas.json"));
+    if (!fondo?.puntos?.length) { avisar("Todavía no hay datos de profundidad en el sitio (falta correr exportar_batimetria.py)."); $("t-fondo").setAttribute("aria-pressed", "false"); return; }
+    const lienzo = L.canvas({ padding: 0.2 });
+    capaFondo = L.layerGroup(fondo.puntos.map(([la, lo, m, n]) => L.circleMarker([la, lo], { renderer: lienzo, radius: 2.5, stroke: false, fillColor: colorFondo(m), fillOpacity: 0.95 })
+      .bindTooltip(`${m.toLocaleString("es")} m de profundidad (${n} fotones del láser)`))).addTo(map);
+    map.fitBounds([[fondo.caja[1], fondo.caja[0]], [fondo.caja[3], fondo.caja[2]]], { animate: !reducido });
+    avisar(`Profundidad del fondo marino medida por el láser del satélite ICESat-2 (NASA): ${fondo.puntos.length.toLocaleString("es")} puntos de ${fondo.pasadas_con_fondo} pasadas. Azul claro: menos de 5 m. Azul oscuro: más de 30 m. Solo el arrecife: mar a menos de 3 km de la costa, donde los datos son confiables. Ayuda científica, no carta de navegación: el láser solo ve el fondo en agua clara y deja huecos entre pasadas.`);
+  };
+  if (!document.querySelector("#sources [data-fondo]")) $("sources")?.insertAdjacentHTML("beforeend",
+    `<tr data-fondo><td>Profundidad del mar (herramienta)</td><td><a href="https://nsidc.org/data/atl24">ICESat-2 ATL24</a> (NASA), recortado con NASA Harmony</td><td>Observación</td><td>Archivo del sitio</td><td>Datos abiertos de la NASA</td><td>Solo agua clara, hasta unos 40 m; huecos entre pasadas. No es carta de navegación.</td></tr>`);
 
   // ================= Descargar capas visibles =================
   const texto = (html) => { const t = document.createElement("div"); t.innerHTML = html || ""; return t.textContent.trim(); };

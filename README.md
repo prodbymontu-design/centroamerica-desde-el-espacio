@@ -128,6 +128,15 @@ Herramienta «Zonas que se inundan (Valle de Sula)» en la plataforma: porcentaj
 - `python exportar_inundacion.py --project maps-513613`: la primera vez lanza una tarea de Earth Engine (unas 1150 imágenes; 30–60 minutos) que guarda el resultado en `projects/maps-513613/assets/inundacion_sula_frec`. Después reutiliza ese resultado. Para recalcular con datos nuevos, borra el asset en el Code Editor y vuelve a correrlo.
 - Límites: solo el Valle de Sula; dos temporadas de lluvia (Eta e Iota quedan fuera: el producto empieza en 2024); el radar puede confundir pavimento mojado o sombras con agua. Es una estimación por satélite, no un mapa oficial de amenaza: confirmar con COPECO antes de usarlo para decidir.
 
+## 8. Profundidad del mar en las Islas de la Bahía (ICESat-2, NASA)
+
+Herramienta «Profundidad del mar (Islas de la Bahía)» en la plataforma: profundidad del fondo marino alrededor de Utila, Roatán y Guanaja medida por el láser del satélite ICESat-2 (producto ATL24, batimetría costera), en celdas de unos 55 m.
+
+- `python exportar_batimetria.py`: pide a NASA Harmony (servicio trajectory-subsetter) que recorte todas las pasadas de ATL24 a la caja de las islas, así se bajan pocos MB en vez de ~10 GB. Toma los fotones clasificados como fondo (clase 40), sin marcas de baja confianza ni de profundidad excedida, y guarda la mediana por celda en `data/batimetria_islas.json`.
+- Necesita la cuenta de NASA Earthdata en `~/.netrc`; crea su propio token (se guarda en `.cache_icesat/`, que no se sube). Si se corta, al volver a correrlo retoma el mismo trabajo de Harmony.
+- Filtro (verificado el 3 de noviembre de 2026): solo celdas con al menos 5 fotones, en el mar (sin tierra) y a menos de 3 km de la costa. Más lejos, las celdas tenían pocos fotones (mediana 4) y «profundidades» de 14 a 23 m donde el mar tiene cientos de metros: era ruido del clasificador.
+- Límites: el láser solo ve el fondo en agua clara (hasta unos 30–40 m) y deja huecos entre pasadas. Es una ayuda científica, **no una carta de navegación**.
+
 ## Verificar antes de presentar
 
 - Las capas de NASA GIBS (`VIIRS_Black_Marble`, `VIIRS_CityLights_2012`, `VIIRS_SNPP_DayNightBand_ENCC`) y los IDs de Earth Engine pueden cambiar. Si una imagen no aparece, revisa el nombre de la capa en https://nasa-gibs.github.io/gibs-api-docs/
