@@ -5,123 +5,122 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Centroamérica desde el espacio: plataforma de datos en vivo</title>
 <meta name="description" content="Riesgos, ambiente, infraestructura y cielo de Honduras y El Salvador con datos abiertos en vivo. No es un sistema oficial de alerta.">
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🛰️</text></svg>">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%2304060A'/><circle cx='12' cy='13' r='3' fill='%23F2B045'/><circle cx='20' cy='20' r='2' fill='%23F2B045'/></svg>">
+<link rel="canonical" href="https://centroamerica-desde-el-espacio.prodbymontu.workers.dev/plataforma">
+<meta property="og:image" content="https://centroamerica-desde-el-espacio.prodbymontu.workers.dev/img/noche-hn-sv-1200.jpg">
+<meta name="theme-color" content="#04060A">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=Figtree:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="atlas.css">
 <style>
+/* Plataforma con el sistema «Atlas nocturno» (atlas.css). Los alias mantienen funcionando el código
+   existente, que usa los nombres de variables de la versión anterior. El mapa es una placa oscura. */
 :root{
-  --bg:#E9EEF4; --surface:#FFFFFF; --ink:#14213D; --muted:#55627A; --line:#C9D3E0;
-  --accent:#9A5A0B; --accent-soft:#F7E3C4; --info-bg:#E3EBF7; --info-ink:#1D3A6B; --ok-bg:#E2F5EC; --ok-ink:#12573B; --err-bg:#FDE7E4; --err-ink:#7A1E12;
-  --warn-bg:#FFF1D6; --warn-ink:#6B4200;
-  --sodium:#F5A623; --green:#3FC48F; --red:#FF6B6B;
-  --display:"Bricolage Grotesque","Segoe UI",system-ui,sans-serif; --body:"Figtree","Segoe UI",system-ui,-apple-system,sans-serif;
-  color-scheme:light; box-sizing:border-box;
-  padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+  --bg:var(--fondo); --surface:var(--fondo); --ink:var(--tinta); --muted:var(--tenue); --line:var(--linea);
+  --accent:var(--sodio-texto); --accent-soft:var(--linea); --sodium:var(--sodio-texto);
+  --display:var(--familia); --body:var(--familia);
+  --info-bg:transparent; --info-ink:var(--tenue); --ok-bg:transparent; --ok-ink:var(--tinta);
+  --err-bg:transparent; --err-ink:var(--perdida); --warn-bg:transparent; --warn-ink:var(--tinta);
 }
-@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
-  --bg:#0B1428; --surface:#121F3B; --ink:#E6ECF5; --muted:#9AA8C0; --line:#24365C; --accent:#F5A623; --accent-soft:#3A2A10;
-  --info-bg:#132A50; --info-ink:#BFD4F5; --ok-bg:#0E3326; --ok-ink:#9DEBC6; --err-bg:#3D1712; --err-ink:#FFC2B8; --warn-bg:#3A2A10; --warn-ink:#FFD99A; color-scheme:dark;}}
-:root[data-theme="dark"]{
-  --bg:#0B1428; --surface:#121F3B; --ink:#E6ECF5; --muted:#9AA8C0; --line:#24365C; --accent:#F5A623; --accent-soft:#3A2A10;
-  --info-bg:#132A50; --info-ink:#BFD4F5; --ok-bg:#0E3326; --ok-ink:#9DEBC6; --err-bg:#3D1712; --err-ink:#FFC2B8; --warn-bg:#3A2A10; --warn-ink:#FFD99A; color-scheme:dark;}
-*,*::before,*::after{box-sizing:inherit}
-body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--body);line-height:1.5}
-.wrap{max-width:1360px;margin:0 auto;padding:22px clamp(14px,3vw,32px) 40px}
-header.top{display:flex;gap:20px;align-items:flex-end;justify-content:space-between;flex-wrap:wrap;margin-bottom:14px}
-h1{font-family:var(--display);font-weight:700;font-size:clamp(2rem,5vw,3.3rem);line-height:1;margin:0 0 8px;letter-spacing:-0.02em}
-h2{font-family:var(--display);font-weight:700;font-size:1.45rem;line-height:1.15;margin:0 0 8px}
-.lede{margin:0;max-width:64ch;color:var(--muted)}
-.links{display:flex;gap:18px;flex-wrap:wrap;margin-top:10px}
-.links a{font:600 .9rem var(--body);color:var(--accent);text-decoration:none;border-bottom:1.5px solid currentColor}
-.btn{font:600 .92rem var(--body);background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:999px;padding:8px 15px;min-height:44px;cursor:pointer;display:inline-flex;align-items:center;gap:8px}
-.btn:hover{border-color:var(--accent)}
-:focus-visible{outline:3px solid var(--sodium);outline-offset:2px}
-.banner{border-radius:10px;padding:10px 14px;margin-bottom:14px;font-size:.93rem}
-.banner.warn{background:var(--warn-bg);color:var(--warn-ink)}
-.banner.warn a{color:inherit;font-weight:600}
-.layout{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(300px,1fr);gap:16px;align-items:start}
+.sitio .nav a{color:var(--sobre-noche-tenue)} .sitio .nav a:hover,.sitio .nav .marca{color:var(--sobre-noche)}
+.wrap{max-width:1440px;margin:0 auto;padding:0 clamp(16px,4vw,48px) 40px}
+header.top{display:flex;gap:12px 32px;align-items:flex-end;justify-content:space-between;flex-wrap:wrap;padding-top:clamp(32px,5vw,56px);margin-bottom:20px}
+header.top > div{max-width:var(--medida)}
+h1{font-size:clamp(2.6rem,7vw,5.2rem);font-weight:800;letter-spacing:-.03em;line-height:.98;margin:0 0 .35em}
+h2{font-weight:700;font-size:1.5rem;line-height:1.15;margin:0 0 10px;letter-spacing:-.02em}
+.lede{margin:0;color:var(--tenue);font-size:1.1875rem}
+.links{display:flex;gap:4px 20px;flex-wrap:wrap;margin-top:14px}
+.links a{display:inline-flex;align-items:center;min-height:44px;font-weight:700}
+.btn{font:700 .9375rem var(--familia);background:transparent;color:var(--tinta);border:1px solid var(--linea);border-radius:var(--r-sm);padding:8px 14px;min-height:44px;cursor:pointer;display:inline-flex;align-items:center;gap:8px}
+.btn:hover{border-color:var(--tinta)}
+#theme{border:0;padding:0;color:var(--tenue);font-weight:400;font-size:.875rem;text-decoration:underline;text-underline-offset:.2em}
+#theme:hover{color:var(--tinta)}
+.banner{margin:0 0 24px;font-size:.9375rem;max-width:var(--medida)}
+.banner.warn{border-left:3px solid var(--perdida);padding:2px 0 2px 14px}
+.layout{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(300px,1fr);gap:clamp(20px,3vw,40px);align-items:start}
 @media (max-width:920px){.layout{grid-template-columns:1fr}}
-.mapcard{border-radius:18px;overflow:hidden;background:#000;position:relative}
-#map{height:min(74vh,760px);min-height:420px;background:#05070D}
-.mapnote{padding:8px 12px;background:#0D1A36;color:#9FB3D6;font-size:.8rem;margin:0}
-.panel{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:16px;max-height:min(74vh,800px);overflow-y:auto}
+.mapcard{overflow:hidden;background:var(--noche);color:var(--sobre-noche);position:sticky;top:16px}
+@media (max-width:920px){.mapcard{position:relative;top:auto}}
+#map{height:min(74vh,760px);min-height:420px;background:var(--noche)}
+.mapnote{padding:8px 14px;background:var(--noche);color:var(--sobre-noche-tenue);font-size:.8125rem;margin:0}
+.panel{max-height:min(80vh,860px);overflow-y:auto;padding-right:4px}
 @media (max-width:920px){.panel{max-height:none}}
-fieldset{border:0;border-top:1px solid var(--line);margin:0;padding:10px 0 6px}
-fieldset:first-of-type{border-top:0;padding-top:0}
-legend{font:700 1rem var(--display);padding:0;margin-bottom:4px}
-.row{display:grid;grid-template-columns:auto 1fr auto;gap:2px 10px;align-items:center;padding:6px 4px;border-radius:8px}
-.row:hover{background:var(--accent-soft)}
-.row input{width:20px;height:20px;accent-color:var(--accent);margin:0}
-.row label{cursor:pointer;font-weight:600;font-size:.94rem}
-.row .msg{grid-column:2/-1;color:var(--muted);font-size:.8rem}
-.tag{font:600 .7rem var(--body);border-radius:999px;padding:2px 8px;white-space:nowrap;border:1px solid var(--line);color:var(--muted)}
-.tag.ok{background:var(--ok-bg);color:var(--ok-ink);border-color:transparent}
-.tag.err{background:var(--err-bg);color:var(--err-ink);border-color:transparent}
-.tag.loading,.tag.warn{background:var(--info-bg);color:var(--info-ink);border-color:transparent}
-.kind{font-size:.72rem;font-weight:600;color:var(--accent)}
-select{font:inherit;font-size:.85rem;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:4px 6px;min-height:32px}
+fieldset{border:0;margin:0 0 18px;padding:0}
+legend{font-weight:800;font-size:1.0625rem;padding:0;margin-bottom:4px}
+.row{display:grid;grid-template-columns:auto 1fr auto;gap:2px 12px;align-items:center;padding:6px 0;min-height:44px}
+.row input{width:22px;height:22px;accent-color:var(--tinta);margin:0}
+.row label{cursor:pointer;font-weight:700;font-size:.9375rem}
+.row .msg{grid-column:2/-1;color:var(--tenue);font-size:.8125rem}
+.tag{font-size:.75rem;font-weight:700;white-space:nowrap;color:var(--tenue)}
+.tag.ok{color:var(--tinta)}
+.tag.err{color:var(--perdida)}
+.kind{font-size:.75rem;font-weight:400;color:var(--tenue);margin-left:4px}
+select{font:inherit;font-size:.875rem;background:transparent;color:var(--tinta);border:1px solid var(--linea);border-radius:var(--r-sm);padding:6px 8px;min-height:44px}
 .roadmap{list-style:none;margin:0;padding:0}
-.roadmap li{display:grid;grid-template-columns:1fr auto;gap:2px 10px;padding:6px 4px;font-size:.88rem}
-.roadmap small{grid-column:1/-1;color:var(--muted);font-size:.78rem}
-.sections{margin-top:22px;display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px}
-.card{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:16px}
-.sub{color:var(--muted);font-size:.9rem;margin:0 0 10px}
-.empty{border:1px dashed var(--line);border-radius:10px;padding:12px;color:var(--muted);font-size:.9rem}
-.list{list-style:none;margin:0;padding:0;max-height:320px;overflow-y:auto}
-.list button,.list .item{all:unset;box-sizing:border-box;cursor:pointer;display:grid;grid-template-columns:1fr auto;gap:2px 10px;width:100%;padding:7px 8px;border-radius:8px;min-height:44px}
-.list button:hover,.list .item:hover{background:var(--accent-soft)}
-.list button:focus-visible{outline:3px solid var(--sodium)}
-.list .v{font-variant-numeric:tabular-nums;font-weight:600}
-.list small{grid-column:1/-1;color:var(--muted);font-size:.8rem}
+.roadmap li{display:grid;grid-template-columns:1fr auto;gap:2px 10px;padding:8px 0;font-size:.9375rem}
+.roadmap small{grid-column:1/-1;color:var(--tenue);font-size:.8125rem}
+.sections{margin-top:clamp(48px,7vw,80px);display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:clamp(28px,4vw,48px)}
+.card{padding:0}
+.sub{color:var(--tenue);font-size:.9375rem;margin:0 0 10px}
+.empty{color:var(--tenue);font-size:.9375rem;padding:4px 0}
+.list{list-style:none;margin:0;padding:0;max-height:340px;overflow-y:auto}
+.list button,.list .item{all:unset;box-sizing:border-box;cursor:pointer;display:grid;grid-template-columns:1fr auto;gap:2px 12px;width:100%;padding:8px 2px;min-height:44px}
+.list button:hover,.list .item:hover{color:var(--sodio-texto)}
+.list button:focus-visible{outline:3px solid var(--sodio-texto);outline-offset:-2px}
+.list .v{font-weight:700}
+.list small{grid-column:1/-1;color:var(--tenue);font-size:.8125rem}
 .moon{display:flex;gap:16px;align-items:center}
 .moon svg{flex:none}
-.moon b{font:700 1.3rem var(--display);display:block}
-table{width:100%;border-collapse:collapse;font-size:.88rem}
-th,td{text-align:left;vertical-align:top;padding:8px 10px;border-bottom:1px solid var(--line)}
-th{font-weight:600;color:var(--muted);font-size:.8rem}
-.tablewrap{overflow-x:auto;background:var(--surface);border:1px solid var(--line);border-radius:18px;margin-top:22px}
-.tablewrap h2{padding:16px 16px 0}
-.tablewrap p{padding:0 16px;margin:0 0 8px;color:var(--muted);font-size:.9rem}
-.method{margin-top:22px;display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:18px;color:var(--muted);font-size:.92rem}
-.method h3{font-family:var(--display);color:var(--ink);font-size:1.05rem;margin:0 0 4px} .method p{margin:0}
-.leaflet-container{font-family:var(--body)}
-.leaflet-tooltip,.leaflet-popup-content{font:500 13px var(--body)}
-.val-icon{font:700 11px var(--body);color:#0B1428;border-radius:999px;text-align:center;line-height:22px;box-shadow:0 0 0 1.5px rgba(255,255,255,.8),0 1px 4px rgba(0,0,0,.6)}
+.moon b{font-weight:800;font-size:1.375rem;display:block}
+table{width:100%;border-collapse:collapse;font-size:.875rem}
+th,td{text-align:left;vertical-align:top;padding:10px 12px 10px 0;border-bottom:1px solid var(--linea)}
+th{font-weight:700;color:var(--tenue);font-size:.8125rem}
+.tablewrap{overflow-x:auto;margin-top:clamp(48px,7vw,80px)}
+.tablewrap p{margin:0 0 12px;color:var(--tenue);font-size:.9375rem;max-width:var(--medida)}
+.method{margin-top:clamp(48px,7vw,80px);display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:24px;max-width:1100px}
+.method h3{font-size:1rem;margin:0 0 .4em} .method p{margin:0;color:var(--tenue);font-size:.9375rem}
+.leaflet-container{font-family:var(--familia);background:var(--noche)}
+.leaflet-tooltip,.leaflet-popup-content{font:400 13px var(--familia)}
+.val-icon{font:700 11px var(--familia);color:#04060A;border-radius:999px;text-align:center;line-height:22px;box-shadow:0 0 0 1.5px rgba(255,255,255,.8),0 1px 4px rgba(0,0,0,.6)}
 .iss-icon{font-size:24px;line-height:28px;text-align:center;filter:drop-shadow(0 0 3px #000)}
 .spark{display:block;width:100%;height:46px}
-.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-@media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
-.legal{margin:32px auto 0;color:var(--muted);font-size:.82rem;max-width:70ch}
-/* Leyenda y buscador (noviembre 2026) */
-.legend,.search{background:rgba(11,20,40,.92);color:#E8EEF8;border:1px solid rgba(255,255,255,.18);border-radius:12px;font:13px/1.35 var(--body);box-shadow:0 2px 10px rgba(0,0,0,.45)}
+.legal{margin:clamp(56px,8vw,96px) 0 0;padding-top:32px;border-top:1px solid var(--linea);color:var(--tenue);font-size:.875rem;max-width:var(--medida)}
+/* Leyenda y buscador sobre el mapa: piezas de la placa oscura */
+.legend,.search{background:rgba(4,6,10,.92);color:var(--sobre-noche);border:1px solid #262D36;border-radius:var(--r-sm);font:13px/1.4 var(--familia)}
 .legend{max-width:min(320px,70vw);max-height:36vh;overflow-y:auto;padding:6px 10px}
 .legend summary{cursor:pointer;font-weight:700;padding:4px 0;min-height:24px}
-.legend summary:focus-visible,.search input:focus-visible,.search button:focus-visible{outline:2px solid #F5A623;outline-offset:2px}
-.legend .lg{margin:8px 0;border-top:1px solid rgba(255,255,255,.12);padding-top:6px}
-.legend .lg .kind{font-size:11px;opacity:.75}
-.legend img{display:block;width:100%;max-width:290px;margin-top:4px;background:#fff;border-radius:6px}
-.legend small{display:block;opacity:.85;margin-top:3px}
+.legend summary:focus-visible,.search input:focus-visible,.search button:focus-visible{outline:2px solid var(--sodio);outline-offset:2px}
+.legend .lg{margin:8px 0;padding-top:6px}
+.legend .lg .kind{font-size:11px;color:var(--sobre-noche-tenue)}
+.legend img{display:block;width:100%;max-width:290px;margin-top:4px;background:#fff;border-radius:2px}
+.legend small{display:block;color:var(--sobre-noche-tenue);margin-top:3px}
 .lg-steps{display:flex;flex-wrap:wrap;gap:4px 10px;margin-top:4px}
 .lg-steps span{display:inline-flex;align-items:center;gap:5px}
-.lg-steps i{width:12px;height:12px;border-radius:3px;display:inline-block;box-shadow:0 0 0 1px rgba(255,255,255,.6)}
-.lg-note{margin:6px 0 2px;color:#F5D06B;font-size:12px}
+.lg-steps i{width:12px;height:12px;border-radius:2px;display:inline-block;box-shadow:0 0 0 1px rgba(255,255,255,.5)}
+.lg-note{margin:6px 0 2px;color:var(--sodio);font-size:12px}
 .search{padding:6px;max-width:min(330px,calc(100vw - 110px))}
 .search form{display:flex;gap:6px}
-.search input{width:min(250px,44vw);min-height:36px;border-radius:8px;border:1px solid rgba(255,255,255,.3);background:#0B1428;color:#fff;padding:0 10px;font:14px var(--body)}
-.search button{min-height:36px;min-width:44px;border-radius:8px;border:0;background:#F5A623;color:#0B1428;font-weight:700;cursor:pointer}
+.search input{width:min(250px,44vw);min-height:40px;border-radius:var(--r-sm);border:1px solid #3A424D;background:var(--noche);color:var(--sobre-noche);padding:0 10px;font:14px var(--familia)}
+.search button{min-height:40px;min-width:44px;border-radius:var(--r-sm);border:0;background:var(--sobre-noche);color:var(--noche);font-weight:700;cursor:pointer}
 .search-msg{margin:4px 2px 0;font-size:12px;max-width:300px}
 .search-msg:empty{display:none}
-.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .pop-list{margin:6px 0 4px;padding-left:16px}
-.panel .row input[type=checkbox]{width:22px;height:22px}
 </style>
 </head>
 <body>
+<header class="placa sitio">
+  <nav class="nav ancho" aria-label="Sitio">
+    <a class="marca" href="./">Centroamérica desde el espacio</a>
+    <a href="valle-sula.html">Eta e Iota</a>
+    <a href="plataforma.html" aria-current="page">Plataforma</a>
+    <a href="municipios.html">Mi municipio</a>
+  </nav>
+</header>
 <div class="wrap">
 <header class="top">
   <div>
-    <h1>Centroamérica desde el espacio</h1>
+    <h1>Plataforma en vivo</h1>
     <p class="lede">Riesgos, ambiente, infraestructura y cielo de Honduras y El Salvador con datos abiertos que se consultan en el momento. Cada capa dice de dónde viene, si es observación o modelo, y qué hacer si falla.</p>
     <nav class="links" id="nav" aria-label="Otras páginas"></nav>
   </div>
@@ -296,7 +295,7 @@ const LAYERS=[
     const feats=d.features||[]; quakesLast=feats;
     const g=L.geoJSON(feats,{pointToLayer:(f,ll)=>{const m=f.properties.mag||0;
       return L.circleMarker(ll,{radius:3+m*2.2,color:"#fff",weight:1,fillColor:m>=5?"#FF4D4D":m>=4?"#FF8A45":"#F5D06B",fillOpacity:.8});},
-      onEachFeature:(f,l)=>{const p=f.properties;l.bindPopup(`<b>M ${p.mag?.toFixed(1)}</b> · ${esc(p.place||"")}<br>${fmtDate(new Date(p.time))}<br>Profundidad: ${f.geometry.coordinates[2]?.toFixed(0)} km<br><a href="${esc(p.url)}" target="_blank" rel="noopener">Ficha USGS</a>`);}});
+      onEachFeature:(f,l)=>{const p=f.properties;l.bindPopup(`<b>M ${p.mag?.toFixed(1)}</b>, ${esc(p.place||"")}<br>${fmtDate(new Date(p.time))}<br>Profundidad: ${f.geometry.coordinates[2]?.toFixed(0)} km<br><a href="${esc(p.url)}" target="_blank" rel="noopener">Ficha USGS</a>`);}});
     setStatus(id,feats.length?"ok":"ok",feats.length?`${feats.length} sismos M2,5+ en 30 días.`:"Sin sismos M2,5+ en 30 días según USGS.");
     listCard(id,"Sismos más fuertes (30 días)","Fuente: USGS. Toca uno para verlo en el mapa.",feats.length?`<ul class="list">${feats.slice(0,12).map(f=>{const p=f.properties,[lon,lat]=f.geometry.coordinates;
       return `<li><button data-lat="${lat}" data-lon="${lon}"><span>${esc(p.place||"Sin nombre")}</span><span class="v">M ${p.mag?.toFixed(1)}</span><small>${fmtDate(new Date(p.time))}</small></button></li>`;}).join("")}</ul>`:`<div class="empty">USGS no registra sismos de magnitud 2,5 o más en la región en los últimos 30 días.</div>`);
@@ -315,7 +314,7 @@ const LAYERS=[
     }
     const v=meteoVars[meteoVar], g=L.layerGroup(), rows=[];
     CITIES.forEach((c,i)=>{const val=meteoCache[i]?.daily?.[v.key]?.[0]; if(val==null) return;
-      rows.push({c,val}); L.marker([c.lat,c.lon],{icon:valIcon(v.fmt(val),v.color(val)),keyboard:false}).bindTooltip(`${c.name}: ${v.fmt(val)} · ${v.label} (modelo)`).addTo(g);});
+      rows.push({c,val}); L.marker([c.lat,c.lon],{icon:valIcon(v.fmt(val),v.color(val)),keyboard:false}).bindTooltip(`${c.name}: ${v.fmt(val)}, ${v.label} (modelo)`).addTo(g);});
     if(!rows.length) throw new Error("Open-Meteo respondió sin valores");
     rows.sort((a,b)=>b.val-a.val);
     setStatus(id,"ok",`${v.label}. Pronóstico de modelo, no medición.`);
@@ -337,7 +336,7 @@ const LAYERS=[
         .bindPopup(`<b>Río ${esc(r.name)}</b> (punto aproximado)<br>Hoy: ${now!=null?now.toFixed(0)+" m³/s":"sin dato"}<br>Máximo próximos 7 días: ${mx!=null?mx.toFixed(0)+" m³/s":"sin dato"}${spark(vals)}<small>Modelo GloFAS. ${r.check?"Punto por verificar. ":""}Celda usada: ${d[i].latitude.toFixed(3)}, ${d[i].longitude.toFixed(3)}</small>`).addTo(g);});
     if(!rows.length) throw new Error("Open-Meteo respondió sin valores");
     setStatus(id,"ok","Caudal simulado: 7 días atrás y 7 de pronóstico. No reemplaza las estaciones hidrométricas.");
-    listCard(id,"Caudal de ríos (modelo GloFAS)","m³/s hoy y máximo pronosticado en 7 días. Puntos aproximados; sin umbrales oficiales.",`<ul class="list">${rows.map(x=>`<li><button data-lat="${x.r.lat}" data-lon="${x.r.lon}"><span>${esc(x.r.name)} (${x.r.pais})${x.r.check?" · por verificar":""}</span><span class="v">${x.now!=null?x.now.toFixed(0):"—"} → ${x.mx!=null?x.mx.toFixed(0):"—"}</span>${spark(x.vals)}</button></li>`).join("")}</ul>`);
+    listCard(id,"Caudal de ríos (modelo GloFAS)","m³/s hoy y máximo pronosticado en 7 días. Puntos aproximados; sin umbrales oficiales.",`<ul class="list">${rows.map(x=>`<li><button data-lat="${x.r.lat}" data-lon="${x.r.lon}"><span>${esc(x.r.name)} (${x.r.pais})${x.r.check?", por verificar":""}</span><span class="v">${x.now!=null?x.now.toFixed(0):"—"} → ${x.mx!=null?x.mx.toFixed(0):"—"}</span>${spark(x.vals)}</button></li>`).join("")}</ul>`);
     g.on("remove",()=>dropCard(id));
     return g;
   }},
@@ -351,7 +350,7 @@ const LAYERS=[
     const storms=res.data.activeStorms||[], g=L.layerGroup();
     storms.forEach(s=>{ if(s.latitudeNumeric==null) return;
       L.circleMarker([s.latitudeNumeric,s.longitudeNumeric],{radius:10,color:"#fff",weight:2,fillColor:"#FF4D4D",fillOpacity:.9})
-        .bindPopup(`<b>${esc(s.classification||"")} ${esc(s.name||"")}</b><br>Vientos: ${esc(s.intensity??"?")} nudos · Presión: ${esc(s.pressure??"?")} mb<br>Actualizado: ${esc(s.lastUpdate||"")}<br><a href="https://www.nhc.noaa.gov/" target="_blank" rel="noopener">Pronóstico oficial NHC</a>`).addTo(g);});
+        .bindPopup(`<b>${esc(s.classification||"")} ${esc(s.name||"")}</b><br>Vientos: ${esc(s.intensity??"?")} nudos, Presión: ${esc(s.pressure??"?")} mb<br>Actualizado: ${esc(s.lastUpdate||"")}<br><a href="https://www.nhc.noaa.gov/" target="_blank" rel="noopener">Pronóstico oficial NHC</a>`).addTo(g);});
     // La copia en data/ se renueva al menos cada 6 h; si pasó mucho más, no se afirma nada.
     const horas=res.data.copiado_utc?(Date.now()-Date.parse(res.data.copiado_utc))/36e5:0;
     if(horas>NHC_MAX_H){ setStatus(id,"warn",`La copia del NHC tiene ${Math.round(horas)} h y puede estar desactualizada. Consulta nhc.noaa.gov.`); return g; }
@@ -414,7 +413,7 @@ const LAYERS=[
     const marker=L.marker([0,0],{icon:L.divIcon({className:"",html:'<div class="iss-icon" aria-hidden="true">🛰️</div>',iconSize:[28,28],iconAnchor:[14,14]}),title:"Estación Espacial Internacional"}).addTo(g);
     const track=L.polyline([],{color:"#9FE8FF",weight:1.5,dashArray:"4 4"}).addTo(g);
     const tick=()=>{const p=subPoint(sat,new Date()); if(!p) return setStatus(id,"err","No se pudo calcular la posición.");
-      marker.setLatLng([p.lat,p.lon]).bindTooltip(`EEI · ${p.lat.toFixed(1)}°, ${p.lon.toFixed(1)}° · ${p.h.toFixed(0)} km de altura`);
+      marker.setLatLng([p.lat,p.lon]).bindTooltip(`EEI, ${p.lat.toFixed(1)}°, ${p.lon.toFixed(1)}°, ${p.h.toFixed(0)} km de altura`);
       const seg=[[]]; for(let m=0;m<=90;m+=1){const q=subPoint(sat,new Date(Date.now()+m*6e4)); if(!q) continue; const cur=seg.at(-1), last=cur.at(-1);
         if(last&&Math.abs(q.lon-last[1])>180) seg.push([]); seg.at(-1).push([q.lat,q.lon]);}
       track.setLatLngs(seg);};
@@ -481,7 +480,7 @@ const LAYERS=[
         const cerca=lat>BBOX.s-15&&lat<BBOX.n+15&&lon>BBOX.w-20&&lon<BBOX.e+20, luz=sunlit(pv.position,d), noche=sunAlt(d,14.3,-87.6)<-6;
         const brilla=cerca&&luz&&noche; if(cerca) arriba++; if(brilla) vis++;
         m.setLatLng([lat,lon]).setStyle({fillColor:brilla?"#FFD86B":"#8A94A8",radius:brilla?5:3,opacity:1,fillOpacity:brilla?1:.7})
-         .bindTooltip(`${esc(s.name)} · ${gd.height.toFixed(0)} km${brilla?" · iluminado y de noche en la región":""}`);});
+         .bindTooltip(`${esc(s.name)}, ${gd.height.toFixed(0)} km${brilla?", iluminado y de noche en la región":""}`);});
       setStatus(id,"live",`${sats.length} satélites (${origen}). Sobre la región: ${arriba}; ${noche()?`${vis} iluminados y potencialmente visibles a simple vista.`:"ahora es de día en la región: no se ven."}`);
     };
     const noche=()=>sunAlt(new Date(),14.3,-87.6)<-6;
@@ -519,7 +518,7 @@ function osmRefresh(){
         els.forEach(e=>{const lat=e.lat??e.center?.lat, lon=e.lon??e.center?.lon; if(lat==null) return;
           const t=e.tags||{}, isH=k==="health";
           L.circleMarker([lat,lon],{radius:isH?6:5,color:"#fff",weight:1,fillColor:isH?"#FF5A7A":"#7FB2FF",fillOpacity:.9})
-            .bindPopup(`<b>${esc(t.name||"Sin nombre en OSM")}</b><br>${esc(t.amenity||"")}${t["addr:city"]?" · "+esc(t["addr:city"]):""}<br><a href="https://www.openstreetmap.org/${e.type}/${e.id}" target="_blank" rel="noopener">Ver en OpenStreetMap</a>`).addTo(g);});
+            .bindPopup(`<b>${esc(t.name||"Sin nombre en OSM")}</b><br>${esc(t.amenity||"")}${t["addr:city"]?", "+esc(t["addr:city"]):""}<br><a href="https://www.openstreetmap.org/${e.type}/${e.id}" target="_blank" rel="noopener">Ver en OpenStreetMap</a>`).addTo(g);});
         setStatus(k,"ok",`${els.length}${!own&&els.length>=OSM_MAX?" (límite alcanzado; acércate más)":""} lugares en esta vista según OSM (${origin}).`);
       }
     }catch(e){ act.forEach(k=>setStatus(k,"err",`OpenStreetMap: ${e.message}.`)); }
@@ -625,13 +624,13 @@ const norm=s=>s.normalize("NFD").replace(/[̀-ͯ]/g,"").toLowerCase();
 const kmEntre=(a,b,c,d)=>{const r=Math.PI/180,x=(d-b)*r*Math.cos((a+c)/2*r),y=(c-a)*r;return 6371*Math.hypot(x,y);};
 const searchCtl=L.control({position:"topright"});
 searchCtl.onAdd=()=>{ const d=L.DomUtil.create("div","search"); L.DomEvent.disableClickPropagation(d); L.DomEvent.disableScrollPropagation(d);
-  d.innerHTML=`<form role="search"><label for="q" class="sr">Buscar un lugar</label><input id="q" list="q-list" placeholder="Buscar: Choluteca, Lempa, Celaque…" autocomplete="off"><button type="submit">Ir</button></form><datalist id="q-list">${PLACES.map(p=>`<option value="${esc(p.name)}">${esc(p.tipo)} · ${esc(p.pais)}</option>`).join("")}</datalist><p class="search-msg" id="q-msg" role="status" aria-live="polite"></p>`;
+  d.innerHTML=`<form role="search"><label for="q" class="sr">Buscar un lugar</label><input id="q" list="q-list" placeholder="Buscar: Choluteca, Lempa, Celaque…" autocomplete="off"><button type="submit">Ir</button></form><datalist id="q-list">${PLACES.map(p=>`<option value="${esc(p.name)}">${esc(p.tipo)}, ${esc(p.pais)}</option>`).join("")}</datalist><p class="search-msg" id="q-msg" role="status" aria-live="polite"></p>`;
   return d; };
 searchCtl.addTo(map);
 function placeInfo(p){
   const out=[];
   const ci=CITIES.findIndex(c=>c.lat===p.lat&&c.lon===p.lon&&c.name===p.name);
-  if(ci>=0&&meteoCache?.[ci]?.daily){ const d=meteoCache[ci].daily; out.push(`Lluvia hoy ${d.precipitation_sum?.[0]?.toFixed(0)??"s/d"} mm · sensación máx. ${d.apparent_temperature_max?.[0]?.toFixed(0)??"s/d"} °C · UV ${d.uv_index_max?.[0]?.toFixed(0)??"s/d"} <small>(modelo)</small>`); }
+  if(ci>=0&&meteoCache?.[ci]?.daily){ const d=meteoCache[ci].daily; out.push(`Lluvia hoy ${d.precipitation_sum?.[0]?.toFixed(0)??"s/d"} mm, sensación máx. ${d.apparent_temperature_max?.[0]?.toFixed(0)??"s/d"} °C, UV ${d.uv_index_max?.[0]?.toFixed(0)??"s/d"} <small>(modelo)</small>`); }
   if(ci>=0&&airLast?.[ci]?.current?.us_aqi!=null) out.push(`Calidad del aire: índice ${airLast[ci].current.us_aqi} <small>(modelo CAMS)</small>`);
   if(quakesLast?.length){ let best=null; quakesLast.forEach(f=>{const [lo,la]=f.geometry.coordinates, k=kmEntre(p.lat,p.lon,la,lo); if(!best||k<best.k) best={k,f};});
     if(best&&best.k<150) out.push(`Sismo más cercano (30 días): M ${best.f.properties.mag?.toFixed(1)} a ${best.k.toFixed(0)} km`); }
@@ -646,7 +645,7 @@ function goPlace(texto){
   const rm=matchMedia("(prefers-reduced-motion: reduce)").matches;
   map.flyTo([p.lat,p.lon],p.tipo.startsWith("Río")?10:11,{duration:rm?0:.8});
   const info=placeInfo(p);
-  L.popup().setLatLng([p.lat,p.lon]).setContent(`<b>${esc(p.name)}</b><br>${esc(p.tipo)} · ${esc(p.pais)}<br><small>Coordenada aproximada: ${p.lat.toFixed(2)}, ${p.lon.toFixed(2)}</small>${p.note?`<br><small>${esc(p.note)}</small>`:""}${info.length?`<ul class="pop-list">${info.map(i=>`<li>${i}</li>`).join("")}</ul>`:`<br><small>Activá capas (lluvia, aire, sismos) para ver datos de este lugar.</small>`}${p.pag?`<br><a href="${p.pag}">Contaminación lumínica en ${esc(p.pais)}</a>`:""}`).openOn(map);
+  L.popup().setLatLng([p.lat,p.lon]).setContent(`<b>${esc(p.name)}</b><br>${esc(p.tipo)}, ${esc(p.pais)}<br><small>Coordenada aproximada: ${p.lat.toFixed(2)}, ${p.lon.toFixed(2)}</small>${p.note?`<br><small>${esc(p.note)}</small>`:""}${info.length?`<ul class="pop-list">${info.map(i=>`<li>${i}</li>`).join("")}</ul>`:`<br><small>Activá capas (lluvia, aire, sismos) para ver datos de este lugar.</small>`}${p.pag?`<br><a href="${p.pag}">Contaminación lumínica en ${esc(p.pais)}</a>`:""}`).openOn(map);
 }
 document.querySelector(".search form").onsubmit=e=>{e.preventDefault(); goPlace($("q").value);};
 $("q").addEventListener("change",e=>{ if(PLACES.some(p=>p.name===e.target.value)) goPlace(e.target.value); });
@@ -688,8 +687,8 @@ function renderMoon(){
   const lit=`M40 ${40-r} A${r} ${r} 0 0 ${waxing?1:0} 40 ${40+r} A${Math.abs(k)} ${r} 0 0 ${(k>0)===waxing?0:1} 40 ${40-r}Z`;
   $("moon").innerHTML=`<div class="moon"><svg width="80" height="80" viewBox="0 0 80 80" role="img" aria-label="${moonName(a)}, ${Math.round(il*100)} % iluminada">
     <circle cx="40" cy="40" r="${r}" fill="#26314A"/><path d="${lit}" fill="#F3EBD3"/></svg>
-    <div><b>${moonName(a)}</b>${Math.round(il*100)} % iluminada · ${a.toFixed(1)} días<br>
-    <span class="sub">Próxima luna nueva: ${nextNew.toLocaleDateString("es-HN",{day:"numeric",month:"long"})} · llena: ${nextFull.toLocaleDateString("es-HN",{day:"numeric",month:"long"})}</span></div></div>
+    <div><b>${moonName(a)}</b>${Math.round(il*100)} % iluminada, ${a.toFixed(1)} días<br>
+    <span class="sub">Próxima luna nueva: ${nextNew.toLocaleDateString("es-HN",{day:"numeric",month:"long"})}, llena: ${nextFull.toLocaleDateString("es-HN",{day:"numeric",month:"long"})}</span></div></div>
     <p class="sub" style="margin-top:10px">Cálculo aproximado (error de algunas horas). Para observar estrellas débiles, mejor alrededor de luna nueva.</p>`;
 }
 // ================= Cielo: meteoros =================
@@ -754,7 +753,7 @@ async function renderPasses(){
     const sat=await issSatrec();
     const obs=[{name:"Tegucigalpa",lat:14.08,lon:-87.21,h:1},{name:"San Salvador",lat:13.69,lon:-89.19,h:0.7}];
     box.innerHTML=obs.map(o=>{const ps=passes(sat,o).filter(p=>p.dark&&p.lit).slice(0,4);
-      return `<h3 class="sub" style="color:var(--ink);font-weight:600;margin:6px 0 2px">${o.name}</h3>${ps.length?`<ul class="list">${ps.map(p=>`<li><div class="item"><span>${fmtDate(p.start)}</span><span class="v">${Math.round(p.max)}°</span><small>Duración ${Math.round((p.end-p.start)/6e4)} min · altura máxima ${Math.round(p.max)}° sobre el horizonte</small></div></li>`).join("")}</ul>`:`<div class="empty">No hay pases visibles de noche en los próximos 4 días. Es normal: la estación se ve en rachas de una o dos semanas.</div>`}`;}).join("")
+      return `<h3 class="sub" style="color:var(--ink);font-weight:600;margin:6px 0 2px">${o.name}</h3>${ps.length?`<ul class="list">${ps.map(p=>`<li><div class="item"><span>${fmtDate(p.start)}</span><span class="v">${Math.round(p.max)}°</span><small>Duración ${Math.round((p.end-p.start)/6e4)} min, altura máxima ${Math.round(p.max)}° sobre el horizonte</small></div></li>`).join("")}</ul>`:`<div class="empty">No hay pases visibles de noche en los próximos 4 días. Es normal: la estación se ve en rachas de una o dos semanas.</div>`}`;}).join("")
       +`<p class="sub" style="margin-top:8px">Solo pases de noche con la estación iluminada por el Sol, más de 10° sobre el horizonte. Cálculo estimado con elementos orbitales de ${issEpochText}</p>`;
   }catch(e){ box.innerHTML=`<div class="empty">No se pudieron calcular los pases: ${esc(e.message)}. Revisa tu conexión y recarga la página.</div>`; }
 }

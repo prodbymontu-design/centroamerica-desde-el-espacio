@@ -13,14 +13,17 @@
   // ================= Barra de herramientas =================
   const css = document.createElement("style");
   css.textContent = `
-    .tools{display:flex;flex-wrap:wrap;gap:8px;padding:10px 12px;background:#0D1A36;border-top:1px solid #24365C}
-    .tools .btn[aria-pressed="true"]{border-color:#F5A623;box-shadow:inset 0 0 0 2px #F5A623}
-    .tools-msg{padding:0 12px 10px;margin:0;font-size:.85rem;color:#C9D6EC;background:#0D1A36}
+    .tools{display:flex;flex-wrap:wrap;gap:2px 18px;padding:6px 14px;background:var(--noche)}
+    .tools .btn{all:unset;cursor:pointer;min-height:44px;display:inline-flex;align-items:center;color:var(--sobre-noche-tenue);font-size:.9375rem;text-decoration:underline;text-decoration-color:transparent;text-decoration-thickness:2px;text-underline-offset:.35em}
+    .tools .btn:hover{color:var(--sobre-noche)}
+    .tools .btn:focus-visible{outline:3px solid var(--sodio);outline-offset:2px}
+    .tools .btn[aria-pressed="true"]{color:var(--sobre-noche);text-decoration-color:var(--sodio)}
+    .tools-msg{padding:0 14px 12px;margin:0;font-size:.875rem;color:var(--sobre-noche-tenue);background:var(--noche)}
     .tools-msg:empty{display:none}
-    .quake-panel{display:none;align-items:center;gap:10px;padding:0 12px 12px;font-size:.88rem;color:#E6ECF5;background:#0D1A36}
-    .quake-panel output{font-weight:700;color:#F5A623;min-width:3em}
+    .quake-panel{display:none;align-items:center;gap:10px;padding:0 14px 12px;font-size:.875rem;color:var(--sobre-noche);background:var(--noche)}
+    .quake-panel output{font-weight:800;color:var(--sodio);min-width:3em}
     .quake-panel.on{display:flex}
-    .quake-panel input{flex:1;accent-color:var(--accent);min-height:44px}
+    .quake-panel input{flex:1;accent-color:var(--sodio);min-height:44px}
     .ficha-punto dl{display:grid;grid-template-columns:auto auto;gap:2px 12px;margin:6px 0}
     .ficha-punto dt{color:#55627A}.ficha-punto dd{margin:0;font-weight:600;text-align:right}
     .print-only{display:none}
