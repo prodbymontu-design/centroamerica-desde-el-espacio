@@ -91,6 +91,7 @@ section{margin-top:clamp(48px,7vw,80px)}
     <li><i class="perdida-i"></i>Se veía en 2014 y ya no en 2025</li>
     <li id="hora"></li>
   </ul>
+  <p class="texto"><a id="en-astromap" href="https://astromap-green.vercel.app/">Ver este cielo en AstroMap, el mapa de estrellas</a></p>
 </section>
 
 <section class="ancho" id="probar" aria-labelledby="h-probar">
@@ -157,6 +158,7 @@ const magnitudLimite = (brillo) => 7.93 - 5 * Math.log10(10 ** (4.316 - brillo /
 const EXTINCION_K = 0.2;
 const masaDeAire = (alt) => 1 / (Math.sin(alt) + 0.50572 * (alt / RAD + 6.07995) ** -1.6364);   // Kasten y Young (1989)
 const HORA_LOCAL = 21;         // 9:00 p. m.
+const ASTRO_URL = "https://astromap-green.vercel.app";
 const UTC_LOCAL = -6;          // Honduras y El Salvador, sin horario de verano
 const ALIAS = { tegucigalpa: "distrito central|HN", comayaguela: "distrito central|HN" };
 const fmt = (n, d = 1) => n.toLocaleString("es", { minimumFractionDigits: d, maximumFractionDigits: d });
@@ -295,7 +297,9 @@ function elegir(m, { mag = null, animar = true } = {}) {
   pintarComparacion(animar);
   pintarSolo();
   const p = new URLSearchParams(location.search);
-  p.set("lugar", m[0]);
+  p.set("lugar", m.etiqueta);   // con país (y latitud si se repite): hay tres Santa Ana
+  // El mismo municipio en AstroMap, que hace la misma estimación con los mismos datos
+  $("en-astromap").href = `${ASTRO_URL}/?${new URLSearchParams({ lugar: etiqueta(m) })}`;
   if (mag !== null) p.set("mag", $("mag").value); else p.delete("mag");
   history.replaceState(null, "", `?${p}${location.hash}`);
 }
