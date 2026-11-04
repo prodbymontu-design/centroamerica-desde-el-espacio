@@ -145,7 +145,16 @@ Herramienta «Pérdida de bosque (La Mosquitia)» en la plataforma: dónde el sa
 - `python exportar_bosque.py`: busca en CMR el gránulo más reciente de cada cuadro MGRS (cada uno arrastra el estado de un año), baja dos capas por cuadro (~1,5 MB; caché en `.cache_dist/`, que no se sube) y escribe `data/bosque_mosquitia.json`. Usa la cuenta de Earthdata de `~/.netrc`.
 - Áreas protegidas: los polígonos de WDPA se sacan una vez de Earth Engine (`--areas`) a `insumos/areas_mosquitia.geojson`. Esa carpeta no se publica: la licencia de WDPA no permite redistribuir los polígonos.
 - Automático: `.github/workflows/bosque-mosquitia.yml`, los lunes. **Necesita** los secretos `EARTHDATA_USER` y `EARTHDATA_PASS` en GitHub (Settings → Secrets and variables → Actions); sin ellos, la tarea avisa y no hace nada.
-- Límites: pérdida de vegetación **no es lo mismo que deforestación**: incluye quemas de sabana de pino (el pico es marzo–abril), huracanes y ríos que cambian de cauce. Las nubes retrasan la detección. Es una alerta para revisar en el terreno, no un dato oficial; la autoridad forestal es el ICF.
+- Límites (bosque): pérdida de vegetación **no es lo mismo que deforestación**: incluye quemas de sabana de pino (el pico es marzo–abril), huracanes y ríos que cambian de cauce. Las nubes retrasan la detección. Es una alerta para revisar en el terreno, no un dato oficial; la autoridad forestal es el ICF.
+
+## 10. Islas de calor en Tegucigalpa, San Pedro Sula y San Salvador (ECOSTRESS, NASA)
+
+Herramienta «Islas de calor (ciudades)» en la plataforma: qué zonas de cada ciudad tienen la superficie más caliente que su entorno en las tardes despejadas, y qué escuelas y centros de salud de OpenStreetMap quedan en las zonas más calientes (+4 °C o más).
+
+- Fuente: ECOSTRESS (sensor térmico de la NASA en la Estación Espacial), producto ECO_L2T_LSTE v002, 70 m, desde 2018. Se usa la v002 porque la v003 solo trae 2025–2026. La Estación pasa a horas distintas cada día: se toman solo las pasadas de 12:00 a 15:59, el momento más caliente (Landsat pasa a las 10:30 y no lo ve).
+- `python exportar_calor.py`: lee solo el recorte de cada ciudad de cada imagen (COG por HTTP con el token de Earthdata; sin bajar la imagen entera), quita nubes, agua y pasadas con menos del 80 % despejado o con mediana menor a 15 °C (nubes que la máscara no vio). En cada pasada resta la mediana del recuadro y luego toma la mediana por píxel (mínimo 5 pasadas). Escribe `data/calor.json` y `data/calor_<ciudad>.png`.
+- No tiene tarea automática: el patrón de calor de una ciudad cambia en años, no en semanas. Correrlo una vez al año basta.
+- Límites: es la temperatura de la **superficie** (techos, asfalto, suelo), no del aire; no sirve para dar alertas de calor. El suelo desnudo y los potreros secos de los cerros también salen calientes. La comparación es contra la mediana del recuadro, así que depende de cuánto campo y bosque entra en él: en San Salvador casi toda el área metropolitana queda caliente frente a su anillo verde (399 de 441 escuelas y centros de salud). Sirve para decidir dónde plantar árboles, poner techos claros o priorizar escuelas.
 
 ## Verificar antes de presentar
 

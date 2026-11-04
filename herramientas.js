@@ -126,6 +126,14 @@
     .bosque-panel svg{display:block;max-width:100%;height:auto}
     .bosque-panel table{border-collapse:collapse;margin-top:8px}
     .bosque-panel td,.bosque-panel th{padding:3px 14px 3px 0;text-align:left;font-weight:400;color:var(--sobre-noche-tenue)}
+    .calor-panel{display:none;padding:0 14px 14px;background:var(--noche);color:var(--sobre-noche);font-size:.875rem}
+    .calor-panel.on{display:block}
+    .calor-panel .ciudades{display:flex;flex-wrap:wrap;gap:2px 18px}
+    .calor-panel .ciudades button{all:unset;cursor:pointer;min-height:44px;display:inline-flex;align-items:center;color:var(--sobre-noche-tenue);text-decoration:underline;text-decoration-color:transparent;text-decoration-thickness:2px;text-underline-offset:.35em}
+    .calor-panel .ciudades button[aria-pressed="true"]{color:var(--sobre-noche);text-decoration-color:var(--sodio)}
+    .calor-panel .ciudades button:focus-visible{outline:3px solid var(--sodio);outline-offset:2px}
+    .calor-panel ul{list-style:none;display:flex;flex-wrap:wrap;gap:4px 16px;padding:0;margin:6px 0 0;color:var(--sobre-noche-tenue)}
+    .calor-panel li::before{content:"";display:inline-block;width:12px;height:12px;margin-right:6px;vertical-align:-1px;background:var(--c)}
     .bosque-panel td.n{text-align:right;color:var(--sobre-noche);font-variant-numeric:tabular-nums}
     .quake-panel input{flex:1;accent-color:var(--sodio);min-height:44px}
     .ficha-punto dl{display:grid;grid-template-columns:auto auto;gap:2px 12px;margin:6px 0}
@@ -153,6 +161,7 @@
     <button class="btn" type="button" id="t-inunda" aria-pressed="false">Zonas que se inundan (Valle de Sula)</button>
     <button class="btn" type="button" id="t-fondo" aria-pressed="false">Profundidad del mar (Islas de la Bahía)</button>
     <button class="btn" type="button" id="t-bosque" aria-pressed="false">Pérdida de bosque (La Mosquitia)</button>
+    <button class="btn" type="button" id="t-calor" aria-pressed="false">Islas de calor (ciudades)</button>
     <button class="btn" type="button" id="t-bajar">Descargar capas visibles</button>
     <button class="btn" type="button" id="t-imprimir">Imprimir mapa</button>`;
   const msg = document.createElement("p");
@@ -163,7 +172,9 @@
   panelSismos.innerHTML = `<label for="t-anio">Hasta</label><input type="range" id="t-anio" min="1900" max="${new Date().getFullYear()}" step="1"><output id="t-anio-v"></output>`;
   const panelBosque = document.createElement("div");
   panelBosque.className = "bosque-panel";
-  nota.after(barra, msg, panelSismos, panelBosque);
+  const panelCalor = document.createElement("div");
+  panelCalor.className = "calor-panel";
+  nota.after(barra, msg, panelSismos, panelBosque, panelCalor);
   const avisar = (t) => { msg.textContent = t; };
 
   // ================= Compartir esta vista =================
@@ -419,6 +430,39 @@
   };
   if (!document.querySelector("#sources [data-bosque]")) $("sources")?.insertAdjacentHTML("beforeend",
     `<tr data-bosque><td>Pérdida de bosque (herramienta)</td><td><a href="https://www.jpl.nasa.gov/go/opera">OPERA DIST-ALERT-HLS</a> (NASA JPL, LP DAAC); áreas protegidas de WDPA (solo para el cálculo)</td><td>Observación</td><td>Archivo del sitio, semanal</td><td>Datos abiertos de la NASA</td><td>Landsat y Sentinel-2 a 30 m: las nubes retrasan la detección. Solo pérdida confirmada. No distingue la causa. No es un dato oficial del ICF.</td></tr>`);
+
+  // ================= Islas de calor (ECOSTRESS) =================
+  // data/calor.json y data/calor_<ciudad>.png los genera exportar_calor.py.
+  let calor = null, capaCalor = null, ciudadCalor = "tegucigalpa";
+  function dibujarCalor() {
+    capaCalor?.remove();
+    const C = calor.ciudades[ciudadCalor];
+    panelCalor.querySelectorAll(".ciudades button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.c === ciudadCalor)));
+    const img = L.imageOverlay(`data/calor_${ciudadCalor}.png`, C.limites, { opacity: 0.85, attribution: "Calor: ECOSTRESS (NASA JPL)" });
+    const marca = (p) => L.circleMarker([p.lat, p.lon], { radius: 4 })
+      .bindTooltip(`${esc(p.n)}: ${num(p.anom, 1)} °C más que su entorno`)
+      .bindPopup(`<b>${esc(p.n)}</b><br>${p.tipo === "salud" ? "Centro de salud" : "Escuela"} (OpenStreetMap)<br>Su superficie está <b>${num(p.anom, 1)} °C</b> más caliente que la mediana de la zona en las tardes despejadas.<br><small style="color:#55627A">Temperatura del suelo y los techos, no del aire. Árboles y techos claros ayudan.</small>`);
+    const salud = C.lugares.filter((p) => p.tipo === "salud").map(marca), escuelas = C.lugares.filter((p) => p.tipo === "escuela").map(marca);
+    capaCalor = L.layerGroup([img, ...salud, ...escuelas]).addTo(map);
+    entrar("lugares", [img]); entrar("health", salud); entrar("schools", escuelas);
+    map.fitBounds(C.limites, { animate: !reducido });
+    const ns = C.lugares.filter((p) => p.tipo === "escuela").length, nh = salud.length;
+    avisar(`${C.nombre}: en las tardes despejadas (${C.pasadas} pasadas del sensor ECOSTRESS entre ${C.periodo[0].slice(0, 4)} y ${C.periodo[1].slice(0, 4)}, de 12:00 a 16:00), la superficie típica está a ${num(C.temp_tipica_c)} °C y las zonas más calientes a ${num(C.temp_caliente_c)} °C. ${num(C.km2_calientes, 1)} km² (${num(C.pct_calientes, 1)} % del recuadro) están ${calor.umbral_caliente_c} °C o más por encima de la mediana del recuadro (ciudad, cerros y campo, comparados a igual altura). Ahí hay ${ns} escuelas y ${nh} centros de salud de OpenStreetMap, de ${C.lugares_revisados} revisados (OSM está incompleto)${C.lugares.length ? `; los más calientes: ${C.lugares.slice(0, 3).map((p) => `${p.n} (+${num(p.anom, 1)} °C)`).join(", ")}` : ""}. Fuera de la ciudad, el suelo desnudo y los potreros secos también se calientan. Es la temperatura del suelo y los techos, no del aire: sirve para saber dónde plantar árboles o poner techos claros, no para dar una alerta de calor.`);
+  }
+  $("t-calor").onclick = async () => {
+    const on = $("t-calor").getAttribute("aria-pressed") !== "true";
+    $("t-calor").setAttribute("aria-pressed", String(on));
+    panelCalor.classList.toggle("on", on);
+    if (!on) { capaCalor?.remove(); capaCalor = null; panelCalor.innerHTML = ""; avisar(""); return; }
+    calor = calor || (await cargar("data/calor.json"));
+    if (!calor?.ciudades) { avisar("Todavía no hay datos de calor en el sitio (falta correr exportar_calor.py)."); $("t-calor").setAttribute("aria-pressed", "false"); panelCalor.classList.remove("on"); return; }
+    panelCalor.innerHTML = `<div class="ciudades" role="group" aria-label="Ciudad">${Object.entries(calor.ciudades).map(([k, C]) => `<button type="button" data-c="${k}" aria-pressed="false">${esc(C.nombre)}</button>`).join("")}</div>
+      <ul aria-label="Leyenda">${calor.clases.map(([d, c], i) => `<li style="--c:${c}">${i === calor.clases.length - 1 ? `+${d} °C o más` : `+${d} a +${calor.clases[i + 1][0]} °C`}</li>`).join("")}<li style="--c:${calor.fresco[1]}">${String(calor.fresco[0]).replace("-", "−")} °C o menos (más fresco)</li></ul>`;
+    panelCalor.querySelectorAll(".ciudades button").forEach((b) => b.addEventListener("click", () => { ciudadCalor = b.dataset.c; dibujarCalor(); }));
+    dibujarCalor();
+  };
+  if (!document.querySelector("#sources [data-calor]")) $("sources")?.insertAdjacentHTML("beforeend",
+    `<tr data-calor><td>Islas de calor (herramienta)</td><td><a href="https://ecostress.jpl.nasa.gov/">ECOSTRESS</a> (NASA JPL, LP DAAC), desde 2018</td><td>Observación</td><td>Archivo del sitio</td><td>Datos abiertos de la NASA</td><td>Temperatura de la superficie a 70 m, no del aire. Solo tardes despejadas; diferencia frente a la mediana del recuadro.</td></tr>`);
 
   // ================= Descargar capas visibles =================
   const texto = (html) => { const t = document.createElement("div"); t.innerHTML = html || ""; return t.textContent.trim(); };
