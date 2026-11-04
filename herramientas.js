@@ -133,6 +133,9 @@
     .calor-panel .ciudades button[aria-pressed="true"]{color:var(--sobre-noche);text-decoration-color:var(--sodio)}
     .calor-panel .ciudades button:focus-visible{outline:3px solid var(--sodio);outline-offset:2px}
     .calor-panel ul{list-style:none;display:flex;flex-wrap:wrap;gap:4px 16px;padding:0;margin:6px 0 0;color:var(--sobre-noche-tenue)}
+    .calor-panel table{border-collapse:collapse;margin-top:10px}
+    .calor-panel td,.calor-panel th{padding:3px 14px 3px 0;text-align:left;font-weight:400;color:var(--sobre-noche-tenue)}
+    .calor-panel td.n{text-align:right;color:var(--sobre-noche);font-variant-numeric:tabular-nums}
     .calor-panel li::before{content:"";display:inline-block;width:12px;height:12px;margin-right:6px;vertical-align:-1px;background:var(--c)}
     .noche-panel{display:none;padding:0 14px 14px;background:var(--noche);color:var(--sobre-noche);font-size:.875rem}
     .noche-panel.on{display:block}
@@ -175,6 +178,7 @@
     <button class="btn" type="button" id="t-fondo" aria-pressed="false">Profundidad del mar (Islas de la Bahía)</button>
     <button class="btn" type="button" id="t-bosque" aria-pressed="false">Pérdida de bosque (La Mosquitia)</button>
     <button class="btn" type="button" id="t-calor" aria-pressed="false">Islas de calor (ciudades)</button>
+    <button class="btn" type="button" id="t-altura" aria-pressed="false">Altura del bosque (GEDI)</button>
     <button class="btn" type="button" id="t-bajar">Descargar capas visibles</button>
     <button class="btn" type="button" id="t-imprimir">Imprimir mapa</button>`;
   const msg = document.createElement("p");
@@ -191,7 +195,9 @@
   panelCasas.className = "bosque-panel";
   const panelNoche = document.createElement("div");
   panelNoche.className = "noche-panel";
-  nota.after(barra, msg, panelNoche, panelSismos, panelBosque, panelCalor, panelCasas);
+  const panelAltura = document.createElement("div");
+  panelAltura.className = "calor-panel";
+  nota.after(barra, msg, panelNoche, panelSismos, panelBosque, panelCalor, panelCasas, panelAltura);
   const avisar = (t) => { msg.textContent = t; };
 
   // ================= Compartir esta vista =================
@@ -441,6 +447,41 @@
   };
   if (!document.querySelector("#sources [data-inunda]")) $("sources")?.insertAdjacentHTML("beforeend",
     `<tr data-inunda><td>Zonas que se inundan (herramienta)</td><td><a href="https://www.jpl.nasa.gov/go/opera">OPERA DSWx-S1</a> (NASA JPL) y JRC Global Surface Water</td><td>Observación</td><td>Archivo del sitio</td><td>Datos abiertos de la NASA; JRC CC BY 4.0</td><td>Solo Valle de Sula, desde agosto de 2024. Radar: puede confundir pavimento mojado o sombras. No es un mapa oficial de amenaza.</td></tr>`);
+
+  // ================= Altura del bosque (GEDI) =================
+  // data/bosque_altura.json lo genera exportar_gedi.py: [lat, lon, altura m (mediana rh98), disparos] por celda.
+  const ALTURAS = [[10, "#D9E3B0"], [20, "#A7C47A"], [30, "#6E9F4E"], [40, "#3C7A3A"], [Infinity, "#1E5230"]];
+  const colorAltura = (m) => ALTURAS.find(([h]) => m < h)[1];
+  let altura = null, capaAltura = null, zonaAltura = "mosquitia";
+  function dibujarAltura() {
+    capaAltura?.remove();
+    const Z = altura.zonas[zonaAltura], lienzo = L.canvas({ padding: 0.2 });
+    panelAltura.querySelectorAll(".ciudades button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.z === zonaAltura)));
+    const radio = zonaAltura === "celaque" ? 3 : 2.5;
+    capaAltura = L.layerGroup(Z.puntos.map(([la, lo, h, n]) => L.circleMarker([la, lo], { renderer: lienzo, radius: radio, stroke: false, fillColor: colorAltura(h), fillOpacity: 0.9 })
+      .bindTooltip(`Bosque de ${num(h)} m de alto (mediana de ${n} disparos del láser)`))).addTo(map);
+    map.fitBounds(Z.limites, { animate: !reducido });
+    const D = Z.dentro, F = Z.fuera;
+    $("t-altura-tabla").innerHTML = `<thead><tr><th scope="col"></th><th scope="col">Mediana</th><th scope="col">${altura.alto_m} m o más</th><th scope="col">Disparos</th></tr></thead>
+      <tbody><tr><td>Dentro de ${esc(Z.area)}</td><td class="n">${num(D.mediana_m)} m</td><td class="n">${num(D.pct_alto, 1)} %</td><td class="n">${num(D.disparos)}</td></tr>
+      <tr><td>Fuera, en el mismo recuadro</td><td class="n">${num(F.mediana_m)} m</td><td class="n">${num(F.pct_alto, 1)} %</td><td class="n">${num(F.disparos)}</td></tr></tbody>`;
+    avisar(`${Z.nombre}: altura del bosque medida por el láser GEDI de la NASA desde la Estación Espacial (2019–2025). Dentro de ${Z.area}, el ${num(D.pct_alto, 1)} % de los disparos encontró bosque de ${altura.alto_m} m o más; fuera, en el mismo recuadro, el ${num(F.pct_alto, 1)} %. El láser mide en franjas, por eso el mapa tiene huecos. En laderas empinadas la altura puede salir unos metros más alta de lo real.`);
+  }
+  $("t-altura").onclick = async () => {
+    const on = $("t-altura").getAttribute("aria-pressed") !== "true";
+    $("t-altura").setAttribute("aria-pressed", String(on));
+    panelAltura.classList.toggle("on", on);
+    if (!on) { capaAltura?.remove(); capaAltura = null; panelAltura.innerHTML = ""; avisar(""); return; }
+    altura = altura || (await cargar("data/bosque_altura.json"));
+    if (!altura?.zonas) { avisar("Todavía no hay datos de altura del bosque en el sitio (falta correr exportar_gedi.py)."); $("t-altura").setAttribute("aria-pressed", "false"); panelAltura.classList.remove("on"); return; }
+    panelAltura.innerHTML = `<div class="ciudades" role="group" aria-label="Zona">${Object.entries(altura.zonas).map(([k, Z]) => `<button type="button" data-z="${k}" aria-pressed="false">${esc(Z.nombre)}</button>`).join("")}</div>
+      <ul aria-label="Leyenda">${ALTURAS.map(([h, c], i) => `<li style="--c:${c}">${i === 0 ? `menos de ${h} m` : h === Infinity ? `${ALTURAS[i - 1][0]} m o más` : `${ALTURAS[i - 1][0]} a ${h} m`}</li>`).join("")}</ul>
+      <table class="tabla-altura" id="t-altura-tabla" aria-label="Bosque dentro y fuera del área protegida"></table>`;
+    panelAltura.querySelectorAll(".ciudades button").forEach((b) => b.addEventListener("click", () => { zonaAltura = b.dataset.z; dibujarAltura(); }));
+    dibujarAltura();
+  };
+  if (!document.querySelector("#sources [data-altura]")) $("sources")?.insertAdjacentHTML("beforeend",
+    `<tr data-altura><td>Altura del bosque (herramienta)</td><td><a href="https://gedi.umd.edu/">GEDI</a> L2A (NASA, Universidad de Maryland) vía Earth Engine; áreas protegidas de WDPA (solo para el cálculo)</td><td>Observación</td><td>Archivo del sitio</td><td>Datos abiertos de la NASA</td><td>Muestras en franjas (2019–2025), no un mapa continuo. En laderas empinadas la altura puede salir más alta.</td></tr>`);
 
   // ================= Casas en zonas que se inundan (Open Buildings + OPERA) =================
   // data/casas_inundables.json lo genera exportar_casas_inundables.py: [lat, lon, edificios seguido, edificios a veces]

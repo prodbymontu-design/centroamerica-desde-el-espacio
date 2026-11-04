@@ -176,6 +176,15 @@ Herramienta «La noche año por año» en la plataforma: deslizador (y botón de
 - El año en curso es **parcial y no comparable**: con 9 meses (nov 2026) pesan más la estación seca y los incendios, que este producto no filtra, y el área iluminada «sube» 25 % de golpe. El ranking usa solo años completos.
 - Resultado: de 2014 a 2025 el área con luz nocturna pasó de 5539 a 9089 km² (+64 %). Más ganancia: Distrito Central (+145 km²), Choloma (+78), Juticalpa (+72), San Miguel (+65). VIIRS ve mal la luz blanca de los LED, así que subestima el crecimiento reciente.
 
+## 13. Altura del bosque en La Mosquitia y Celaque (GEDI, NASA)
+
+Herramienta «Altura del bosque (GEDI)» en la plataforma: altura del dosel medida por el láser GEDI de la NASA (desde la Estación Espacial, abril 2019 a julio 2025), por celdas de ~1,1 km en La Mosquitia y ~280 m en Celaque, y cuánto bosque alto (30 m o más) hay dentro y fuera del área protegida.
+
+- Fuente: `LARSE/GEDI/GEDI02_A_002_MONTHLY` en Earth Engine. Altura = rh98. Solo disparos con quality_flag = 1, degrade_flag = 0, sensibilidad ≥ 0,98 y fuera del agua (persistencia Landsat < 10 %). Áreas protegidas de WDPA, solo para el cálculo (no se publican).
+- `python exportar_gedi.py --project maps-513613`: escribe `data/bosque_altura.json`. GEDI ya no toma datos nuevos con regularidad; no necesita tarea automática.
+- Resultado (4 nov 2026): Río Plátano, 36,8 % de los disparos con bosque de 30 m o más dentro de la Biosfera contra 29,5 % fuera (en el mismo recuadro, que incluye Patuca y Tawahka). Celaque, 50,3 % dentro del parque contra 11,8 % fuera.
+- Límites: el láser mide en franjas con huecos, no un mapa continuo. En laderas empinadas (Celaque) el pulso se ensancha y la altura puede salir varios metros más alta.
+
 ## Verificar antes de presentar
 
 - Las capas de NASA GIBS (`VIIRS_Black_Marble`, `VIIRS_CityLights_2012`, `VIIRS_SNPP_DayNightBand_ENCC`) y los IDs de Earth Engine pueden cambiar. Si una imagen no aparece, revisa el nombre de la capa en https://nasa-gibs.github.io/gibs-api-docs/
