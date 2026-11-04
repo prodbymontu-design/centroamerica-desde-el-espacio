@@ -24,7 +24,7 @@ import sys
 import time
 import urllib.parse
 
-from exportar_swot import CACHE, CMR, DATOS, HYDROCRON, abridor_earthdata, json_url, km, leer_zip, tabla_de
+from exportar_swot import CMR, DATOS, HYDROCRON, abridor_earthdata, json_url, km, tabla_de
 
 COLECCIONES = ("SWOT_L2_HR_RiverSP_reach_D", "SWOT_L2_HR_RiverSP_2.0")
 # Nombre, país, punto sobre el cauce (verificar en el mapa).

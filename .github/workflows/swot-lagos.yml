@@ -1,4 +1,4 @@
-# Nivel de lagos y embalses con SWOT (Hydrocron de la NASA, sin cuenta).
+# Nivel de lagos, embalses y ríos con SWOT (Hydrocron de la NASA, sin cuenta).
 # Los códigos de lago ya están en data/swot_ids.json; aquí solo se renuevan las series.
 # Los miércoles a las 08:37 UTC (SWOT pasa cada ~21 días: una vez por semana sobra).
 
@@ -24,11 +24,13 @@ jobs:
       - uses: actions/checkout@v5
 
       - name: Series de nivel
-        run: python3 exportar_swot.py --series
+        run: |
+          python3 exportar_swot.py --series
+          python3 exportar_swot_rios.py --series
 
       - name: Guardar cambios
         run: |
-          git add data/swot_lagos.json
+          git add data/swot_lagos.json data/swot_rios.json
           if git diff --cached --quiet; then
             echo "Sin cambios."
             exit 0
