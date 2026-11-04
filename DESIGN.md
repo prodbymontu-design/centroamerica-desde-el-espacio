@@ -130,3 +130,53 @@ Además: quito los emojis como iconos (🌃🌋🛰️…) y los botones en form
 Contraste AA, foco visible en `--sodio`, áreas táctiles de 44 px, sin scroll horizontal a 360/768/1280/1920, imagen de portada con `width`/`height` fijos y precarga (LCP < 2,5 s, CLS < 0,1), metadatos, OG y canonical, `prefers-reduced-motion`.
 
 **Quitar un accesorio antes de entregar:** la lista de etiquetas de ciudades sobre la imagen se limita a 3 (San Pedro Sula, Tegucigalpa, San Salvador).
+
+---
+
+# Anexo (noviembre de 2026): el mapa — símbolos y movimiento
+
+Alcance: `plataforma.html` (con `herramientas.js`) y `valle-sula.html`. Países y Mi municipio adoptan la misma gramática después.
+
+## Diagnóstico
+
+| Hoy | Problema |
+|---|---|
+| Sismos, ríos, ciclones, hospitales, escuelas y lagos son círculos con borde blanco | No se distingue medición de modelo ni de infraestructura; el borde blanco brilla más que el dato. |
+| Lluvia, calor, UV y aire son píldoras de color con un número | Píldora = estética de app genérica; la lluvia llena el mapa de «0» sin unidad. |
+| La Estación Espacial es un emoji 🛰️ con estela punteada | El emoji contradice la regla «sin emojis como iconos» y se ve distinto en cada sistema. |
+| Las capas aparecen de golpe | No se ve qué cambió ni en qué orden ocurrió. |
+| Mapa base con muchos nombres al mismo peso que los datos | Los nombres compiten con el dato. |
+
+## Gramática de símbolos: la forma dice qué tipo de dato es
+
+| Familia | Forma | Dónde | Reglas |
+|---|---|---|---|
+| **Observación puntual** (algo que pasó ahí) | Círculo **relleno**, sin borde blanco; contorno de 1 px de `--noche` al 50 % | Sismos, ciclones, lagos SWOT, sismos desde 1900 | El **tamaño** es la magnitud. El color, la familia del dato (amenaza = escala de rojo, agua = `--agua`). |
+| **Modelo por lugar** (un pronóstico) | **Número sin caja**, con halo oscuro, sobre un punto de 3 px | Lluvia, calor, UV, calidad del aire, caudal | El color del número es la escala. **No se dibujan valores sin importancia**: lluvia < 1 mm, UV < 3. La unidad va en la leyenda y en el tooltip. |
+| **Infraestructura** (algo que existe) | Círculo **hueco**, 2 px, sin relleno | Hospitales y salud (`--perdida` claro), escuelas (`--sobre-noche`) | Más pequeño que cualquier observación: nunca compite con el dato. |
+| **En movimiento** | Punto brillante de 5 px con **estela que se desvanece** (no punteada) | Estación Espacial, satélites visibles | Sin emoji. La estela muestra los próximos 90 minutos con opacidad decreciente. |
+| **Zona** | Relleno sin contorno | Inundación, municipios | Igual que hoy. |
+
+**Selección:** el elemento elegido recibe un anillo de 2 px en `--sobre-noche`.
+**Mapa base:** los nombres de lugares bajan al 55 % de opacidad; el dato siempre va por encima.
+
+## Movimiento: responde a lo que haces
+
+Nada se mueve solo, salvo lo que se mueve en la realidad (la Estación Espacial). Cada transición cuenta algo del dato.
+
+| Acción | Movimiento | Duración |
+|---|---|---|
+| Encender una capa de puntos | Los puntos aparecen **en el orden del dato**: los sismos del más viejo al más reciente; los demás, del valor mayor al menor. Cada punto crece de 0 a su tamaño. | 700 ms en total, 220 ms por punto, *ease-out* |
+| Encender una capa de números | Cada número sube 4 px y aparece; los valores altos primero. | 500 ms en total |
+| Encender o apagar una capa de imagen | Fundido | 250 ms |
+| Apagar una capa de puntos | Fundido | 180 ms |
+| Elegir un lugar en una lista o en la búsqueda | El mapa vuela hasta él y un **anillo late una vez** y se apaga | 700 ms |
+| Cambiar el modo en Eta e Iota | Los municipios cambian de color con una transición | 300 ms |
+
+**Con «reducir movimiento»** (`prefers-reduced-motion`) o con la pestaña en segundo plano, todo aparece en su estado final, sin animar.
+
+## Auditoría de este anexo
+
+- Sin píldoras, sin emojis, sin «·».
+- Un solo momento orquestado por página: en Eta e Iota sigue siendo la cortina; en la plataforma no se agrega ninguno (la Estación Espacial se mueve porque se mueve de verdad).
+- **Quitar un accesorio:** descarto la idea de animar el conteo de los números de 0 a su valor; basta con que aparezcan en orden.

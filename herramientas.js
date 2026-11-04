@@ -10,6 +10,91 @@
   const hoy = () => new Date().toISOString().slice(0, 10);
   const num = (n, d = 0) => (n == null ? "sin dato" : Number(n).toLocaleString("es", { maximumFractionDigits: d }));
 
+  // ================= Símbolos y movimiento del mapa (DESIGN.md, anexo del mapa) =================
+  // La forma dice el tipo de dato: observación = círculo relleno, infraestructura = círculo hueco,
+  // en movimiento = punto brillante. Al encender una capa, sus puntos entran en el orden del dato.
+  const NOCHE = "#04060A";
+  const FAMILIA = {
+    quakes: "obs", storms: "obs", rivers: "agua", historicos: "obs", lagos: "agua", lugares: "obs",
+    health: "salud", schools: "escuela", vissat: "movil",
+  };
+  const ESTILO = {
+    obs: { color: NOCHE, weight: 1, opacity: 0.5 },
+    agua: { color: NOCHE, weight: 1, opacity: 0.5, dashArray: null, fillColor: "#3B7DD8", fillOpacity: 0.9 },
+    salud: { color: "#FF8A7A", weight: 2, opacity: 1, fill: false, radius: 4 },
+    escuela: { color: "#EEF1F5", weight: 2, opacity: 0.9, fill: false, radius: 3.5 },
+    movil: { color: NOCHE, weight: 1, fillColor: "#EEF1F5", fillOpacity: 1, radius: 3 },
+  };
+  const ENTRADA_MS = 700, PUNTO_MS = 220, NUMEROS_MS = 500;
+  const animar = () => !reducido && document.visibilityState === "visible";
+  const animCss = document.createElement("style");
+  animCss.textContent = `
+    @keyframes crece{from{transform:scale(0);opacity:0}to{transform:scale(1);opacity:1}}
+    @keyframes sube{from{transform:translateY(4px);opacity:0}to{transform:none;opacity:1}}
+    @keyframes late{from{transform:scale(.4);opacity:.9}to{transform:scale(2.2);opacity:0}}
+    path.entra{transform-box:fill-box;transform-origin:center;animation:crece ${PUNTO_MS}ms cubic-bezier(.2,.7,.3,1) both}
+    .leaflet-marker-icon.entra > *{animation:sube 300ms ease-out both;animation-delay:inherit}
+    .anillo{width:44px;height:44px;border-radius:50%;border:2px solid #EEF1F5;animation:late 700ms ease-out both}
+    .leaflet-labels-pane{opacity:.55}
+    @media (prefers-reduced-motion:reduce){path.entra,.leaflet-marker-icon.entra > *,.anillo{animation:none}}`;
+  document.head.appendChild(animCss);
+
+  // Una capa de imagen es su propio dueño; un punto pertenece al grupo de su capa.
+  const duenoDe = (capa) => Object.keys(REG).find((id) => REG[id].layer && (REG[id].layer === capa || REG[id].layer.hasLayer?.(capa)));
+  let rafaga = [];
+  map.on("layeradd", ({ layer }) => {
+    if (layer instanceof L.LayerGroup) return; // solo lo que se dibuja
+    if (!rafaga.length) queueMicrotask(procesarRafaga); // todos los hijos de una capa llegan en el mismo turno
+    rafaga.push(layer);
+  });
+  function procesarRafaga() {
+    const lote = rafaga; rafaga = [];
+    const porDueno = new Map();
+    for (const capa of lote) {
+      const id = duenoDe(capa);
+      if (!id) continue;
+      if (!porDueno.has(id)) porDueno.set(id, []);
+      porDueno.get(id).push(capa);
+    }
+    for (const [id, capas] of porDueno) entrar(id, capas);
+  }
+  function entrar(id, capas) {
+    const fam = FAMILIA[id];
+    const puntos = capas.filter((c) => c instanceof L.CircleMarker);
+    const numeros = capas.filter((c) => c instanceof L.Marker && c.getElement()?.querySelector(".val-icon"));
+    const imagenes = capas.filter((c) => c instanceof L.TileLayer || c instanceof L.ImageOverlay);
+    if (fam) puntos.forEach((c) => c.setStyle(ESTILO[fam]) && ESTILO[fam].radius && c.setRadius(ESTILO[fam].radius));
+    else puntos.forEach((c) => c.setStyle({ color: NOCHE, weight: 1, opacity: 0.5 })); // sin borde blanco
+    if (!animar()) return;
+    // Orden del dato: sismos del más viejo al más reciente; lo demás, del mayor al menor.
+    const tiempo = (c) => c.feature?.properties?.time;
+    const orden = puntos.every((c) => tiempo(c) != null)
+      ? [...puntos].sort((a, b) => tiempo(a) - tiempo(b))
+      : [...puntos].sort((a, b) => b.getRadius() - a.getRadius());
+    const paso = orden.length > 1 ? (ENTRADA_MS - PUNTO_MS) / (orden.length - 1) : 0;
+    orden.forEach((c, i) => { const el = c.getElement?.(); if (!el) return; el.classList.remove("entra"); void el.getBoundingClientRect(); el.style.animationDelay = `${Math.round(i * paso)}ms`; el.classList.add("entra"); });
+    const valor = (c) => parseFloat(c.getElement().textContent.replace(",", ".")) || 0;
+    const nums = [...numeros].sort((a, b) => valor(b) - valor(a));
+    const pasoN = nums.length > 1 ? (NUMEROS_MS - 300) / (nums.length - 1) : 0;
+    nums.forEach((c, i) => { const el = c.getElement(); el.style.animationDelay = `${Math.round(i * pasoN)}ms`; el.classList.add("entra"); });
+    imagenes.forEach((c) => {
+      const el = c.getContainer?.() || c.getElement?.(); if (!el) return;
+      const final = c.options.opacity ?? 1;
+      el.style.transition = "none"; el.style.opacity = 0;
+      requestAnimationFrame(() => { el.style.transition = "opacity 250ms ease-out"; el.style.opacity = final; });
+    });
+  }
+  // Elegir un lugar (listas, búsqueda): el mapa vuela y un anillo late una vez donde aterriza.
+  const volar = map.flyTo.bind(map);
+  map.flyTo = (destino, zoom, opciones) => {
+    const r = volar(destino, zoom, opciones);
+    if (animar()) map.once("moveend", () => {
+      const anillo = L.marker(destino, { icon: L.divIcon({ className: "", html: '<div class="anillo"></div>', iconSize: [44, 44], iconAnchor: [22, 22] }), interactive: false, keyboard: false }).addTo(map);
+      setTimeout(() => anillo.remove(), 800);
+    });
+    return r;
+  };
+
   // ================= Barra de herramientas =================
   const css = document.createElement("style");
   css.textContent = `
@@ -136,9 +221,9 @@
     const m = f ? d.mun[f.id] || {} : null;
     const ll = f && d.lluvia?.municipios?.[f.id];
     const fila = (t, v) => `<dt>${t}</dt><dd>${v}</dd>`;
-    const lugar = (c, t) => (c ? `${esc(c.e.tags?.name || t)} · ${num(c.d, 1)} km` : "sin dato");
+    const lugar = (c, t) => (c ? `${esc(c.e.tags?.name || t)}, a ${num(c.d, 1)} km` : "sin dato");
     pop.setContent(`<div class="ficha-punto">
-      <b>${f ? esc(f.properties.n) : "Fuera de Honduras y El Salvador"}</b>${f ? `<span style="color:#55627A"> · ${f.properties.p === "SV" ? "distrito" : "municipio"}</span>` : ""}
+      <b>${f ? esc(f.properties.n) : "Fuera de Honduras y El Salvador"}</b>${f ? `<span style="color:#55627A">, ${f.properties.p === "SV" ? "distrito" : "municipio"}</span>` : ""}
       <dl>${f ? fila("Lluvia de mañana (modelo)", ll ? `${num(ll[1]?.[0], 1)} mm` : "sin dato") + fila("Población 2025 (modelo)", num(m.pob)) : ""}
         ${fila("Escuela más cercana (OSM)", lugar(cercano(d.escuelas, p), "Escuela sin nombre"))}
         ${fila("Salud más cercana (OSM)", lugar(cercano(d.salud, p), "Centro sin nombre"))}</dl>
@@ -150,6 +235,7 @@
   const USGS = "https://earthquake.usgs.gov/fdsnws/event/1/query?format=geojson&starttime=1900-01-01&minmagnitude=6&minlatitude=11.5&maxlatitude=17.8&minlongitude=-92.5&maxlongitude=-82.5&orderby=time-asc";
   let sismos = null, capaSismos = null;
   const anio = $("t-anio"), anioV = $("t-anio-v");
+  let primeraVez = true;
   function dibujarSismos() {
     const hasta = +anio.value;
     anioV.textContent = hasta;
@@ -157,10 +243,13 @@
     const visibles = sismos.features.filter((f) => new Date(f.properties.time).getFullYear() <= hasta);
     capaSismos = L.layerGroup(visibles.map((f) => {
       const [lon, lat, prof] = f.geometry.coordinates, M = f.properties.mag, y = new Date(f.properties.time).getFullYear();
-      return L.circleMarker([lat, lon], { radius: 3 + (M - 5.5) * 6, color: "#fff", weight: 1, fillColor: y >= 2000 ? "#FF4D4D" : y >= 1950 ? "#F5A623" : "#9AA8C0", fillOpacity: 0.8 })
-        .bindTooltip(`M ${M.toFixed(1)} · ${y} · ${Math.round(prof)} km de profundidad<br>${esc(f.properties.place || "")}`);
+      const c = L.circleMarker([lat, lon], { radius: 3 + (M - 5.5) * 6, color: NOCHE, weight: 1, opacity: 0.5, fillColor: y >= 2000 ? "#FF4D4D" : y >= 1950 ? "#F5A623" : "#9AA8C0", fillOpacity: 0.8 });
+      c.feature = { properties: { time: f.properties.time } };
+      return c.bindTooltip(`M ${M.toFixed(1)}, ${y}, ${Math.round(prof)} km de profundidad<br>${esc(f.properties.place || "")}`);
     })).addTo(map);
-    avisar(`${visibles.length} sismos de magnitud 6 o más entre 1900 y ${hasta} (USGS) en Honduras, El Salvador y alrededores, incluida la fosa del Pacífico. Gris: antes de 1950 · ámbar: 1950–1999 · rojo: desde 2000. Los registros antiguos son menos completos.`);
+    // Solo la primera vez entran en orden de fecha; mover la barra de años redibuja sin animar.
+    if (primeraVez) { entrar("historicos", capaSismos.getLayers()); primeraVez = false; }
+    avisar(`${visibles.length} sismos de magnitud 6 o más entre 1900 y ${hasta} (USGS) en Honduras, El Salvador y alrededores, incluida la fosa del Pacífico. Gris: antes de 1950. Ámbar: de 1950 a 1999. Rojo: desde 2000. Los registros antiguos son menos completos.`);
   }
   $("t-sismos").onclick = async () => {
     const on = $("t-sismos").getAttribute("aria-pressed") !== "true";
@@ -202,12 +291,13 @@
     if (!lagos?.lagos) { avisar("Todavía no hay datos de SWOT en el sitio (falta correr exportar_swot.py)."); $("t-lagos").setAttribute("aria-pressed", "false"); return; }
     capaLagos = L.layerGroup(Object.values(lagos.lagos).map((L_) => {
       const buenos = L_.puntos.filter((x) => x[3] <= 1), ult = buenos.at(-1);
-      return L.circleMarker([L_.lat, L_.lon], { radius: 9, color: "#fff", weight: 2, fillColor: "#2F6DB5", fillOpacity: 0.9 })
+      return L.circleMarker([L_.lat, L_.lon], { radius: 9, color: NOCHE, weight: 1, opacity: 0.5, fillColor: "#3B7DD8", fillOpacity: 0.9 })
         .bindTooltip(L_.nombre)
         .bindPopup(`<b>${esc(L_.nombre)}</b><br>${ult ? `Último nivel de buena calidad: <b>${ult[1].toFixed(2)} m</b> (${ult[0]})` : "Sin pasadas de buena calidad"}
           <br>${buenos.length} pasadas buenas de ${L_.puntos.length} desde 2023${grafLago(L_)}
           <small style="color:#55627A">Nivel sobre el geoide (m). Producto provisional de SWOT (NASA/CNES): puede tener errores de decímetros; pasa cada ~21 días. No usar para operar embalses.</small>`, { maxWidth: 300 });
     })).addTo(map);
+    entrar("lagos", capaLagos.getLayers());
     avisar(`${Object.keys(lagos.lagos).length} lagos y embalses medidos por el satélite SWOT (NASA/CNES). Toca uno para ver su nivel desde 2023.`);
   };
   if (!document.querySelector("#sources [data-swot]")) $("sources")?.insertAdjacentHTML("beforeend",
@@ -224,10 +314,11 @@
     if (!inunda?.limites) { avisar("Todavía no hay datos de inundación en el sitio (falta correr exportar_inundacion.py)."); $("t-inunda").setAttribute("aria-pressed", "false"); return; }
     const img = L.imageOverlay("data/inundacion_sula.png", inunda.limites, { opacity: 0.8, attribution: "Agua: OPERA DSWx-S1 (NASA JPL)" });
     const color = (f) => (f >= 15 ? "#A3271A" : f >= 5 ? "#D9661F" : "#F5A623");
-    const marcas = inunda.lugares.map((p) => L.circleMarker([p.lat, p.lon], { radius: p.tipo === "salud" ? 8 : 6, color: "#fff", weight: 1.5, fillColor: color(p.frec), fillOpacity: 0.95 })
-      .bindTooltip(`${esc(p.n)} · agua cerca en ${p.frec} % de las pasadas`)
+    const marcas = inunda.lugares.map((p) => L.circleMarker([p.lat, p.lon], { radius: p.tipo === "salud" ? 8 : 6, color: NOCHE, weight: 1, opacity: 0.5, fillColor: color(p.frec), fillOpacity: 0.95 })
+      .bindTooltip(`${esc(p.n)}: agua cerca en ${p.frec} % de las pasadas`)
       .bindPopup(`<b>${esc(p.n)}</b><br>${p.tipo === "salud" ? "Centro de salud" : "Escuela"} (OpenStreetMap)<br>El radar vio agua a menos de 100 m en <b>${p.frec} %</b> de sus pasadas${p.frec < 5 ? " (probablemente una crecida en el periodo)" : ""} (${inunda.periodo[0]} a ${inunda.periodo[1]}).<br><small style="color:#55627A">Estimación por satélite: no es un mapa oficial de amenaza. Confirmar en el sitio y con COPECO.</small>`));
     capaInunda = L.layerGroup([img, ...marcas]).addTo(map);
+    entrar("lugares", [img, ...marcas]);
     map.fitBounds(inunda.limites, { animate: !reducido });
     const n = (a, b) => inunda.lugares.filter((p) => p.frec >= a && p.frec < b).length;
     avisar(`Azul: % de pasadas del radar con agua (${inunda.imagenes} imágenes, ${inunda.periodo[0]} a ${inunda.periodo[1]}), de ${inunda.clases[0][0]} (claro) a ${inunda.clases.at(-1)[0]} (oscuro). Las parcelas rectangulares muy azules suelen ser cultivos inundados a propósito o estanques, no inundaciones. Escuelas y centros de salud con agua a menos de 100 m: ${n(15, 101)} seguido (rojo, 15 %+), ${n(5, 15)} a veces (naranja) y ${n(0, 5)} en al menos una crecida (ámbar), de ${inunda.lugares_revisados} que tiene OpenStreetMap en el valle, que está incompleto. Estimación por satélite, no un mapa oficial de amenaza.`);

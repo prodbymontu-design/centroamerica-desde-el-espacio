@@ -72,6 +72,11 @@ section{margin-top:clamp(48px,7vw,80px)}
 .chart .pt{fill:var(--sodio-texto)}
 .chart .banda{fill:var(--c-normal);opacity:.22}
 .chart text{fill:var(--tenue);font:12px var(--familia)}
+/* Movimiento que responde a una acción (DESIGN.md, anexo del mapa) */
+#map-mun path.leaflet-interactive{transition:fill .3s ease-out,fill-opacity .3s ease-out}
+@keyframes late{from{transform:scale(.4);opacity:.9}to{transform:scale(2.2);opacity:0}}
+.anillo{width:44px;height:44px;border-radius:50%;border:2px solid var(--sobre-noche);animation:late 700ms ease-out both}
+@media (prefers-reduced-motion:reduce){#map-mun path.leaflet-interactive{transition:none}.anillo{animation:none;display:none}}
 .metodo{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:24px}
 .metodo h3{font-size:1rem;margin-bottom:.4em}
 .metodo p{font-size:.9375rem;color:var(--tenue)}
@@ -283,7 +288,14 @@ function listar(geo){
     .sort((a,b)=>(valor(a[1])-a[1].rango[0])-(valor(b[1])-b[1].rango[0])).slice(0,10);
   ranking.innerHTML=filas.length?filas.map(([id,m])=>`<li><button type="button" data-id="${esc(id)}"><span>${esc(NOMBRES[id])}</span><span class="v">${valor(m)} %, normal ${m.rango[0]} a ${m.rango[1]} %</span></button></li>`).join("")
     :`<li class="nota">Ningún municipio quedó por debajo de su rango normal.</li>`;
-  ranking.querySelectorAll("button").forEach(b=>b.addEventListener("click",()=>{ mostrar(b.dataset.id); mm.fitBounds(capas[b.dataset.id].getBounds(),{maxZoom:10,animate:!reducido}); }));
+  ranking.querySelectorAll("button").forEach(b=>b.addEventListener("click",()=>{
+    const caja=capas[b.dataset.id].getBounds();
+    mostrar(b.dataset.id); mm.fitBounds(caja,{maxZoom:10,animate:!reducido});
+    // El municipio elegido: un anillo late una vez donde aterriza el mapa
+    if(!reducido&&document.visibilityState==="visible") mm.once("moveend",()=>{
+      const a=L.marker(caja.getCenter(),{icon:L.divIcon({className:"",html:'<div class="anillo"></div>',iconSize:[44,44],iconAnchor:[22,22]}),interactive:false,keyboard:false}).addTo(mm);
+      setTimeout(()=>a.remove(),800); });
+  }));
   return filas.length;
 }
 (async()=>{

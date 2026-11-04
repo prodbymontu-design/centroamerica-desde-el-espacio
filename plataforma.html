@@ -82,8 +82,10 @@ th{font-weight:700;color:var(--tenue);font-size:.8125rem}
 .method h3{font-size:1rem;margin:0 0 .4em} .method p{margin:0;color:var(--tenue);font-size:.9375rem}
 .leaflet-container{font-family:var(--familia);background:var(--noche)}
 .leaflet-tooltip,.leaflet-popup-content{font:400 13px var(--familia)}
-.val-icon{font:700 11px var(--familia);color:#04060A;border-radius:999px;text-align:center;line-height:22px;box-shadow:0 0 0 1.5px rgba(255,255,255,.8),0 1px 4px rgba(0,0,0,.6)}
-.iss-icon{font-size:24px;line-height:28px;text-align:center;filter:drop-shadow(0 0 3px #000)}
+.val-icon{position:relative;height:30px;text-align:center}
+.val-icon b{display:block;font:800 15px/18px var(--familia);color:var(--v);text-shadow:0 0 3px #04060A,0 0 6px #04060A,0 0 1px #04060A}
+.val-icon::after{content:"";position:absolute;left:50%;bottom:4px;width:4px;height:4px;margin-left:-2px;border-radius:50%;background:var(--v);box-shadow:0 0 0 1px #04060A}
+.iss-icon{width:14px;height:14px;border-radius:50%;background:#fff;box-shadow:0 0 0 2px #04060A,0 0 10px 3px rgba(207,239,255,.85)}
 .spark{display:block;width:100%;height:46px}
 .legal{margin:clamp(56px,8vw,96px) 0 0;padding-top:32px;border-top:1px solid var(--linea);color:var(--tenue);font-size:.875rem;max-width:var(--medida)}
 /* Leyenda y buscador sobre el mapa: piezas de la placa oscura */
@@ -245,7 +247,8 @@ function gibs(id, layer, matrix, nativeZoom, opacity, okMsg, ext="png"){
   return watchTiles(id, L.tileLayer(`${GIBS}${layer}/default/default/${matrix}/{z}/{y}/{x}.${ext}`,
     {maxNativeZoom:nativeZoom,maxZoom:17,opacity,pane:"raster",attribution:GIBS_ATTR}), okMsg);
 }
-function valIcon(text,bg){return L.divIcon({className:"",html:`<div class="val-icon" style="background:${bg};min-width:30px;padding:0 5px">${esc(text)}</div>`,iconSize:[34,22],iconAnchor:[17,11]});}
+// Modelo por lugar = número sin caja sobre un punto de 3 px; el color del número es la escala (DESIGN.md).
+function valIcon(text,bg){return L.divIcon({className:"",html:`<div class="val-icon" style="--v:${bg}"><b>${esc(text)}</b></div>`,iconSize:[44,30],iconAnchor:[22,24]});}
 function listCard(id,title,sub,itemsHTML){
   let c=$("list-"+id);
   if(!c){ c=document.createElement("section"); c.className="card"; c.id="list-"+id; $("lists").appendChild(c); }
@@ -314,7 +317,8 @@ const LAYERS=[
     }
     const v=meteoVars[meteoVar], g=L.layerGroup(), rows=[];
     CITIES.forEach((c,i)=>{const val=meteoCache[i]?.daily?.[v.key]?.[0]; if(val==null) return;
-      rows.push({c,val}); L.marker([c.lat,c.lon],{icon:valIcon(v.fmt(val),v.color(val)),keyboard:false}).bindTooltip(`${c.name}: ${v.fmt(val)}, ${v.label} (modelo)`).addTo(g);});
+      rows.push({c,val}); if((meteoVar==="rain"&&val<1)||(meteoVar==="uv"&&val<3)) return;
+      L.marker([c.lat,c.lon],{icon:valIcon(v.fmt(val),v.color(val)),keyboard:false}).bindTooltip(`${c.name}: ${v.fmt(val)}, ${v.label} (modelo)`).addTo(g);});
     if(!rows.length) throw new Error("Open-Meteo respondió sin valores");
     rows.sort((a,b)=>b.val-a.val);
     setStatus(id,"ok",`${v.label}. Pronóstico de modelo, no medición.`);
@@ -410,13 +414,16 @@ const LAYERS=[
   note:"Posición actual y trayectoria de los próximos 90 minutos.",
   async make(id){
     const sat=await issSatrec(), g=L.layerGroup();
-    const marker=L.marker([0,0],{icon:L.divIcon({className:"",html:'<div class="iss-icon" aria-hidden="true">🛰️</div>',iconSize:[28,28],iconAnchor:[14,14]}),title:"Estación Espacial Internacional"}).addTo(g);
-    const track=L.polyline([],{color:"#9FE8FF",weight:1.5,dashArray:"4 4"}).addTo(g);
+    const marker=L.marker([0,0],{icon:L.divIcon({className:"",html:'<div class="iss-icon" aria-hidden="true"></div>',iconSize:[14,14],iconAnchor:[7,7]}),title:"Estación Espacial Internacional"}).addTo(g);
+    // Estela de los próximos 90 minutos en 6 tramos cada vez más tenues (no punteada).
+    const TRAMOS=6, track=L.layerGroup().addTo(g);
     const tick=()=>{const p=subPoint(sat,new Date()); if(!p) return setStatus(id,"err","No se pudo calcular la posición.");
       marker.setLatLng([p.lat,p.lon]).bindTooltip(`EEI, ${p.lat.toFixed(1)}°, ${p.lon.toFixed(1)}°, ${p.h.toFixed(0)} km de altura`);
-      const seg=[[]]; for(let m=0;m<=90;m+=1){const q=subPoint(sat,new Date(Date.now()+m*6e4)); if(!q) continue; const cur=seg.at(-1), last=cur.at(-1);
-        if(last&&Math.abs(q.lon-last[1])>180) seg.push([]); seg.at(-1).push([q.lat,q.lon]);}
-      track.setLatLngs(seg);};
+      track.clearLayers();
+      for(let t=0;t<TRAMOS;t++){ const seg=[[]];
+        for(let m=t*15;m<=(t+1)*15;m+=1){const q=subPoint(sat,new Date(Date.now()+m*6e4)); if(!q) continue; const last=seg.at(-1).at(-1);
+          if(last&&Math.abs(q.lon-last[1])>180) seg.push([]); seg.at(-1).push([q.lat,q.lon]);}
+        L.polyline(seg,{color:"#CFEFFF",weight:2,opacity:.9-t*.13,interactive:false}).addTo(track);}};
     tick(); const timer=setInterval(tick,5000); g.on("remove",()=>clearInterval(timer));
     setStatus(id,"live",`Elementos orbitales: ${issEpochText}`);
     return g;
