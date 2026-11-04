@@ -65,6 +65,8 @@ select{font:inherit;font-size:.875rem;background:transparent;color:var(--tinta);
 .sub{color:var(--tenue);font-size:.9375rem;margin:0 0 10px}
 .empty{color:var(--tenue);font-size:.9375rem;padding:4px 0}
 .list{list-style:none;margin:0;padding:0;max-height:340px;overflow-y:auto}
+/* Las lluvias de meteoros son pocas: sin desplazamiento interno, que el teclado no alcanza (axe: scrollable-region-focusable) */
+#meteors .list{max-height:none;overflow:visible}
 .list button,.list .item{all:unset;box-sizing:border-box;cursor:pointer;display:grid;grid-template-columns:1fr auto;gap:2px 12px;width:100%;padding:8px 2px;min-height:44px}
 .list button:hover,.list .item:hover{color:var(--sodio-texto)}
 .list button:focus-visible{outline:3px solid var(--sodio-texto);outline-offset:-2px}
@@ -173,8 +175,9 @@ const SHAPES = [{"type":"Feature","properties":{"name":"Honduras"},"geometry":{"
 // Son puntos aproximados. Choluteca y Goascorán dieron caudales bajos: verificar con COPECO/SERNA.
 const RIOS = [
   {name:"Ulúa", pais:"HN", lat:15.425, lon:-87.875}, {name:"Chamelecón", pais:"HN", lat:15.475, lon:-87.975},
-  {name:"Choluteca", pais:"HN", lat:13.325, lon:-87.275, check:true}, {name:"Aguán", pais:"HN", lat:15.725, lon:-85.975},
-  {name:"Patuca", pais:"HN", lat:15.325, lon:-84.625}, {name:"Goascorán", pais:"HN/SV", lat:13.425, lon:-87.825, check:true},
+  // Choluteca se quitó (3 nov 2026): GloFAS a 5 km no lo representa; ninguna celda de su cuenca pasa de 12 m³/s.
+  {name:"Aguán", pais:"HN", lat:15.725, lon:-85.975},
+  {name:"Patuca", pais:"HN", lat:15.325, lon:-84.625}, {name:"Goascorán", pais:"HN/SV", lat:13.425, lon:-87.825},
   {name:"Lempa", pais:"SV", lat:13.325, lon:-88.775}, {name:"Grande de San Miguel", pais:"SV", lat:13.275, lon:-88.375},
   {name:"Paz", pais:"SV/GT", lat:13.925, lon:-90.075},
 ];

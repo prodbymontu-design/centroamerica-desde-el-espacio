@@ -76,3 +76,7 @@ p{margin:0 0 1em}
 .pie p{max-width:var(--medida)}
 
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* Créditos de Leaflet como parte de la placa oscura (axe: color-contrast y link-in-text-block) */
+.leaflet-container .leaflet-control-attribution{background:rgb(4 6 10 / .78);color:var(--sobre-noche-tenue);font:400 11px/1.4 var(--familia)}
+.leaflet-container .leaflet-control-attribution a{color:var(--sobre-noche);text-decoration:underline;text-underline-offset:.15em}

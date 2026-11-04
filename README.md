@@ -147,7 +147,7 @@ Verificado el 2026-11-02 contra cada servicio:
 | Hospitales y escuelas (Overpass) | Funciona, pero Overpass se satura | Solo con zoom 10+. Si existen `data/osm_health.json` / `data/osm_schools.json`, se usan esos archivos y no se consulta Overpass. Genéralos con `python exportar_osm.py` (o `python exportar_osm.py schools` para una sola capa). |
 | Estación Espacial (CelesTrak + satellite.js 5.0.0) | Funciona | Usa `data/iss_tle.txt` (lo renueva GitHub Actions cada 6 h); si no existe, consulta CelesTrak y lo guarda 2 h en el navegador. |
 
-Puntos de ríos: se eligió la celda de 5 km de GloFAS con más caudal cerca de cada río (las coordenadas "a ojo" caían fuera del cauce). Choluteca y Goascorán dieron caudales bajos: verifícalos con COPECO antes de presentarlos.
+Puntos de ríos: se eligió la celda de 5 km de GloFAS con más caudal cerca de cada río (las coordenadas "a ojo" caían fuera del cauce). Revisado el 3 de noviembre de 2026: Goascorán está bien (media de 75 m³/s en septiembre y octubre). El río Choluteca se quitó de la capa: GloFAS no lo representa a esta resolución, ninguna celda de su cuenca pasa de 12 m³/s; volver a incluirlo solo con datos de estaciones de COPECO o del SANAA.
 
 Aviso: la capa "Una noche" de las páginas por país usa `VIIRS_SNPP_DayNightBand_ENCC`, que GIBS dejó de actualizar en julio de 2023. Ya corregido: ahora usa `VIIRS_NOAA20_DayNightBand` primero y SNPP como respaldo para fechas anteriores.
 
