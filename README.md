@@ -227,6 +227,20 @@ Herramienta «Fallas y volcanes»: 33 volcanes del Holoceno (Smithsonian GVP; tr
 - **Sin internet** (`sw.js`, service worker): guarda páginas, estilos, Leaflet y datos principales; con conexión siempre pide lo más nuevo. El botón «Guardar para usar sin internet» baja además las capas pesadas (~1,5 MB). No guarda el mapa base de Esri (sus condiciones no lo permiten): sin señal se ven los datos sin fondo. Al cambiar la lista de archivos, subir `VERSION` en `sw.js`.
 - **Medir distancia y área**: toques en el mapa; distancia en línea recta y área esférica con 3 puntos o más.
 
+## 20. Reporte de apagones después de un desastre
+
+Herramienta «Reporte de apagones»: tras un huracán, sismo o inundación, qué municipios de Honduras y El Salvador tienen menos luz de noche que lo normal, medido por la NASA (Black Marble VNP46A2). Es el método de Eta e Iota para cualquier fecha.
+
+- Cuando ocurra algo (Black Marble llega a Earth Engine con **~3 días de retraso**, así que el reporte sale a las ~72 h, no a las 48):
+  ```
+  python reporte_apagon.py --project maps-513613 --fecha AAAA-MM-DD --nombre "Nombre del evento"
+  ```
+  luego `git add data/reporte_apagon.json`, commit y push; Cloudflare lo publica solo.
+- Compara las noches despejadas desde el impacto con la mediana de los 30 días anteriores, solo en zonas iluminadas el año anterior. Rojo: la mediana de después cae bajo el percentil 10 de antes (bajó varias noches). Ámbar: solo la primera noche despejada (puede ser una nube no detectada; revisar).
+- Validado con Eta (el ejemplo publicado hoy): La Lima da 40 % en su primera noche despejada (el análisis original daba 37 %) y luego se recupera.
+- Existe una versión casi en tiempo real (VNP46A1_NRT, 1–2 días), pero sin la corrección de ángulo y luna que hace comparables las noches; no se usa.
+- Para correrlo desde GitHub Actions haría falta una cuenta de servicio de Earth Engine guardada como secreto; hoy se corre desde la Mac.
+
 ## Verificar antes de presentar
 
 - Las capas de NASA GIBS (`VIIRS_Black_Marble`, `VIIRS_CityLights_2012`, `VIIRS_SNPP_DayNightBand_ENCC`) y los IDs de Earth Engine pueden cambiar. Si una imagen no aparece, revisa el nombre de la capa en https://nasa-gibs.github.io/gibs-api-docs/

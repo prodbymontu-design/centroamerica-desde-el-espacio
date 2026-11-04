@@ -175,6 +175,7 @@
     <button class="btn" type="button" id="t-aqui" aria-pressed="false">¿Qué hay aquí?</button>
     <button class="btn" type="button" id="t-medir" aria-pressed="false">Medir distancia y área</button>
     <button class="btn" type="button" id="t-noche" aria-pressed="false">La noche año por año</button>
+    <button class="btn" type="button" id="t-apagon" aria-pressed="false">Reporte de apagones</button>
     <button class="btn" type="button" id="t-sismos" aria-pressed="false">Sismos fuertes desde 1900</button>
     <button class="btn" type="button" id="t-fallas" aria-pressed="false">Fallas y volcanes</button>
     <button class="btn" type="button" id="t-lagos" aria-pressed="false">Nivel de lagos y ríos (SWOT)</button>
@@ -326,13 +327,19 @@
     avisar(`${a}${parcial ? ` (solo ${noche.meses[i]} meses: no comparable, pesan más la estación seca y los incendios)` : ""}: ${num(km)} km² con luz nocturna en Honduras y El Salvador${i ? `, ${km >= km0 ? "+" : ""}${num((km / km0 - 1) * 100)} % frente a ${noche.anios[0]}` : ""}. Brillo de ${noche.escala[0]} nW (apenas) a ${noche.escala[1]} nW o más (centro de ciudad). Luz medida por el satélite VIIRS, mediana del año: no ve bien la luz blanca de los LED, así que subestima el crecimiento reciente.`);
   }
   function pararNoche() { clearInterval(timerNoche); timerNoche = null; const b = $("t-noche-play"); if (b) { b.textContent = "Reproducir los años"; b.setAttribute("aria-pressed", "false"); } }
-  async function rankingNoche() {
+  // Centro aproximado (del recuadro) de cada municipio, calculado una vez.
+  async function centrosMunicipios() {
+    if (centros) return centros;
     const geo = (await datosPunto()).geo;
     // geoBoundaries trae en El Salvador un polígono sin nombre ("Null", un cuerpo de agua): no es municipio.
     centros = Object.fromEntries((geo?.features || []).filter((f) => f.properties.n && f.properties.n !== "Null").map((f) => {
       const xs = [], ys = []; f.geometry.coordinates.forEach((p) => p[0].forEach(([x, y]) => { xs.push(x); ys.push(y); }));
       return [f.id, { n: f.properties.n, p: f.properties.p, c: [(Math.min(...ys) + Math.max(...ys)) / 2, (Math.min(...xs) + Math.max(...xs)) / 2] }];
     }));
+    return centros;
+  }
+  async function rankingNoche() {
+    await centrosMunicipios();
     const ult = noche.anios.indexOf(completos().at(-1));
     const top = Object.entries(noche.municipios).filter(([id]) => centros[id])
       .map(([id, m]) => [id, (m.km2[ult] || 0) - (m.km2[0] || 0), m]).sort((a, b) => b[1] - a[1]).slice(0, 10);
@@ -461,6 +468,33 @@
     }
   };
   anio.addEventListener("input", () => sismos && dibujarSismos());
+
+  // ================= Reporte de apagones tras un desastre (Black Marble) =================
+  // data/reporte_apagon.json lo genera reporte_apagon.py --fecha … --nombre …
+  // Rojo: bajó varias noches (mediana bajo su rango normal). Ámbar: solo la primera noche despejada (revisar).
+  let apagon = null, capaApagon = null;
+  $("t-apagon").onclick = async () => {
+    const on = $("t-apagon").getAttribute("aria-pressed") !== "true";
+    $("t-apagon").setAttribute("aria-pressed", String(on));
+    if (!on) { capaApagon?.remove(); capaApagon = null; avisar(""); return; }
+    apagon = apagon || (await cargar("data/reporte_apagon.json"));
+    if (!apagon?.municipios) { avisar("Todavía no hay un reporte de apagones (se genera con reporte_apagon.py cuando ocurre un desastre)."); $("t-apagon").setAttribute("aria-pressed", "false"); return; }
+    const C = await centrosMunicipios();
+    const varias = [], una = [];
+    for (const [id, m] of Object.entries(apagon.municipios)) {
+      if (!C[id] || !m.primera) continue;
+      if (m.mediana_despues < m.rango_bajo) varias.push([id, m]);
+      else if (m.primera[1] < m.rango_bajo) una.push([id, m]);
+    }
+    const marca = ([id, m], color) => L.circleMarker(C[id].c, { radius: 7, color: NOCHE, weight: 1, opacity: 0.6, fillColor: color, fillOpacity: 0.9 })
+      .bindTooltip(`${esc(m.n)}: primera noche despejada ${m.primera[1]} % de su luz normal (${m.primera[0]})`)
+      .bindPopup(`<b>${esc(m.n)}</b> (${m.p})<br>Primera noche despejada después de ${esc(apagon.evento)}: <b>${m.primera[1]} %</b> de su luz normal (${m.primera[0]}).<br>Mediana de ${m.despues.length} noches despejadas: <b>${m.mediana_despues} %</b>. Normal: no baja de ${m.rango_bajo} %.<br>Noche por noche: ${m.despues.map(([d, v]) => `${d.slice(5)} ${v} %`).join(", ")}<br><small style="color:#55627A">Una sola noche baja puede ser una nube que el filtro no vio. Confirmar con la empresa eléctrica (ENEE, distribuidoras) y COPECO.</small>`, { maxWidth: 300 });
+    capaApagon = L.layerGroup([...una.map((x) => marca(x, "#F5A623")), ...varias.map((x) => marca(x, "#FF4D4D"))]).addTo(map);
+    entrar("lugares", capaApagon.getLayers());
+    avisar(`${apagon.evento}, impacto el ${apagon.impacto}: luz de noche medida por la NASA (Black Marble) en las noches despejadas hasta el ${apagon.hasta}, frente a los 30 días anteriores. Rojo: ${varias.length} municipios con menos luz que lo normal durante varias noches. Ámbar: ${una.length} con la primera noche despejada muy baja y luego recuperada (revisar). ${Object.keys(apagon.municipios).length} municipios tenían luz suficiente para medir. Los datos de la NASA llegan con unos 3 días de retraso y las nubes del evento tapan las primeras noches. Es una señal desde el espacio, no el reporte de la empresa eléctrica.`);
+  };
+  if (!document.querySelector("#sources [data-apagon]")) $("sources")?.insertAdjacentHTML("beforeend",
+    `<tr data-apagon><td>Reporte de apagones (herramienta)</td><td>NASA Black Marble VNP46A2 vía Earth Engine</td><td>Observación</td><td>Archivo del sitio, a pedido</td><td>Datos abiertos de la NASA</td><td>~3 días de retraso; solo noches despejadas. Una noche baja aislada puede ser nube no detectada.</td></tr>`);
 
   // ================= Fallas activas y volcanes =================
   // data/fallas_volcanes.json lo genera exportar_fallas_volcanes.py (Smithsonian GVP + GEM, CC BY-SA 4.0).
