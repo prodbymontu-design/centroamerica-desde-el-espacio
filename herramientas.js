@@ -173,6 +173,7 @@
     <button class="btn" type="button" id="t-recorrido" aria-pressed="false">Recorrido guiado</button>
     <button class="btn" type="button" id="t-compartir">Copiar enlace de esta vista</button>
     <button class="btn" type="button" id="t-aqui" aria-pressed="false">¿Qué hay aquí?</button>
+    <button class="btn" type="button" id="t-medir" aria-pressed="false">Medir distancia y área</button>
     <button class="btn" type="button" id="t-noche" aria-pressed="false">La noche año por año</button>
     <button class="btn" type="button" id="t-sismos" aria-pressed="false">Sismos fuertes desde 1900</button>
     <button class="btn" type="button" id="t-fallas" aria-pressed="false">Fallas y volcanes</button>
@@ -186,7 +187,8 @@
     <button class="btn" type="button" id="t-seco" aria-pressed="false">Estrés de la vegetación (Corredor Seco)</button>
     <button class="btn" type="button" id="t-fonseca" aria-pressed="false">Color del Golfo de Fonseca</button>
     <button class="btn" type="button" id="t-bajar">Descargar capas visibles</button>
-    <button class="btn" type="button" id="t-imprimir">Imprimir mapa</button>`;
+    <button class="btn" type="button" id="t-imprimir">Imprimir mapa</button>
+    <button class="btn" type="button" id="t-offline">Guardar para usar sin internet</button>`;
   const msg = document.createElement("p");
   msg.className = "tools-msg";
   msg.setAttribute("aria-live", "polite");
@@ -280,6 +282,7 @@
   $("t-aqui").onclick = () => {
     modoAqui = !modoAqui;
     $("t-aqui").setAttribute("aria-pressed", String(modoAqui));
+    if (modoAqui && modoMedir) $("t-medir").click();
     map.getContainer().style.cursor = modoAqui ? "crosshair" : "";
     avisar(modoAqui ? "Toca un punto del mapa para ver su municipio, la lluvia y la escuela y el centro de salud más cercanos." : "");
   };
@@ -389,6 +392,38 @@
   };
   if (!document.querySelector("#sources [data-noche]")) $("sources")?.insertAdjacentHTML("beforeend",
     `<tr data-noche><td>La noche año por año (herramienta)</td><td>NOAA VIIRS DNB VCMSLCFG vía Google Earth Engine</td><td>Observación</td><td>Archivo del sitio</td><td>Datos abiertos de NOAA/EOG</td><td>Mediana anual desde 2014; el año en curso es parcial y no comparable. VIIRS subestima la luz LED blanca.</td></tr>`);
+
+  // ================= Medir distancia y área =================
+  // Cada toque agrega un punto; con 3 o más se calcula también el área encerrada (fórmula esférica).
+  const R_TIERRA_M = 6371008.8;
+  let modoMedir = false, puntosMedir = [], capaMedir = null;
+  const areaHa = (pts) => {
+    if (pts.length < 3) return 0;
+    const r = Math.PI / 180;
+    let s = 0;
+    pts.forEach((p, i) => { const q = pts[(i + 1) % pts.length]; s += (q.lng - p.lng) * r * (2 + Math.sin(p.lat * r) + Math.sin(q.lat * r)); });
+    return Math.abs((s * R_TIERRA_M * R_TIERRA_M) / 2) / 1e4;
+  };
+  function dibujarMedida() {
+    capaMedir?.remove();
+    const estilo = { color: "#F2B045", weight: 3, opacity: 0.95 };
+    const partes = [L.polyline(puntosMedir, estilo), ...puntosMedir.map((p) => L.circleMarker(p, { radius: 4, color: "#04060A", weight: 1, fillColor: "#F2B045", fillOpacity: 1 }))];
+    if (puntosMedir.length >= 3) partes.unshift(L.polygon(puntosMedir, { ...estilo, weight: 0, fillOpacity: 0.12, fillColor: "#F2B045" }));
+    capaMedir = L.layerGroup(partes).addTo(map);
+    const total = puntosMedir.reduce((s, p, i) => (i ? s + km([puntosMedir[i - 1].lat, puntosMedir[i - 1].lng], [p.lat, p.lng]) : 0), 0);
+    const ha = areaHa(puntosMedir);
+    avisar(puntosMedir.length < 2 ? "Toca otro punto del mapa para medir." :
+      `Distancia: ${num(total, total < 10 ? 2 : 1)} km en línea recta entre ${puntosMedir.length} puntos.${ha ? ` Área encerrada: ${num(ha, ha < 100 ? 1 : 0)} ha (${num(ha / 100, 2)} km²).` : " Con un tercer punto se calcula el área."} Vuelve a pulsar «Medir distancia y área» para borrar.`);
+  }
+  $("t-medir").onclick = () => {
+    modoMedir = !modoMedir;
+    $("t-medir").setAttribute("aria-pressed", String(modoMedir));
+    if (modoMedir && modoAqui) $("t-aqui").click(); // las dos herramientas usan el toque en el mapa
+    puntosMedir = []; capaMedir?.remove(); capaMedir = null;
+    map.getContainer().style.cursor = modoMedir ? "crosshair" : "";
+    avisar(modoMedir ? "Toca puntos en el mapa: se suma la distancia y, con 3 o más, el área." : "");
+  };
+  map.on("click", (e) => { if (!modoMedir) return; puntosMedir = [...puntosMedir, e.latlng]; dibujarMedida(); });
 
   // ================= Sismos fuertes desde 1900 =================
   const USGS = "https://earthquake.usgs.gov/fdsnws/event/1/query?format=geojson&starttime=1900-01-01&minmagnitude=6&minlatitude=11.5&maxlatitude=17.8&minlongitude=-92.5&maxlongitude=-82.5&orderby=time-asc";
@@ -811,6 +846,25 @@
     a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
     avisar(`Descargados ${features.length} elementos de ${fuentes.length} capa(s).${solo_imagen.length ? ` Las capas de imagen (${solo_imagen.join(", ")}) no se incluyen.` : ""}`);
   };
+
+  // ================= Sin internet (sw.js) =================
+  // El service worker guarda páginas y datos principales; este botón baja además las capas pesadas.
+  // El mapa base de Esri no se guarda (sus condiciones no lo permiten): sin conexión se ven los datos sin fondo.
+  if ("serviceWorker" in navigator) {
+    navigator.serviceWorker.register("sw.js").catch(() => { $("t-offline").hidden = true; });
+    navigator.serviceWorker.addEventListener("message", (e) => {
+      if (e.data?.guardadas == null) return;
+      avisar(`Listo: ${e.data.guardadas} de ${e.data.total} capas guardadas en este dispositivo. Sin señal, abre esta misma dirección: verás las capas guardadas, sin el mapa de fondo.`);
+    });
+    $("t-offline").onclick = async () => {
+      avisar("Guardando las capas en este dispositivo (unos 2 MB)…");
+      const reg = await navigator.serviceWorker.ready;
+      reg.active?.postMessage("guardar-capas");
+    };
+  } else $("t-offline").hidden = true;
+  const avisoRed = () => { if (!navigator.onLine) avisar("Sin conexión: se muestran las capas guardadas en este dispositivo. El mapa de fondo y los datos en vivo vuelven cuando haya señal."); };
+  addEventListener("offline", avisoRed);
+  avisoRed();
 
   // ================= Imprimir =================
   const pie = document.createElement("p");

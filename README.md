@@ -221,6 +221,12 @@ Herramienta «Fallas y volcanes»: 33 volcanes del Holoceno (Smithsonian GVP; tr
 - `python exportar_fallas_volcanes.py` (sin cuenta) escribe `data/fallas_volcanes.json` (64 KB). De los volcanes se guardan solo datos básicos y el enlace a la ficha del Smithsonian, no sus textos. El archivo de fallas derivado queda bajo CC BY-SA 4.0.
 - Escala regional: la traza de una falla puede diferir cientos de metros. No es un mapa oficial de amenaza.
 
+## 19. Recorrido guiado, sin internet y medir
+
+- **Recorrido guiado** (botón en la barra del mapa): 9 pasos para presentar (noche, bosque perdido, bosque alto, casas inundables, Corredor Seco, calor, Golfo de Fonseca, arrecife, fallas y volcanes). Cada paso enciende una herramienta y apaga la anterior; Esc termina. Las frases de cada paso citan cifras de noviembre de 2026 (Celaque ×4, golfo ×2, lluvia a la mitad): si se recalculan los datos, revisar `RECORRIDO` en `herramientas.js`.
+- **Sin internet** (`sw.js`, service worker): guarda páginas, estilos, Leaflet y datos principales; con conexión siempre pide lo más nuevo. El botón «Guardar para usar sin internet» baja además las capas pesadas (~1,5 MB). No guarda el mapa base de Esri (sus condiciones no lo permiten): sin señal se ven los datos sin fondo. Al cambiar la lista de archivos, subir `VERSION` en `sw.js`.
+- **Medir distancia y área**: toques en el mapa; distancia en línea recta y área esférica con 3 puntos o más.
+
 ## Verificar antes de presentar
 
 - Las capas de NASA GIBS (`VIIRS_Black_Marble`, `VIIRS_CityLights_2012`, `VIIRS_SNPP_DayNightBand_ENCC`) y los IDs de Earth Engine pueden cambiar. Si una imagen no aparece, revisa el nombre de la capa en https://nasa-gibs.github.io/gibs-api-docs/
