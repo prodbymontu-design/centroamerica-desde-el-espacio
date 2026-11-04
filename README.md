@@ -166,6 +166,16 @@ Herramienta «Casas en zonas que se inundan (Valle de Sula)» en la plataforma: 
 - Resultado (4 nov 2026): 1875 techos donde se vio agua seguido y 921 a veces, de 609 261 en el recuadro; Puerto Cortés encabeza (965). **Es un mínimo**: el radar Sentinel-1 casi no detecta agua dentro de zonas urbanas (doble rebote en las paredes: la calle inundada se ve brillante, no oscura) y el periodo 2024–2026 no tuvo un evento como Eta e Iota (La Lima sale con 98 techos). Para barrios inundados en un huracán, usar una huella de inundación del evento (por ejemplo, de Copernicus EMS) en una fase 2.
 - Límites: un techo no es una vivienda (incluye bodegas, galeras, iglesias); Open Buildings tiene errores en techos pequeños o bajo árboles; el radar empieza en agosto de 2024 y puede confundir parcelas inundadas a propósito con crecidas. Estimación por satélite, no un mapa oficial de amenaza.
 
+## 12. La noche año por año (VIIRS, 2014 a hoy)
+
+Herramienta «La noche año por año» en la plataforma: deslizador (y botón de reproducir) con la luz nocturna de Honduras y El Salvador de cada año, y los 10 municipios que más superficie iluminada ganaron.
+
+- Fuente: NOAA VIIRS DNB VCMSLCFG en Earth Engine (la misma de las cifras del sitio). Cada año es la mediana de sus meses; se dibuja desde 1 nW/cm²/sr en escala logarítmica hasta 50 nW.
+- `python exportar_noche_anual.py --project maps-513613`: escribe `data/noche_<año>.png` y `data/noche_anual.json` (por municipio y año: luz media y km² con más de 1 nW). Correrlo una vez al mes basta para el año en curso.
+- 2012–2013 no entran: la serie mensual empieza en 2014 y el Black Marble de 2012 tiene otro procesamiento.
+- El año en curso es **parcial y no comparable**: con 9 meses (nov 2026) pesan más la estación seca y los incendios, que este producto no filtra, y el área iluminada «sube» 25 % de golpe. El ranking usa solo años completos.
+- Resultado: de 2014 a 2025 el área con luz nocturna pasó de 5539 a 9089 km² (+64 %). Más ganancia: Distrito Central (+145 km²), Choloma (+78), Juticalpa (+72), San Miguel (+65). VIIRS ve mal la luz blanca de los LED, así que subestima el crecimiento reciente.
+
 ## Verificar antes de presentar
 
 - Las capas de NASA GIBS (`VIIRS_Black_Marble`, `VIIRS_CityLights_2012`, `VIIRS_SNPP_DayNightBand_ENCC`) y los IDs de Earth Engine pueden cambiar. Si una imagen no aparece, revisa el nombre de la capa en https://nasa-gibs.github.io/gibs-api-docs/

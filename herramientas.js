@@ -134,6 +134,17 @@
     .calor-panel .ciudades button:focus-visible{outline:3px solid var(--sodio);outline-offset:2px}
     .calor-panel ul{list-style:none;display:flex;flex-wrap:wrap;gap:4px 16px;padding:0;margin:6px 0 0;color:var(--sobre-noche-tenue)}
     .calor-panel li::before{content:"";display:inline-block;width:12px;height:12px;margin-right:6px;vertical-align:-1px;background:var(--c)}
+    .noche-panel{display:none;padding:0 14px 14px;background:var(--noche);color:var(--sobre-noche);font-size:.875rem}
+    .noche-panel.on{display:block}
+    .noche-panel .fila{display:flex;align-items:center;gap:12px}
+    .noche-panel input{flex:1;accent-color:var(--sodio);min-height:44px}
+    .noche-panel output{font-weight:800;color:var(--sodio);min-width:4.5em;font-variant-numeric:tabular-nums}
+    .noche-panel .rampa{height:10px;max-width:320px;margin:4px 0 2px;background:linear-gradient(90deg,var(--r))}
+    .noche-panel .escala{display:flex;justify-content:space-between;max-width:320px;color:var(--sobre-noche-tenue)}
+    .noche-panel ol{margin:10px 0 0;padding-left:1.4em;color:var(--sobre-noche-tenue)}
+    .noche-panel ol button{all:unset;cursor:pointer;min-height:44px;color:var(--sobre-noche);text-decoration:underline;text-underline-offset:.25em}
+    .noche-panel button:focus-visible{outline:3px solid var(--sodio);outline-offset:2px}
+    .noche-panel .reproducir{all:unset;cursor:pointer;min-height:44px;color:var(--sobre-noche);text-decoration:underline;text-underline-offset:.35em}
     .bosque-panel td.n{text-align:right;color:var(--sobre-noche);font-variant-numeric:tabular-nums}
     .quake-panel input{flex:1;accent-color:var(--sodio);min-height:44px}
     .ficha-punto dl{display:grid;grid-template-columns:auto auto;gap:2px 12px;margin:6px 0}
@@ -156,6 +167,7 @@
   barra.innerHTML = `
     <button class="btn" type="button" id="t-compartir">Copiar enlace de esta vista</button>
     <button class="btn" type="button" id="t-aqui" aria-pressed="false">¿Qué hay aquí?</button>
+    <button class="btn" type="button" id="t-noche" aria-pressed="false">La noche año por año</button>
     <button class="btn" type="button" id="t-sismos" aria-pressed="false">Sismos fuertes desde 1900</button>
     <button class="btn" type="button" id="t-lagos" aria-pressed="false">Nivel de lagos (SWOT)</button>
     <button class="btn" type="button" id="t-inunda" aria-pressed="false">Zonas que se inundan (Valle de Sula)</button>
@@ -177,7 +189,9 @@
   panelCalor.className = "calor-panel";
   const panelCasas = document.createElement("div");
   panelCasas.className = "bosque-panel";
-  nota.after(barra, msg, panelSismos, panelBosque, panelCalor, panelCasas);
+  const panelNoche = document.createElement("div");
+  panelNoche.className = "noche-panel";
+  nota.after(barra, msg, panelNoche, panelSismos, panelBosque, panelCalor, panelCasas);
   const avisar = (t) => { msg.textContent = t; };
 
   // ================= Compartir esta vista =================
@@ -267,6 +281,71 @@
       <small style="color:#55627A">Distancia en línea recta. OSM puede estar incompleto. No indica si la zona se inunda.</small>
       ${f ? `<br><a href="municipios.html">Ver la ficha completa del municipio</a>` : ""}</div>`);
   });
+
+  // ================= La noche año por año (VIIRS, 2014 a hoy) =================
+  // data/noche_anual.json y data/noche_<año>.png los genera exportar_noche_anual.py.
+  const PASO_NOCHE_MS = 900, FUNDIDO_MS = 250;
+  let noche = null, capaNoche = null, imgsNoche = {}, anioNoche = 0, timerNoche = null, centros = null;
+  const completos = () => noche.anios.filter((a, i) => noche.meses[i] === 12);
+  const kmTotal = (i) => Object.values(noche.municipios).reduce((s, m) => s + (m.km2[i] || 0), 0);
+  function verAnio(i) {
+    anioNoche = i;
+    const a = noche.anios[i], parcial = noche.meses[i] < 12;
+    $("t-noche-v").textContent = parcial ? `${a}*` : a;
+    $("t-noche-a").value = i;
+    const img = imgsNoche[a] ||= L.imageOverlay(`data/noche_${a}.png`, noche.limites, { opacity: 0, interactive: false, attribution: "Luz: NOAA VIIRS (Earth Engine)" }).addTo(capaNoche);
+    for (const [k, o] of Object.entries(imgsNoche)) {
+      const el = o.getElement(); if (!el) continue;
+      el.style.transition = animar() ? `opacity ${FUNDIDO_MS}ms linear` : "none";
+      requestAnimationFrame(() => o.setOpacity(+k === a ? 0.95 : 0)); // un cuadro después, para que el fundido se vea
+    }
+    const i0 = 0, km = kmTotal(i), km0 = kmTotal(i0);
+    avisar(`${a}${parcial ? ` (solo ${noche.meses[i]} meses: no comparable, pesan más la estación seca y los incendios)` : ""}: ${num(km)} km² con luz nocturna en Honduras y El Salvador${i ? `, ${km >= km0 ? "+" : ""}${num((km / km0 - 1) * 100)} % frente a ${noche.anios[0]}` : ""}. Brillo de ${noche.escala[0]} nW (apenas) a ${noche.escala[1]} nW o más (centro de ciudad). Luz medida por el satélite VIIRS, mediana del año: no ve bien la luz blanca de los LED, así que subestima el crecimiento reciente.`);
+  }
+  function pararNoche() { clearInterval(timerNoche); timerNoche = null; const b = $("t-noche-play"); if (b) { b.textContent = "Reproducir los años"; b.setAttribute("aria-pressed", "false"); } }
+  async function rankingNoche() {
+    const geo = (await datosPunto()).geo;
+    centros = Object.fromEntries((geo?.features || []).map((f) => {
+      const xs = [], ys = []; f.geometry.coordinates.forEach((p) => p[0].forEach(([x, y]) => { xs.push(x); ys.push(y); }));
+      return [f.id, { n: f.properties.n, p: f.properties.p, c: [(Math.min(...ys) + Math.max(...ys)) / 2, (Math.min(...xs) + Math.max(...xs)) / 2] }];
+    }));
+    const ult = noche.anios.indexOf(completos().at(-1));
+    const top = Object.entries(noche.municipios).filter(([id]) => centros[id])
+      .map(([id, m]) => [id, (m.km2[ult] || 0) - (m.km2[0] || 0), m]).sort((a, b) => b[1] - a[1]).slice(0, 10);
+    $("t-noche-top").innerHTML = top.map(([id, d, m]) => `<li><button type="button" data-id="${id}">${esc(centros[id].n)}</button> (${centros[id].p === "SV" ? "SV" : "HN"}): +${num(d)} km² iluminados, de ${num(m.km2[0])} a ${num(m.km2[ult])}</li>`).join("");
+    $("t-noche-top").querySelectorAll("button").forEach((b) => b.addEventListener("click", () => map.flyTo(centros[b.dataset.id].c, 10, { animate: !reducido })));
+    $("t-noche-tit").textContent = `Municipios que más luz ganaron, ${noche.anios[0]} a ${noche.anios[ult]}`;
+  }
+  $("t-noche").onclick = async () => {
+    const on = $("t-noche").getAttribute("aria-pressed") !== "true";
+    $("t-noche").setAttribute("aria-pressed", String(on));
+    panelNoche.classList.toggle("on", on);
+    pararNoche();
+    if (!on) { capaNoche?.remove(); capaNoche = null; imgsNoche = {}; panelNoche.innerHTML = ""; avisar(""); return; }
+    noche = noche || (await cargar("data/noche_anual.json"));
+    if (!noche?.anios?.length) { avisar("Todavía no hay imágenes por año en el sitio (falta correr exportar_noche_anual.py)."); $("t-noche").setAttribute("aria-pressed", "false"); panelNoche.classList.remove("on"); return; }
+    const n = noche.anios.length;
+    panelNoche.innerHTML = `<div class="fila"><label for="t-noche-a">Año</label><input type="range" id="t-noche-a" min="0" max="${n - 1}" step="1" value="${n - 1}"><output id="t-noche-v" for="t-noche-a"></output></div>
+      <button type="button" class="reproducir" id="t-noche-play" aria-pressed="false">Reproducir los años</button>
+      <div class="rampa" style="--r:${noche.paleta.join(",")}" aria-hidden="true"></div><div class="escala"><span>${noche.escala[0]} nW</span><span>${noche.escala[1]} nW o más</span></div>
+      <p id="t-noche-tit" style="margin:12px 0 0;color:var(--sobre-noche)"></p><ol id="t-noche-top"></ol>
+      ${noche.meses.at(-1) < 12 ? `<p style="margin:8px 0 0;color:var(--sobre-noche-tenue)">* ${noche.anios.at(-1)}: año en curso, solo ${noche.meses.at(-1)} meses.</p>` : ""}`;
+    capaNoche = L.layerGroup().addTo(map);
+    map.fitBounds(noche.limites, { animate: !reducido });
+    // Abre en el último año completo; el deslizador llega hasta el año en curso.
+    verAnio(noche.anios.indexOf(completos().at(-1)));
+    $("t-noche-a").addEventListener("input", (e) => { pararNoche(); verAnio(+e.target.value); });
+    $("t-noche-play").onclick = () => {
+      if (timerNoche) return pararNoche();
+      $("t-noche-play").textContent = "Pausar"; $("t-noche-play").setAttribute("aria-pressed", "true");
+      let i = anioNoche >= n - 1 ? 0 : anioNoche;
+      verAnio(i);
+      timerNoche = setInterval(() => { i += 1; if (i >= n) return pararNoche(); verAnio(i); }, reducido ? PASO_NOCHE_MS * 2 : PASO_NOCHE_MS);
+    };
+    rankingNoche();
+  };
+  if (!document.querySelector("#sources [data-noche]")) $("sources")?.insertAdjacentHTML("beforeend",
+    `<tr data-noche><td>La noche año por año (herramienta)</td><td>NOAA VIIRS DNB VCMSLCFG vía Google Earth Engine</td><td>Observación</td><td>Archivo del sitio</td><td>Datos abiertos de NOAA/EOG</td><td>Mediana anual desde 2014; el año en curso es parcial y no comparable. VIIRS subestima la luz LED blanca.</td></tr>`);
 
   // ================= Sismos fuertes desde 1900 =================
   const USGS = "https://earthquake.usgs.gov/fdsnws/event/1/query?format=geojson&starttime=1900-01-01&minmagnitude=6&minlatitude=11.5&maxlatitude=17.8&minlongitude=-92.5&maxlongitude=-82.5&orderby=time-asc";
