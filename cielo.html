@@ -1,0 +1,363 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>El cielo que perdimos</title>
+<meta name="description" content="Cuántas estrellas se ven a simple vista desde cada municipio de Honduras y El Salvador, en 2014 y en 2025, estimado a partir de la luz nocturna medida por satélite.">
+<link rel="canonical" href="https://centroamerica-desde-el-espacio.prodbymontu.workers.dev/cielo">
+<meta property="og:title" content="El cielo que perdimos">
+<meta property="og:description" content="Las estrellas que se ven desde tu municipio en 2014 y en 2025, estimadas con la luz nocturna del satélite VIIRS.">
+<meta property="og:image" content="https://centroamerica-desde-el-espacio.prodbymontu.workers.dev/img/noche-hn-sv-1200.jpg">
+<meta name="theme-color" content="#04060A">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%2304060A'/><circle cx='12' cy='13' r='3' fill='%23F2B045'/><circle cx='20' cy='20' r='2' fill='%23F2B045'/></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="atlas.css">
+<style>
+/* Colores de las estrellas según su índice B−V (azuladas, blancas, anaranjadas) y la marca de las perdidas */
+:root{--estrella-azul:#CADBFF; --estrella-blanca:#F4F6FA; --estrella-naranja:#FFD3A1; --estrella-perdida:#E5634F; --horizonte:#2A3038}
+header.intro{padding-top:clamp(32px,5vw,56px)}
+.lede{font-size:1.1875rem;color:var(--tenue)}
+.controles{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:end;margin:24px 0 8px}
+.controles label{display:grid;gap:4px;font-size:.875rem;color:var(--tenue)}
+.controles .campo{min-width:min(100%,340px)}
+.estado{min-height:1.6em;font-size:.9375rem}
+.estado.err{color:var(--perdida)}
+section{margin-top:clamp(48px,7vw,80px)}
+/* Los dos cielos lado a lado; en el celular, uno sobre otro */
+.cielos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(16px,3vw,40px);margin:24px 0 0}
+@media (max-width:719px){.cielos{grid-template-columns:1fr}}
+.cielo{margin:0}
+.cielo canvas{display:block;width:100%;aspect-ratio:1;background:var(--noche);border-radius:var(--r-md)}
+.cielo figcaption{margin-top:12px}
+.cielo .anio{font-size:1.5rem;font-weight:700;margin:0}
+.cielo .cifra{margin:4px 0;white-space:normal;font-size:clamp(1.8rem,3.4vw,3rem)}
+.cielo .detalle{color:var(--tenue);font-size:.9375rem;margin:0}
+.solo{max-width:560px}
+.deslizador{display:grid;gap:6px;margin:16px 0;max-width:560px}
+.deslizador label{font-size:.875rem;color:var(--tenue)}
+.deslizador input{width:100%;min-height:44px;accent-color:var(--sodio-texto)}
+.marcas{display:flex;justify-content:space-between;font-size:.875rem;color:var(--tenue)}
+.leyenda{display:flex;flex-wrap:wrap;gap:6px 20px;margin:16px 0 0;padding:0;list-style:none;font-size:.875rem;color:var(--tenue)}
+.leyenda i{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:6px;vertical-align:-1px}
+.leyenda .perdida-i{border:2px solid var(--estrella-perdida)}
+.leyenda .estrella-i{background:var(--estrella-blanca);outline:1px solid var(--linea)}
+.metodo{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:24px}
+.metodo h3{font-size:1rem;margin-bottom:.4em}
+.metodo p{font-size:.9375rem;color:var(--tenue)}
+.muted{color:var(--tenue)} .texto{max-width:var(--medida)}
+.formula{font-weight:700;color:var(--tinta)}
+</style>
+</head>
+<body>
+<header>
+  <nav class="nav ancho" aria-label="Sitio">
+    <a class="marca" href="./">Centroamérica desde el espacio</a>
+    <a href="valle-sula.html">Eta e Iota</a>
+    <a href="plataforma.html">Plataforma</a>
+    <a href="municipios.html">Mi municipio</a>
+    <a href="cielo.html" aria-current="page">El cielo</a>
+  </nav>
+</header>
+<main>
+<header class="intro col">
+  <h1 class="titular">El cielo que perdimos</h1>
+  <p class="lede">Cuántas estrellas se ven a simple vista desde tu municipio, con la luz que el satélite midió en 2014 y en 2025. Es una estimación: abajo está cómo se calcula y qué no puede ver el satélite.</p>
+  <div class="controles">
+    <label>Municipio o distrito
+      <input class="campo" id="lugar" list="lugares" autocomplete="off" spellcheck="false" aria-describedby="estado">
+    </label>
+    <datalist id="lugares"></datalist>
+  </div>
+  <p class="estado" id="estado" role="status">Cargando estrellas y municipios…</p>
+</header>
+
+<section class="ancho" aria-labelledby="h-comparar">
+  <h2 id="h-comparar">2014 y 2025, el mismo cielo</h2>
+  <p id="resumen" class="muted texto"></p>
+  <div class="cielos">
+    <figure class="cielo">
+      <canvas id="c-antes" role="img" aria-label="Cielo estimado en 2014"></canvas>
+      <figcaption><p class="anio">2014</p><p class="cifra" id="n-antes">–</p><p class="detalle" id="d-antes"></p></figcaption>
+    </figure>
+    <figure class="cielo">
+      <canvas id="c-hoy" role="img" aria-label="Cielo estimado en 2025"></canvas>
+      <figcaption><p class="anio">2025</p><p class="cifra" id="n-hoy">–</p><p class="detalle" id="d-hoy"></p></figcaption>
+    </figure>
+  </div>
+  <ul class="leyenda">
+    <li><i class="estrella-i"></i>Estrella visible (más grande, más brillante)</li>
+    <li><i class="perdida-i"></i>Se veía en 2014 y ya no en 2025</li>
+    <li id="hora"></li>
+  </ul>
+</section>
+
+<section class="ancho" id="probar" aria-labelledby="h-probar">
+  <h2 id="h-probar">Prueba otra magnitud límite</h2>
+  <p class="muted texto">La magnitud límite es la estrella más débil que se alcanza a ver: cuanto más alta, más oscuro el cielo. Mueve el control para ver qué queda con más o menos luz.</p>
+  <div class="deslizador">
+    <label for="mag">Magnitud límite: <output id="mag-valor" for="mag">–</output></label>
+    <input type="range" id="mag" min="1" max="6.6" step="0.1" value="4.7" aria-describedby="mag-marcas">
+    <div class="marcas" id="mag-marcas"><span>1: centro de una gran ciudad</span><span>6,6: cielo sin luz artificial</span></div>
+  </div>
+  <figure class="cielo solo">
+    <canvas id="c-solo" role="img" aria-label="Cielo con la magnitud límite elegida"></canvas>
+    <figcaption><p class="cifra" id="n-solo">–</p><p class="detalle" id="d-solo"></p></figcaption>
+  </figure>
+</section>
+
+<section class="ancho" aria-labelledby="h-metodo">
+  <h2 id="h-metodo">Cómo se calcula (y por qué es una estimación)</h2>
+  <div class="metodo">
+    <div>
+      <h3>1. Luz medida desde el espacio</h3>
+      <p>Luz media de todo el municipio, mediana del año, del satélite VIIRS de la NOAA (producto VCMSLCFG, en nW/cm²/sr). Es el mismo dato de «La noche año por año». En el centro de una ciudad el cielo es más brillante que este promedio, y en las afueras, más oscuro.</p>
+    </div>
+    <div>
+      <h3>2. De luz a brillo del cielo</h3>
+      <p><span class="formula">brillo ≈ 20,0 − 1,9 × log₁₀(luz)</span> en magnitudes por segundo de arco cuadrado. Es el ajuste de Sánchez de Miguel y colegas (<a href="https://doi.org/10.1038/s41598-020-64673-2" rel="noopener">Scientific Reports, 2020</a>) entre VIIRS y fotómetros en tierra alrededor de Madrid; los coeficientes los toma así <a href="https://arxiv.org/abs/2103.10456" rel="noopener">Yerli y colegas (2021)</a>. No está calibrado en Centroamérica: el aire, la humedad y el tipo de lámparas cambian el resultado.</p>
+    </div>
+    <div>
+      <h3>3. De brillo a estrellas visibles</h3>
+      <p><span class="formula">magnitud límite = 7,93 − 5 × log₁₀(10<sup>4,316 − brillo/5</sup> + 1)</span>, la relación de Schaefer (1990), con cielo despejado, sin Luna y la vista adaptada a la oscuridad. Cerca del horizonte el aire apaga las estrellas: restamos 0,2 magnitudes por cada espesor de atmósfera (valor típico, no medido aquí). El cielo también es más brillante cerca del horizonte, así que ahí se ven todavía algo menos.</p>
+    </div>
+    <div>
+      <h3>4. Debajo de 1 nW/cm²/sr: cielo natural</h3>
+      <p>Por debajo de 1 nW/cm²/sr el satélite no separa la luz de las lámparas del ruido de fondo (es el mismo umbral del resto del sitio), así que ahí dibujamos el cielo sin luz artificial (brillo 22,0). Por eso un municipio que cruza ese umbral cambia de golpe. Además, en estos datos los municipios más oscuros suben juntos en 2017, incluso La Mosquitia: parece un cambio del producto y no luz nueva.</p>
+    </div>
+    <div>
+      <h3>5. Lo que el satélite no ve: las luces LED blancas</h3>
+      <p>VIIRS no capta la luz azul (por debajo de unos 500 nm), justo donde más emiten las lámparas LED blancas que están reemplazando a las de sodio. Por eso subestima la luz LED, y el cielo real de 2025 probablemente es más brillante, con menos estrellas, que esta estimación.</p>
+    </div>
+    <div>
+      <h3>6. Las estrellas</h3>
+      <p>Catálogo de estrellas brillantes de Yale, 5.ª edición (<a href="https://cdsarc.cds.unistra.fr/viz-bin/cat/V/50" rel="noopener">VizieR V/50</a>): 8.916 estrellas hasta magnitud 6,7, en la posición que tienen esta noche a las 9:00 p. m. sobre el municipio, con el norte arriba y el este a la izquierda, como se ve al mirar hacia arriba.</p>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer class="pie">
+  <div class="col">
+    <p>Estrellas: Yale Bright Star Catalogue (Hoffleit y Warren, 1991), vía VizieR. Luz: NOAA VIIRS vía Google Earth Engine. Municipios: geoBoundaries. Brillo del cielo: Sánchez de Miguel et al. (2020). Magnitud límite: Schaefer (1990).</p>
+    <p>© 2026 Iso Corporations. Todos los derechos reservados. Prohibida la copia o reutilización del código y el diseño sin autorización escrita. Los datos pertenecen a sus fuentes, citadas en cada página.</p>
+  </div>
+</footer>
+<script>
+const RAD = Math.PI / 180;
+// Estimación: luz VIIRS (nW/cm²/sr) → brillo del cielo (mag/arcsec²) → magnitud límite a simple vista.
+const UMBRAL_LUZ = 1.0;        // por debajo, ruido de fondo de VIIRS (el mismo umbral de noche_anual.json)
+const CIELO_NATURAL = 22.0;    // brillo del cielo sin luz artificial, mag/arcsec²
+const brilloCielo = (luz) => luz < UMBRAL_LUZ ? CIELO_NATURAL : Math.min(CIELO_NATURAL, 20.0 - 1.9 * Math.log10(luz));
+const magnitudLimite = (brillo) => 7.93 - 5 * Math.log10(10 ** (4.316 - brillo / 5) + 1);
+
+// La atmósfera apaga las estrellas cerca del horizonte: k magnitudes por cada «masa de aire».
+// 0,2 es un valor típico en banda V para un sitio despejado; no está medido en Centroamérica.
+const EXTINCION_K = 0.2;
+const masaDeAire = (alt) => 1 / (Math.sin(alt) + 0.50572 * (alt / RAD + 6.07995) ** -1.6364);   // Kasten y Young (1989)
+const HORA_LOCAL = 21;         // 9:00 p. m.
+const UTC_LOCAL = -6;          // Honduras y El Salvador, sin horario de verano
+const ALIAS = { tegucigalpa: "distrito central|HN", comayaguela: "distrito central|HN" };
+const fmt = (n, d = 1) => n.toLocaleString("es", { minimumFractionDigits: d, maximumFractionDigits: d });
+const normal = (s) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
+const PAIS = { HN: "Honduras", SV: "El Salvador" };
+const reducido = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const $ = (id) => document.getElementById(id);
+
+let estrellas = [], municipios = [], actual = null, marcaTiempo = 0;
+
+// Esta noche a las 9:00 p. m. hora local
+function nocheDeHoy() {
+  const h = new Date();
+  return new Date(Date.UTC(h.getUTCFullYear(), h.getUTCMonth(), h.getUTCDate(), HORA_LOCAL - UTC_LOCAL));
+}
+
+// Altura y acimut (en grados) de cada estrella para un lugar y momento
+function posiciones(lat, lon, fecha) {
+  const jd = fecha.getTime() / 86400000 + 2440587.5;
+  const tsl = (280.46061837 + 360.98564736629 * (jd - 2451545) + lon) % 360;
+  const sl = Math.sin(lat * RAD), cl = Math.cos(lat * RAD);
+  return estrellas.map(([ra, dec, v, bv]) => {
+    const ha = (tsl - ra) * RAD, sd = Math.sin(dec * RAD), cd = Math.cos(dec * RAD);
+    const alt = Math.asin(sd * sl + cd * cl * Math.cos(ha));
+    const az = Math.atan2(-cd * Math.sin(ha), sd * cl - cd * sl * Math.cos(ha));
+    return { alt, az, v: v + EXTINCION_K * masaDeAire(alt), bv };
+  }).filter((e) => e.alt > 0);
+}
+
+function colores() {
+  const css = getComputedStyle(document.documentElement);
+  const c = (n) => css.getPropertyValue(n).trim();
+  return { noche: c("--noche"), azul: c("--estrella-azul"), blanca: c("--estrella-blanca"), naranja: c("--estrella-naranja"),
+    perdida: c("--estrella-perdida"), horizonte: c("--horizonte"), texto: c("--sobre-noche-tenue") };
+}
+
+// Dibuja el cielo: proyección estereográfica con el cenit al centro, norte arriba y este a la izquierda.
+// perdidaHasta: dibuja como anillos las estrellas entre «limite» y ese valor (las que ya no se ven).
+function dibujar(canvas, cielo, limite, perdidaHasta = null, alfaAnillos = 1) {
+  const dpr = window.devicePixelRatio || 1, lado = canvas.clientWidth;
+  if (!lado) return;
+  canvas.width = canvas.height = Math.round(lado * dpr);
+  const ctx = canvas.getContext("2d"), col = colores();
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const c = lado / 2, R = c - 22, escala = lado / 520;
+  ctx.fillStyle = col.noche; ctx.fillRect(0, 0, lado, lado);
+  ctx.strokeStyle = col.horizonte; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.arc(c, c, R, 0, 2 * Math.PI); ctx.stroke();
+  ctx.fillStyle = col.texto; ctx.font = `700 ${Math.max(11, 13 * escala)}px Public Sans, system-ui, sans-serif`;
+  ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  [["N", c, 11], ["S", c, lado - 11], ["E", 11, c], ["O", lado - 11, c]].forEach(([t, x, y]) => ctx.fillText(t, x, y));
+  for (const e of cielo) {
+    const visible = e.v <= limite, perdida = perdidaHasta !== null && !visible && e.v <= perdidaHasta;
+    if (!visible && !perdida) continue;
+    const rho = R * Math.tan((Math.PI / 2 - e.alt) / 2);
+    const x = c - rho * Math.sin(e.az), y = c - rho * Math.cos(e.az);
+    const r = Math.max(0.6, (0.35 + 0.3 * (6.7 - e.v)) * escala);
+    ctx.beginPath(); ctx.arc(x, y, perdida ? r + 1.5 : r, 0, 2 * Math.PI);
+    if (perdida) {
+      ctx.globalAlpha = alfaAnillos; ctx.strokeStyle = col.perdida; ctx.lineWidth = 1.5; ctx.stroke(); ctx.globalAlpha = 1;
+    } else {
+      ctx.fillStyle = e.bv < 0.2 ? col.azul : e.bv > 1.1 ? col.naranja : col.blanca; ctx.fill();
+    }
+  }
+}
+
+const contar = (cielo, limite) => cielo.filter((e) => e.v <= limite).length;
+// Es una estimación: por encima de 50 se redondea a decenas para no aparentar precisión
+const aprox = (n) => (Math.abs(n) > 50 ? Math.round(n / 10) * 10 : n).toLocaleString("es");
+
+function estimar(m) {
+  const [, , , , luzAntes, luzHoy] = m;
+  const bA = brilloCielo(luzAntes), bH = brilloCielo(luzHoy);
+  return { luzAntes, luzHoy, bA, bH, mA: magnitudLimite(bA), mH: magnitudLimite(bH) };
+}
+
+const etiqueta = (m) => `${m[0]}, ${PAIS[m[1]]}`;
+
+function pintarComparacion(animar) {
+  if (!actual) return;
+  const { m, cielo, est } = actual;
+  const perdidaHasta = est.mA > est.mH ? est.mA : null;
+  const dibujarAmbos = (alfa) => {
+    dibujar($("c-antes"), cielo, est.mA);
+    dibujar($("c-hoy"), cielo, est.mH, perdidaHasta, alfa);
+  };
+  // Un solo momento animado: los anillos de las estrellas perdidas aparecen al elegir un lugar
+  if (animar && perdidaHasta && !reducido) {
+    const inicio = performance.now(), propio = ++marcaTiempo;
+    const paso = (t) => {
+      if (propio !== marcaTiempo) return;
+      const a = Math.min(1, (t - inicio) / 700);
+      dibujarAmbos(a);
+      if (a < 1) requestAnimationFrame(paso);
+    };
+    requestAnimationFrame(paso);
+  } else dibujarAmbos(1);
+}
+
+function pintarSolo() {
+  if (!actual) return;
+  const limite = Number($("mag").value), n = contar(actual.cielo, limite);
+  $("mag-valor").textContent = fmt(limite);
+  dibujar($("c-solo"), actual.cielo, limite);
+  $("n-solo").textContent = `${n.toLocaleString("es")} estrellas`;
+  $("d-solo").textContent = `sobre ${actual.m[0]} con magnitud límite ${fmt(limite)}`;
+  $("c-solo").setAttribute("aria-label", `Cielo sobre ${actual.m[0]} con magnitud límite ${fmt(limite)}: ${n} estrellas visibles`);
+}
+
+function textoCielo(n, limite, brillo, luz) {
+  const origen = luz < UMBRAL_LUZ ? `luz bajo el umbral (${fmt(luz, 2)} nW/cm²/sr): cielo natural`
+    : `luz ${fmt(luz, 2)} nW/cm²/sr, cielo ≈ ${fmt(brillo)} mag/arcsec²`;
+  return `magnitud límite ≈ ${fmt(limite)}; ${origen}`;
+}
+
+function elegir(m, { mag = null, animar = true } = {}) {
+  const est = estimar(m), cielo = posiciones(m[2], m[3], nocheDeHoy());
+  actual = { m, cielo, est };
+  $("lugar").value = etiqueta(m);
+  const nA = contar(cielo, est.mA), nH = contar(cielo, est.mH), dif = nA - nH;
+  $("n-antes").textContent = `unas ${aprox(nA)} estrellas`;
+  $("n-hoy").textContent = `unas ${aprox(nH)} estrellas`;
+  $("d-antes").textContent = textoCielo(nA, est.mA, est.bA, est.luzAntes);
+  $("d-hoy").textContent = textoCielo(nH, est.mH, est.bH, est.luzHoy);
+  $("c-antes").setAttribute("aria-label", `Cielo estimado sobre ${m[0]} en 2014: unas ${aprox(nA)} estrellas visibles`);
+  $("c-hoy").setAttribute("aria-label", `Cielo estimado sobre ${m[0]} en 2025: unas ${aprox(nH)} estrellas visibles${dif > 0 ? `, unas ${aprox(dif)} menos que en 2014` : ""}`);
+  $("resumen").textContent = dif > 0
+    ? `Con la luz medida, desde ${m[0]} se dejaron de ver unas ${aprox(dif)} estrellas entre 2014 y 2025 (estimación; las LED blancas no se cuentan del todo).`
+    : dif < 0
+      ? `Con la luz medida, desde ${m[0]} se ven unas ${aprox(-dif)} estrellas más que en 2014 (estimación).`
+      : `Con la luz medida, el cielo de ${m[0]} no cambia entre 2014 y 2025 (estimación; el satélite no ve bien la luz LED blanca).`;
+  const limiteSolo = mag ?? Math.round(est.mH * 10) / 10;
+  $("mag").value = Math.min(6.6, Math.max(1, limiteSolo));
+  $("estado").textContent = "";
+  $("estado").className = "estado";
+  pintarComparacion(animar);
+  pintarSolo();
+  const p = new URLSearchParams(location.search);
+  p.set("lugar", m[0]);
+  if (mag !== null) p.set("mag", $("mag").value); else p.delete("mag");
+  history.replaceState(null, "", `?${p}${location.hash}`);
+}
+
+function buscar(texto) {
+  const t = normal(texto);
+  if (!t) return null;
+  const alias = ALIAS[t];
+  if (alias) { const [n, p] = alias.split("|"); return municipios.find((m) => normal(m[0]) === n && m[1] === p); }
+  return municipios.find((m) => normal(etiqueta(m)) === t || normal(m.etiqueta) === t)
+    || municipios.find((m) => normal(m[0]) === t)
+    || municipios.find((m) => normal(m[0]).startsWith(t));
+}
+
+function error(texto) {
+  $("estado").textContent = texto;
+  $("estado").className = "estado err";
+}
+
+async function iniciar() {
+  let datos;
+  try {
+    const r = await fetch("data/cielo.json");
+    if (!r.ok) throw new Error(r.status);
+    datos = await r.json();
+  } catch {
+    error("No se pudieron cargar las estrellas y los municipios. Revisa la conexión y recarga la página.");
+    return;
+  }
+  estrellas = datos.estrellas;
+  municipios = datos.municipios;
+  // Nombres repetidos (hay dos Santa Ana en Honduras): se distinguen por la latitud
+  const veces = {};
+  municipios.forEach((m) => { const k = etiqueta(m); veces[k] = (veces[k] || 0) + 1; });
+  municipios.forEach((m) => { m.etiqueta = veces[etiqueta(m)] > 1 ? `${etiqueta(m)} (${fmt(m[2])}° N)` : etiqueta(m); });
+  $("lugares").innerHTML = municipios.map((m) => `<option value="${m.etiqueta}"></option>`).join("")
+    + `<option value="Tegucigalpa (Distrito Central), Honduras"></option>`;
+  $("hora").textContent = `Esta noche, ${nocheDeHoy().toLocaleDateString("es", { day: "numeric", month: "long", timeZone: "America/Tegucigalpa" })}, a las 9:00 p. m.`;
+
+  const p = new URLSearchParams(location.search);
+  const magUrl = p.has("mag") ? Number(p.get("mag").replace(",", ".")) : null;
+  const pedido = p.get("lugar") || "Distrito Central";
+  const m = buscar(pedido);
+  elegir(m || buscar("Distrito Central"), { mag: Number.isFinite(magUrl) ? magUrl : null, animar: true });
+  if (!m) error(`No encontramos «${pedido}». Mostramos Distrito Central; escribe otro municipio y elígelo de la lista.`);
+  if (Number.isFinite(magUrl)) $("probar").scrollIntoView({ block: "start" });
+}
+
+$("lugar").addEventListener("change", (e) => {
+  const texto = e.target.value.replace(/^Tegucigalpa \(Distrito Central\), Honduras$/, "Tegucigalpa");
+  const m = buscar(texto);
+  if (m) elegir(m);
+  else error(`No encontramos «${e.target.value}». Escribe el nombre del municipio o distrito y elígelo de la lista.`);
+});
+$("mag").addEventListener("input", () => {
+  pintarSolo();
+  const p = new URLSearchParams(location.search);
+  p.set("mag", $("mag").value);
+  history.replaceState(null, "", `?${p}`);
+});
+new ResizeObserver(() => { pintarComparacion(false); pintarSolo(); }).observe(document.querySelector(".cielos"));
+iniciar();
+</script>
+</body>
+</html>

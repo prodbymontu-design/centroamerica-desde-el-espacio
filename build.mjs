@@ -8,7 +8,7 @@ import CleanCSS from "clean-css";
 import { cp, mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 
 const SALIDA = "dist";
-const PAGINAS = ["index.html", "honduras.html", "el_salvador.html", "plataforma.html", "valle-sula.html", "municipios.html"];
+const PAGINAS = ["index.html", "honduras.html", "el_salvador.html", "plataforma.html", "valle-sula.html", "municipios.html", "cielo.html"];
 // Hojas de estilo y scripts compartidos por varias páginas (se publican comprimidos).
 const RECURSOS = ["atlas.css", "herramientas.js", "sw.js"];
 // Imágenes propias del sitio (ya optimizadas): se copian tal cual.
