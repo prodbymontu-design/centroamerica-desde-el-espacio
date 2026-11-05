@@ -57,6 +57,10 @@ section{margin-top:clamp(48px,7vw,80px)}
 .perdido td{font-variant-numeric:tabular-nums}
 .perdido td.menos{color:var(--perdida)}
 @media (max-width:560px){.perdido{font-size:.875rem}.perdido th,.perdido td{padding-right:8px;hyphens:auto}}
+/* Ranking: lista numerada; cada fila elige ese municipio arriba */
+.ranking{margin:16px 0 8px;padding-left:1.6em;display:grid;gap:0;max-width:var(--medida);font-variant-numeric:tabular-nums}
+.ranking .opcion{color:var(--tinta)}
+.ranking .opcion:hover,.ranking .opcion[aria-current="true"]{text-decoration-color:var(--sodio-texto)}
 </style>
 </head>
 <body>
@@ -112,6 +116,13 @@ section{margin-top:clamp(48px,7vw,80px)}
     <tbody id="perdido"></tbody>
   </table>
   <p class="muted texto">El ojo junta las estrellas cercanas: con cielo oscuro la gente suele contar seis o siete Pléyades, no todas las que se cuentan aquí. La galaxia de Andrómeda no aparece a propósito: su visibilidad solo está publicada en la escala de Bortle, que mide la magnitud límite de otra forma.</p>
+</section>
+
+<section class="ancho" aria-labelledby="h-ranking" hidden>
+  <h2 id="h-ranking">Dónde se perdió más cielo</h2>
+  <p class="muted texto">Parte del catálogo a simple vista que ya no se ve en 2025, frente a un cielo sin luz artificial (estimación). Sigue a la luz medida, que es la media de todo el municipio: encabezan los pequeños y del todo urbanos, y uno grande que mezcla ciudad y montaña (Distrito Central) sale más abajo.</p>
+  <p class="texto" id="ranking-via"></p>
+  <ol class="ranking" id="ranking"></ol>
 </section>
 
 <section class="ancho" id="probar" aria-labelledby="h-probar">
@@ -321,6 +332,34 @@ function pintarPerdido(est) {
   $("perdido").innerHTML = filas.join("");
 }
 
+// Ranking con la luz de 2025: parte del catálogo que ya no se ve frente al cielo natural.
+// Crece con la luz por construcción, así que ordena por luz medida (el texto lo dice).
+const TAMANO_RANKING = 10;
+let ranking = [];
+
+function calcularRanking() {
+  const natural = magnitudLimite(CIELO_NATURAL);
+  const mags = estrellas.map((e) => e[2]);
+  const nNatural = mags.filter((v) => v <= natural).length;
+  const puntaje = municipios.map((m) => {
+    const b = brilloCielo(m[5]), lim = magnitudLimite(b);
+    return { m, parte: 1 - mags.filter((v) => v <= lim).length / nNatural, sinVia: b < 20.6 };
+  });
+  const sinVia = puntaje.filter((p) => p.sinVia).length;
+  ranking = [...puntaje].sort((a, b) => b.parte - a.parte).slice(0, TAMANO_RANKING);
+  $("ranking-via").textContent = `En 2025, ${sinVia.toLocaleString("es")} de ${municipios.length.toLocaleString("es")} municipios ya no ven la Vía Láctea, o apenas en lo alto.`;
+  $("ranking").innerHTML = ranking.map(({ m, parte }, i) =>
+    `<li><button type="button" class="opcion" data-i="${i}">${m.etiqueta}: ${Math.round(parte * 100)} % de las estrellas</button></li>`).join("");
+  $("ranking").closest("section").hidden = false;
+}
+
+function marcarRanking() {
+  $("ranking").querySelectorAll("button").forEach((b) => {
+    if (ranking[b.dataset.i]?.m === actual?.m) b.setAttribute("aria-current", "true");
+    else b.removeAttribute("aria-current");
+  });
+}
+
 function elegir(m, { mag = null, animar = true } = {}) {
   const est = estimar(m), cielo = posiciones(m[2], m[3], nocheDeHoy());
   actual = { m, cielo, est };
@@ -344,7 +383,8 @@ function elegir(m, { mag = null, animar = true } = {}) {
   pintarComparacion(animar);
   pintarSolo();
   pintarPerdido(est);
-  const p = new URLSearchParams(location.search);
+  marcarRanking();
+  const p =new URLSearchParams(location.search);
   p.set("lugar", m.etiqueta);   // con país (y latitud si se repite): hay tres Santa Ana
   // El mismo municipio en AstroMap, que hace la misma estimación con los mismos datos
   $("en-astromap").href = `${ASTRO_URL}/?${new URLSearchParams({ lugar: m.etiqueta })}`;
@@ -388,6 +428,7 @@ async function iniciar() {
   municipios.forEach((m) => { m.etiqueta = veces[etiqueta(m)] > 1 ? `${etiqueta(m)} (${fmt(m[2])}° N, ${fmt(-m[3])}° O)` : etiqueta(m); });
   $("lugares").innerHTML = municipios.map((m) => `<option value="${m.etiqueta}"></option>`).join("")
     + `<option value="Tegucigalpa (Distrito Central), Honduras"></option>`;
+  calcularRanking();
   $("hora").textContent = `Esta noche, ${nocheDeHoy().toLocaleDateString("es", { day: "numeric", month: "long", timeZone: "America/Tegucigalpa" })}, a las 9:00 p. m.`;
 
   const p = new URLSearchParams(location.search);
@@ -404,6 +445,12 @@ $("lugar").addEventListener("change", (e) => {
   const m = buscar(texto);
   if (m) elegir(m);
   else error(`No encontramos «${e.target.value}». Escribe el nombre del municipio o distrito y elígelo de la lista.`);
+});
+$("ranking").addEventListener("click", (e) => {
+  const b = e.target.closest("button");
+  if (!b) return;
+  elegir(ranking[b.dataset.i].m);
+  document.querySelector(".intro").scrollIntoView({ behavior: reducido ? "auto" : "smooth", block: "start" });
 });
 $("mag").addEventListener("input", () => {
   pintarSolo();
