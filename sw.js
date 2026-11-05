@@ -11,7 +11,7 @@ const PAGINAS = ["./", "plataforma", "honduras", "el_salvador", "valle-sula", "m
 const CAPAS = ["data/inundacion_sula.json", "data/inundacion_sula.png", "data/casas_inundables.json", "data/fallas_volcanes.json",
   "data/swot_lagos.json", "data/swot_rios.json", "data/bosque_mosquitia.json", "data/corredor_seco.json", "data/corredor_seco.png",
   "data/calor.json", "data/calor_tegucigalpa.png", "data/calor_san_pedro_sula.png", "data/calor_san_salvador.png",
-  "data/noche_anual.json", "data/batimetria_islas.json", "data/bosque_altura.json", "data/eta_iota.json", "data/cielo.json"];
+  "data/noche_anual.json", "data/batimetria_islas.json", "data/bosque_altura.json", "data/eta_iota.json", "data/cielo.json", "data/cielo_grupos.json"];
 const GUARDABLE = (url) => url.origin === location.origin || url.hostname === "cdnjs.cloudflare.com";
 
 // Cada archivo por separado: si uno falta (por ejemplo, al probar en local), los demás se guardan igual.

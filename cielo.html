@@ -48,6 +48,15 @@ section{margin-top:clamp(48px,7vw,80px)}
 .metodo p{font-size:.9375rem;color:var(--tenue)}
 .muted{color:var(--tenue)} .texto{max-width:var(--medida)}
 .formula{font-weight:700;color:var(--tinta)}
+/* «Lo que ya no se ve»: tabla simple; lo perdido en rojo de pérdida (DESIGN.md) */
+.perdido{width:min(100%,640px);border-collapse:collapse;margin:16px 0 8px;font-size:.9375rem}
+.perdido caption{text-align:left;color:var(--tenue);font-size:.875rem;padding-bottom:8px}
+.perdido th,.perdido td{text-align:left;padding:8px 12px 8px 0;border-bottom:1px solid var(--linea);font-weight:400}
+.perdido thead th{color:var(--tenue);font-size:.875rem}
+.perdido tbody th{font-weight:700}
+.perdido td{font-variant-numeric:tabular-nums}
+.perdido td.menos{color:var(--perdida)}
+@media (max-width:560px){.perdido{font-size:.875rem}.perdido th,.perdido td{padding-right:8px;hyphens:auto}}
 </style>
 </head>
 <body>
@@ -92,6 +101,17 @@ section{margin-top:clamp(48px,7vw,80px)}
     <li id="hora"></li>
   </ul>
   <p class="texto"><a id="en-astromap" href="https://astromap-green.vercel.app/">Ver este cielo en AstroMap, el mapa de estrellas</a></p>
+</section>
+
+<section class="ancho" aria-labelledby="h-perdido">
+  <h2 id="h-perdido">Lo que ya no se ve</h2>
+  <p class="muted texto">Comparado con un cielo sin luz artificial. Las estrellas se cuentan como si la constelación estuviera alta en el cielo; la Vía Láctea depende del brillo del cielo, según Falchi y colegas (2016). En rojo, lo que se perdió.</p>
+  <table class="perdido">
+    <caption>Estrellas del catálogo más brillantes que la magnitud límite (estimación)</caption>
+    <thead><tr><th scope="col">Qué</th><th scope="col">Sin luz artificial</th><th scope="col">2014</th><th scope="col">2025</th></tr></thead>
+    <tbody id="perdido"></tbody>
+  </table>
+  <p class="muted texto">El ojo junta las estrellas cercanas: con cielo oscuro la gente suele contar seis o siete Pléyades, no todas las que se cuentan aquí. La galaxia de Andrómeda no aparece a propósito: su visibilidad solo está publicada en la escala de Bortle, que mide la magnitud límite de otra forma.</p>
 </section>
 
 <section class="ancho" id="probar" aria-labelledby="h-probar">
@@ -157,6 +177,11 @@ const magnitudLimite = (brillo) => 7.93 - 5 * Math.log10(10 ** (4.316 - brillo /
 // 0,2 es un valor típico en banda V para un sitio despejado; no está medido en Centroamérica.
 const EXTINCION_K = 0.2;
 const masaDeAire = (alt) => 1 / (Math.sin(alt) + 0.50572 * (alt / RAD + 6.07995) ** -1.6364);   // Kasten y Young (1989)
+// Vía Láctea según el brillo del cielo (Falchi et al. 2016, Science Advances, tabla 1 y texto):
+// la de invierno se pierde hacia 21,1–20,6 mag/arcsec²; con 20,6–20,0 la de verano queda tapada.
+const viaLactea = (brillo) => brillo >= 21.1 ? "se ve" : brillo >= 20.6 ? "solo la de verano" : brillo >= 20.0 ? "apenas, en lo alto" : "ya no se ve";
+const CONSTELACIONES = { Ori: "Orión", UMa: "Osa Mayor", Cru: "Cruz del Sur", Sco: "Escorpión", Cas: "Casiopea", Leo: "Leo" };
+let grupos = null;
 const HORA_LOCAL = 21;         // 9:00 p. m.
 const ASTRO_URL = "https://astromap-green.vercel.app";
 const UTC_LOCAL = -6;          // Honduras y El Salvador, sin horario de verano
@@ -274,6 +299,28 @@ function textoCielo(n, limite, brillo, luz) {
   return `magnitud límite ≈ ${fmt(limite)}; ${origen}`;
 }
 
+// Una fila: lo que se ve sin luz artificial, en 2014 y en 2025; lo que falta, en rojo
+function filaPerdido(nombre, natural, antes, hoy, menos) {
+  const celda = (v) => `<td${menos(v) ? ' class="menos"' : ""}>${v}</td>`;
+  return `<tr><th scope="row">${nombre}</th><td>${natural}</td>${celda(antes)}${celda(hoy)}</tr>`;
+}
+
+function pintarPerdido(est) {
+  $("perdido").closest("section").hidden = !grupos;
+  if (!grupos) return;
+  const natural = magnitudLimite(CIELO_NATURAL);
+  const contarMags = (mags, lim) => mags.filter((v) => v <= lim).length;
+  const filas = [filaPerdido("Vía Láctea", viaLactea(CIELO_NATURAL), viaLactea(est.bA), viaLactea(est.bH), (v) => v !== "se ve")];
+  for (const [abrev, nombre] of Object.entries(CONSTELACIONES)) {
+    const mags = grupos.constelaciones[abrev], n = contarMags(mags, natural);
+    filas.push(filaPerdido(nombre, fmt(n, 0), fmt(contarMags(mags, est.mA), 0), fmt(contarMags(mags, est.mH), 0), (v) => v !== fmt(n, 0)));
+  }
+  const nP = contarMags(grupos.pleyades, natural);
+  filas.push(filaPerdido("Pléyades (estrellas del cúmulo)", fmt(nP, 0), fmt(contarMags(grupos.pleyades, est.mA), 0),
+    fmt(contarMags(grupos.pleyades, est.mH), 0), (v) => v !== fmt(nP, 0)));
+  $("perdido").innerHTML = filas.join("");
+}
+
 function elegir(m, { mag = null, animar = true } = {}) {
   const est = estimar(m), cielo = posiciones(m[2], m[3], nocheDeHoy());
   actual = { m, cielo, est };
@@ -296,6 +343,7 @@ function elegir(m, { mag = null, animar = true } = {}) {
   $("estado").className = "estado";
   pintarComparacion(animar);
   pintarSolo();
+  pintarPerdido(est);
   const p = new URLSearchParams(location.search);
   p.set("lugar", m.etiqueta);   // con país (y latitud si se repite): hay tres Santa Ana
   // El mismo municipio en AstroMap, que hace la misma estimación con los mismos datos
@@ -322,9 +370,11 @@ function error(texto) {
 async function iniciar() {
   let datos;
   try {
-    const r = await fetch("data/cielo.json");
+    const [r, rg] = await Promise.all([fetch("data/cielo.json"), fetch("data/cielo_grupos.json")]);
     if (!r.ok) throw new Error(r.status);
     datos = await r.json();
+    // Sin los grupos la página sigue: solo falta la tabla «Lo que ya no se ve»
+    grupos = rg.ok ? await rg.json() : null;
   } catch {
     error("No se pudieron cargar las estrellas y los municipios. Revisa la conexión y recarga la página.");
     return;
