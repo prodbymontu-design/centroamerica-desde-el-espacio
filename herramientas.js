@@ -488,6 +488,9 @@
   barraAntes.style.cssText = "position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:#EEF1F5;z-index:450;pointer-events:none;display:none";
   map.getContainer().appendChild(barraAntes);
   ["antes", "despues"].forEach((p, i) => { if (!map.getPane(p)) map.createPane(p).style.zIndex = 250 + i; });
+  // Imágenes de datos (agua, calor, sequía, noche): se mezclan con el mapa base oscuro («screen»)
+  // para que el relieve, las calles y los límites se vean a través y no parezcan pegadas encima.
+  if (!map.getPane("imagenes")) Object.assign(map.createPane("imagenes").style, { zIndex: 350, mixBlendMode: "screen", pointerEvents: "none" });
   function recortarAntes() {
     if (!capaAntes) return;
     const t = $("t-antes-c").value / 100, size = map.getSize();
@@ -535,7 +538,7 @@
     const a = noche.anios[i], parcial = noche.meses[i] < 12;
     $("t-noche-v").textContent = parcial ? `${a}*` : a;
     $("t-noche-a").value = i;
-    const img = imgsNoche[a] ||= L.imageOverlay(`data/noche_${a}.png`, noche.limites, { opacity: 0, interactive: false, attribution: "Luz: NOAA VIIRS (Earth Engine)" }).addTo(capaNoche);
+    const img = imgsNoche[a] ||= L.imageOverlay(`data/noche_${a}.png`, noche.limites, { pane: "imagenes", opacity: 0, interactive: false, attribution: "Luz: NOAA VIIRS (Earth Engine)" }).addTo(capaNoche);
     for (const [k, o] of Object.entries(imgsNoche)) {
       const el = o.getElement(); if (!el) continue;
       el.style.transition = animar() ? `opacity ${FUNDIDO_MS}ms linear` : "none";
@@ -795,7 +798,7 @@
     if (!on) { capaInunda?.remove(); capaInunda = null; avisar(""); return; }
     inunda = inunda || (await cargar("data/inundacion_sula.json"));
     if (!inunda?.limites) { sinDatos("Todavía no hay datos de inundación en el sitio (falta correr exportar_inundacion.py)."); $("t-inunda").setAttribute("aria-pressed", "false"); return; }
-    const img = L.imageOverlay("data/inundacion_sula.png", inunda.limites, { opacity: 0.8, attribution: "Agua: OPERA DSWx-S1 (NASA JPL)" });
+    const img = L.imageOverlay("data/inundacion_sula.png", inunda.limites, { pane: "imagenes", opacity: 0.8, attribution: "Agua: OPERA DSWx-S1 (NASA JPL)" });
     const color = (f) => (f >= 15 ? "#A3271A" : f >= 5 ? "#D9661F" : "#F5A623");
     const marcas = inunda.lugares.map((p) => L.circleMarker([p.lat, p.lon], { radius: p.tipo === "salud" ? 8 : 6, color: NOCHE, weight: 1, opacity: 0.5, fillColor: color(p.frec), fillOpacity: 0.95 })
       .bindTooltip(`${esc(p.n)}: agua cerca en ${p.frec} % de las pasadas`)
@@ -855,7 +858,7 @@
     if (!on) { capaSeco?.remove(); capaSeco = null; panelSeco.innerHTML = ""; avisar(""); return; }
     seco = seco || (await cargar("data/corredor_seco.json"));
     if (!seco?.municipios) { sinDatos("Todavía no hay datos del Corredor Seco en el sitio (falta correr exportar_corredor_seco.py)."); $("t-seco").setAttribute("aria-pressed", "false"); panelSeco.classList.remove("on"); return; }
-    capaSeco = L.layerGroup([L.imageOverlay("data/corredor_seco.png", seco.limites, { opacity: 0.85, attribution: "Estrés: ECOSTRESS ESI (NASA JPL)" })]).addTo(map);
+    capaSeco = L.layerGroup([L.imageOverlay("data/corredor_seco.png", seco.limites, { pane: "imagenes", opacity: 0.85, attribution: "Estrés: ECOSTRESS ESI (NASA JPL)" })]).addTo(map);
     entrar("lugares", capaSeco.getLayers());
     map.fitBounds(seco.limites, { animate: !reducido });
     const M = Object.values(seco.municipios).filter((m) => m.cobertura >= COBERTURA_MIN && m.n !== "Null").sort((a, b) => a.anom - b.anom);
@@ -879,7 +882,7 @@
     const I = fonseca.indices[indiceF], E = fonseca.epocas[epocaF];
     panelFonseca.querySelectorAll("[data-i]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.i === indiceF)));
     panelFonseca.querySelectorAll("[data-e]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.e === epocaF)));
-    capaFonseca = L.layerGroup([L.imageOverlay(`data/fonseca_${indiceF}_${epocaF}.png`, fonseca.limites, { opacity: 0.95, attribution: "Agua: Copernicus Sentinel-2 (ESA)" })]).addTo(map);
+    capaFonseca = L.layerGroup([L.imageOverlay(`data/fonseca_${indiceF}_${epocaF}.png`, fonseca.limites, { pane: "imagenes", opacity: 0.95, attribution: "Agua: Copernicus Sentinel-2 (ESA)" })]).addTo(map);
     entrar("lugares", capaFonseca.getLayers());
     $("t-fonseca-rampa").style.background = `linear-gradient(90deg,${I.paleta.join(",")})`;
     $("t-fonseca-escala").innerHTML = indiceF === "ndti" ? "<span>Agua clara</span><span>Mucho sedimento</span>" : "<span>Pocas algas</span><span>Muchas algas</span>";
@@ -914,7 +917,7 @@
     if (!on) { capaCasas?.remove(); capaCasas = null; panelCasas.innerHTML = ""; avisar(""); return; }
     casas = casas || (await cargar("data/casas_inundables.json"));
     if (!casas?.celdas?.length) { sinDatos("Todavía no hay conteo de casas en el sitio (falta correr exportar_casas_inundables.py)."); $("t-casas").setAttribute("aria-pressed", "false"); panelCasas.classList.remove("on"); return; }
-    const img = L.imageOverlay("data/inundacion_sula.png", casas.limites, { opacity: 0.45, attribution: "Agua: OPERA DSWx-S1 (NASA JPL). Edificios: Google Open Buildings" });
+    const img = L.imageOverlay("data/inundacion_sula.png", casas.limites, { pane: "imagenes", opacity: 0.45, attribution: "Agua: OPERA DSWx-S1 (NASA JPL). Edificios: Google Open Buildings" });
     const lienzo = L.canvas({ padding: 0.2 });
     // Misma escala que las escuelas de la herramienta de inundación: rojo = seguido, ámbar = a veces.
     const CASAS_MIN_CUADRO = 3; // 1–2 techos sueltos por cuadro hacen ruido de rejilla; los totales los cuentan igual
@@ -1009,7 +1012,7 @@
     capaCalor?.remove();
     const C = calor.ciudades[ciudadCalor];
     panelCalor.querySelectorAll(".ciudades button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.c === ciudadCalor)));
-    const img = L.imageOverlay(`data/calor_${ciudadCalor}.png`, C.limites, { opacity: 0.85, attribution: "Calor: ECOSTRESS (NASA JPL)" });
+    const img = L.imageOverlay(`data/calor_${ciudadCalor}.png`, C.limites, { pane: "imagenes", opacity: 0.85, attribution: "Calor: ECOSTRESS (NASA JPL)" });
     const marca = (p) => L.circleMarker([p.lat, p.lon], { radius: 4 })
       .bindTooltip(`${esc(p.n)}: ${num(p.anom, 1)} °C más que su entorno`)
       .bindPopup(`<b>${esc(p.n)}</b><br>${p.tipo === "salud" ? "Centro de salud" : "Escuela"} (OpenStreetMap)<br>Su superficie está <b>${num(p.anom, 1)} °C</b> más caliente que la mediana de la zona en las tardes despejadas.<br><small style="color:#55627A">Temperatura del suelo y los techos, no del aire. Árboles y techos claros ayudan.</small>`);
