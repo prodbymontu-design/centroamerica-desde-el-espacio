@@ -471,8 +471,8 @@
     pop.setContent(`<div class="ficha-punto">
       <b>${f ? esc(f.properties.n) : "Fuera de Honduras y El Salvador"}</b>${f ? `<span style="color:#55627A">, ${f.properties.p === "SV" ? "distrito" : "municipio"}</span>` : ""}
       <dl>${f ? fila("Lluvia de mañana (modelo)", ll ? `${num(ll[1]?.[0], 1)} mm` : "sin dato") + fila("Población 2025 (modelo)", num(m.pob)) : ""}
-        ${fila("Escuela más cercana (OSM)", lugar(cercano(d.escuelas, p), "Escuela sin nombre"))}
-        ${fila("Salud más cercana (OSM)", lugar(cercano(d.salud, p), "Centro sin nombre"))}</dl>
+        ${fila("Escuela más cercana (OpenStreetMap)", lugar(cercano(d.escuelas, p), "Escuela sin nombre"))}
+        ${fila("Salud más cercana (OpenStreetMap)", lugar(cercano(d.salud, p), "Centro sin nombre"))}</dl>
       <small style="color:#55627A">Distancia en línea recta. OSM puede estar incompleto. No indica si la zona se inunda.</small>
       ${f ? `<br><a href="municipios.html">Ver la ficha completa del municipio</a>` : ""}</div>`);
   });
@@ -619,7 +619,7 @@
     rankingNoche();
   };
   if (!document.querySelector("#sources [data-noche]")) $("sources")?.insertAdjacentHTML("beforeend",
-    `<tr data-noche><td>La noche año por año (herramienta)</td><td>NOAA VIIRS DNB VCMSLCFG vía Google Earth Engine</td><td>Observación</td><td>Archivo del sitio</td><td>Datos abiertos de NOAA/EOG</td><td>Mediana anual desde 2014; el año en curso es parcial y no comparable. VIIRS subestima la luz LED blanca.</td></tr>`);
+    `<tr data-noche><td>La noche año por año (herramienta)</td><td>NOAA VIIRS DNB VCMSLCFG vía Google Earth Engine</td><td>Medido</td><td>Archivo del sitio</td><td>Datos abiertos de NOAA/EOG</td><td>Mediana anual desde 2014; el año en curso es parcial y no comparable. VIIRS subestima la luz LED blanca.</td></tr>`);
 
   // ================= Medir distancia y área =================
   // Cada toque agrega un punto; con 3 o más se calcula también el área encerrada (fórmula esférica).
@@ -709,18 +709,20 @@
     }
     const marca = ([id, m], color) => L.circleMarker(C[id].c, { radius: 7, color: NOCHE, weight: 1, opacity: 0.6, fillColor: color, fillOpacity: 0.9 })
       .bindTooltip(`${esc(m.n)}: primera noche despejada ${m.primera[1]} % de su luz normal (${m.primera[0]})`)
-      .bindPopup(`<b>${esc(m.n)}</b> (${m.p})<br>Primera noche despejada después de ${esc(apagon.evento)}: <b>${m.primera[1]} %</b> de su luz normal (${m.primera[0]}).<br>Mediana de ${m.despues.length} noches despejadas: <b>${m.mediana_despues} %</b>. Normal: no baja de ${m.rango_bajo} %.<br>Noche por noche: ${m.despues.map(([d, v]) => `${d.slice(5)} ${v} %`).join(", ")}<br><small style="color:#55627A">Una sola noche baja puede ser una nube que el filtro no vio. Confirmar con la empresa eléctrica (ENEE, distribuidoras) y COPECO.</small>`, { maxWidth: 300 });
+      .bindPopup(`<b>${esc(m.n)}</b> (${m.p})<br>Primera noche despejada después de ${esc(apagon.evento)}: <b>${m.primera[1]} %</b> de su luz normal (${m.primera[0]}).<br>Valor típico de ${m.despues.length} noches sin nubes: <b>${m.mediana_despues} %</b>. En una noche normal no baja de ${m.rango_bajo} %.<br>Noche por noche: ${m.despues.map(([d, v]) => `${d.slice(5)} ${v} %`).join(", ")}<br><small style="color:#55627A">Una sola noche baja puede ser una nube que el filtro no vio. Confirmar con la empresa eléctrica (ENEE, distribuidoras) y COPECO.</small>`, { maxWidth: 300 });
     capaApagon = L.layerGroup([...una.map((x) => marca(x, "#F5A623")), ...varias.map((x) => marca(x, "#FF4D4D"))]).addTo(map);
     entrar("lugares", capaApagon.getLayers());
     avisar(`${apagon.evento}, impacto el ${apagon.impacto}: luz de noche medida por la NASA (Black Marble) en las noches despejadas hasta el ${apagon.hasta}, frente a los 30 días anteriores. Rojo: ${varias.length} municipios con menos luz que lo normal durante varias noches. Ámbar: ${una.length} con la primera noche despejada muy baja y luego recuperada (revisar). ${Object.keys(apagon.municipios).length} municipios tenían luz suficiente para medir. Los datos de la NASA llegan con unos 3 días de retraso y las nubes del evento tapan las primeras noches. Es una señal desde el espacio, no el reporte de la empresa eléctrica.`);
   };
   if (!document.querySelector("#sources [data-apagon]")) $("sources")?.insertAdjacentHTML("beforeend",
-    `<tr data-apagon><td>Reporte de apagones (herramienta)</td><td>NASA Black Marble VNP46A2 vía Earth Engine</td><td>Observación</td><td>Archivo del sitio, a pedido</td><td>Datos abiertos de la NASA</td><td>~3 días de retraso; solo noches despejadas. Una noche baja aislada puede ser nube no detectada.</td></tr>`);
+    `<tr data-apagon><td>Reporte de apagones (herramienta)</td><td>NASA Black Marble VNP46A2 vía Earth Engine</td><td>Medido</td><td>Archivo del sitio, a pedido</td><td>Datos abiertos de la NASA</td><td>~3 días de retraso; solo noches despejadas. Una noche baja aislada puede ser nube no detectada.</td></tr>`);
 
   // ================= Fallas activas y volcanes =================
   // data/fallas_volcanes.json lo genera exportar_fallas_volcanes.py (Smithsonian GVP + GEM, CC BY-SA 4.0).
   // Triángulo = volcán (rojo si hizo erupción desde 1900). Línea = falla, color por cómo se mueve.
   const COLOR_FALLA = (t) => (/Subduction/.test(t) ? "#FF4D4D" : /Dextral|Sinistral/.test(t) && !/Normal/.test(t) ? "#F5A623" : "#C9B27A");
+  // Smithsonian nombra «Negro, Cerro»: se lee «Cerro Negro»
+  const nombreVolcan = (n) => n.replace(/^(.+), (Cerro|Volcán|Laguna)$/, "$2 $1");
   const MOV = (t) => (/Subduction/.test(t) ? "subducción (una placa se mete bajo otra)" : /Dextral|Sinistral/.test(t) && !/Normal/.test(t) ? "de rumbo (los bloques se deslizan de lado)" : "normal (un bloque baja respecto del otro)");
   const erupcion = (a) => (a == null ? "sin erupción registrada en tiempos históricos" : a < 0 ? `última erupción hacia el ${num(-a)} a. C.` : `última erupción en ${a}`);
   let fallas = null, capaFallas = null;
@@ -733,11 +735,11 @@
     const lineas = L.geoJSON(fallas.fallas, { style: (f) => ({ color: COLOR_FALLA(f.properties.tipo), weight: 2, opacity: 0.85, dashArray: /Subduction/.test(f.properties.tipo) ? "6 4" : null }) })
       .bindTooltip((l) => `${l.feature.properties.n ? esc(l.feature.properties.n) + ": " : ""}falla ${MOV(l.feature.properties.tipo)}`);
     const volcanes = fallas.volcanes.map((v) => L.marker([v.lat, v.lon], { keyboard: false, icon: L.divIcon({ className: "", iconSize: [14, 12], iconAnchor: [7, 10], html: `<div class="volcan" style="--v:${v.ultima >= 1900 ? "#FF4D4D" : "#9AA8C0"}"></div>` }) })
-      .bindTooltip(`${esc(v.n)} (${esc(v.pais)}): ${erupcion(v.ultima)}`)
-      .bindPopup(`<b>${esc(v.n)}</b>, ${esc(v.pais)}<br>${esc(v.tipo)}${v.alt ? `, ${num(v.alt)} m` : ""}<br>${erupcion(v.ultima)}<br><a href="https://volcano.si.edu/volcano.cfm?vn=${v.id}" rel="noopener">Ficha del Smithsonian</a>`));
+      .bindTooltip(`${esc(nombreVolcan(v.n))} (${esc(v.pais)}): ${erupcion(v.ultima)}`)
+      .bindPopup(`<b>${esc(nombreVolcan(v.n))}</b>, ${esc(v.pais)}<br>${esc(v.tipo)}${v.alt ? `, ${num(v.alt)} m` : ""}<br>${erupcion(v.ultima)}<br><a href="https://volcano.si.edu/volcano.cfm?vn=${v.id}" rel="noopener">Ficha del Smithsonian</a>`));
     capaFallas = L.layerGroup([lineas, ...volcanes]).addTo(map);
-    const recientes = fallas.volcanes.filter((v) => v.ultima >= 1900).map((v) => `${v.n} (${v.ultima})`);
-    avisar(`${fallas.volcanes.length} volcanes activos en los últimos ~11 700 años (Smithsonian) y ${fallas.fallas.features.length} fallas activas (GEM). Rojo: volcanes con erupción desde 1900: ${recientes.join(", ")}. Líneas: fallas normales (beige), de rumbo (ámbar) y la zona de subducción del Pacífico (rojo, discontinua), donde nacen los sismos más grandes. Enciende «Sismos fuertes desde 1900» para verlos juntos. No es un mapa oficial de amenaza: para eso, COPECO y el MARN.`);
+    const recientes = fallas.volcanes.filter((v) => v.ultima >= 1900).map((v) => `${nombreVolcan(v.n)} (${v.ultima})`);
+    avisar(`${fallas.volcanes.length} volcanes activos en los últimos ~11 700 años (Smithsonian) y ${fallas.fallas.features.length} fallas activas (GEM). Rojo: volcanes con erupción desde 1900: ${recientes.join(", ")}. Líneas: fallas donde un bloque baja respecto del otro (beige), fallas donde los bloques se deslizan de lado (ámbar) y la zona de subducción del Pacífico (rojo, discontinua), donde nacen los sismos más grandes. Enciende «Sismos fuertes desde 1900» para verlos juntos. No es un mapa oficial de amenaza: para eso, COPECO y el MARN.`);
   };
   if (!document.querySelector("#sources [data-fallas]")) $("sources")?.insertAdjacentHTML("beforeend",
     `<tr data-fallas><td>Fallas y volcanes (herramienta)</td><td><a href="https://volcano.si.edu/">Global Volcanism Program</a> (Smithsonian) y <a href="https://github.com/GEMScienceTools/gem-global-active-faults">GEM Global Active Faults</a> (Styron y Pagani, 2020; CCAF-DB)</td><td>Referencia</td><td>Archivo del sitio</td><td>GVP: con cita; GEM: CC BY-SA 4.0</td><td>Fallas a escala regional: la ubicación exacta puede diferir cientos de metros. No es un mapa oficial de amenaza.</td></tr>`);
@@ -787,7 +789,7 @@
     avisar(`${Object.keys(lagos.lagos).length} lagos y embalses (azul) y ${nr} ríos (celeste) medidos por el satélite SWOT (NASA/CNES). Toca uno para ver su nivel desde 2023. El Chamelecón y el Choluteca no salen: son más angostos de lo que SWOT mide bien (unos 60 m).`);
   };
   if (!document.querySelector("#sources [data-swot]")) $("sources")?.insertAdjacentHTML("beforeend",
-    `<tr data-swot><td>Nivel de lagos (herramienta)</td><td><a href="https://podaac.jpl.nasa.gov/SWOT">SWOT</a> (NASA/CNES) vía Hydrocron</td><td>Observación</td><td>Archivo del sitio</td><td>Datos abiertos de la NASA</td><td>Producto provisional; una pasada cada ~21 días; nivel sobre el geoide.</td></tr>`);
+    `<tr data-swot><td>Nivel de lagos (herramienta)</td><td><a href="https://podaac.jpl.nasa.gov/SWOT">SWOT</a> (NASA/CNES) vía Hydrocron</td><td>Medido</td><td>Archivo del sitio</td><td>Datos abiertos de la NASA</td><td>Producto provisional; una pasada cada ~21 días; nivel sobre el geoide.</td></tr>`);
 
   // ================= Zonas que se inundan (OPERA DSWx-S1) =================
   // data/inundacion_sula.{png,json} los genera exportar_inundacion.py.
@@ -810,7 +812,7 @@
     avisar(`El azul muestra qué tan seguido hubo agua en cada lugar: el radar del satélite pasó ${inunda.imagenes} veces entre el ${fechaLarga(inunda.periodo[0])} y el ${fechaLarga(inunda.periodo[1])}. Azul claro: hubo agua en ${inunda.clases[0][0]} de las pasadas; azul oscuro: en ${inunda.clases.at(-1)[0]}. Los rectángulos muy azules suelen ser cultivos que se inundan a propósito o estanques, no inundaciones. Escuelas y centros de salud con agua a menos de 100 m: ${n(15, 101)} se inundan seguido (rojo, 15 % de las pasadas o más), ${n(5, 15)} a veces (naranja) y ${n(0, 5)} al menos una vez (ámbar), de ${inunda.lugares_revisados} que tiene OpenStreetMap en el valle (le faltan algunos). Es una estimación por satélite, no un mapa oficial de amenaza.`);
   };
   if (!document.querySelector("#sources [data-inunda]")) $("sources")?.insertAdjacentHTML("beforeend",
-    `<tr data-inunda><td>Zonas que se inundan (herramienta)</td><td><a href="https://www.jpl.nasa.gov/go/opera">OPERA DSWx-S1</a> (NASA JPL) y JRC Global Surface Water</td><td>Observación</td><td>Archivo del sitio</td><td>Datos abiertos de la NASA; JRC CC BY 4.0</td><td>Solo Valle de Sula, desde agosto de 2024. Radar: puede confundir pavimento mojado o sombras. No es un mapa oficial de amenaza.</td></tr>`);
+    `<tr data-inunda><td>Zonas que se inundan (herramienta)</td><td><a href="https://www.jpl.nasa.gov/go/opera">OPERA DSWx-S1</a> (NASA JPL) y JRC Global Surface Water</td><td>Medido</td><td>Archivo del sitio</td><td>Datos abiertos de la NASA; JRC CC BY 4.0</td><td>Solo Valle de Sula, desde agosto de 2024. Radar: puede confundir pavimento mojado o sombras. No es un mapa oficial de amenaza.</td></tr>`);
 
   // ================= Altura del bosque (GEDI) =================
   // data/bosque_altura.json lo genera exportar_gedi.py: [lat, lon, altura m (mediana rh98), disparos] por celda.
@@ -823,13 +825,13 @@
     panelAltura.querySelectorAll(".ciudades button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.z === zonaAltura)));
     const radio = zonaAltura === "celaque" ? 3 : 2.5;
     capaAltura = L.layerGroup(Z.puntos.map(([la, lo, h, n]) => L.circleMarker([la, lo], { renderer: lienzo, radius: radio, stroke: false, fillColor: colorAltura(h), fillOpacity: 0.9 })
-      .bindTooltip(`Bosque de ${num(h)} m de alto (mediana de ${n} disparos del láser)`))).addTo(map);
+      .bindTooltip(`Bosque de ${num(h)} m de alto (valor típico de ${n} mediciones del láser)`))).addTo(map);
     map.fitBounds(Z.limites, { animate: !reducido });
     const D = Z.dentro, F = Z.fuera;
-    $("t-altura-tabla").innerHTML = `<thead><tr><th scope="col"></th><th scope="col">Mediana</th><th scope="col">${altura.alto_m} m o más</th><th scope="col">Disparos</th></tr></thead>
+    $("t-altura-tabla").innerHTML = `<thead><tr><th scope="col"></th><th scope="col">Altura típica</th><th scope="col">${altura.alto_m} m o más</th><th scope="col">Mediciones</th></tr></thead>
       <tbody><tr><td>Dentro de ${esc(Z.area)}</td><td class="n">${num(D.mediana_m)} m</td><td class="n">${num(D.pct_alto, 1)} %</td><td class="n">${num(D.disparos)}</td></tr>
       <tr><td>Fuera, en el mismo recuadro</td><td class="n">${num(F.mediana_m)} m</td><td class="n">${num(F.pct_alto, 1)} %</td><td class="n">${num(F.disparos)}</td></tr></tbody>`;
-    avisar(`${Z.nombre}: altura del bosque medida por el láser GEDI de la NASA desde la Estación Espacial (2019–2025). Dentro de ${Z.area}, el ${num(D.pct_alto, 1)} % de los disparos encontró bosque de ${altura.alto_m} m o más; fuera, en el mismo recuadro, el ${num(F.pct_alto, 1)} %. El láser mide en franjas, por eso el mapa tiene huecos. En laderas empinadas la altura puede salir unos metros más alta de lo real.`);
+    avisar(`${Z.nombre}: altura del bosque medida por el láser GEDI de la NASA desde la Estación Espacial (2019–2025). Dentro de ${Z.area}, el ${num(D.pct_alto, 1)} % de las mediciones del láser encontró bosque de ${altura.alto_m} m o más; fuera, en el mismo recuadro, el ${num(F.pct_alto, 1)} %. El láser mide en franjas, por eso el mapa tiene huecos. En laderas empinadas la altura puede salir unos metros más alta de lo real.`);
   }
   $("t-altura").onclick = async () => {
     const on = $("t-altura").getAttribute("aria-pressed") !== "true";
@@ -845,7 +847,7 @@
     dibujarAltura();
   };
   if (!document.querySelector("#sources [data-altura]")) $("sources")?.insertAdjacentHTML("beforeend",
-    `<tr data-altura><td>Altura del bosque (herramienta)</td><td><a href="https://gedi.umd.edu/">GEDI</a> L2A (NASA, Universidad de Maryland) vía Earth Engine; áreas protegidas de WDPA (solo para el cálculo)</td><td>Observación</td><td>Archivo del sitio</td><td>Datos abiertos de la NASA</td><td>Muestras en franjas (2019–2025), no un mapa continuo. En laderas empinadas la altura puede salir más alta.</td></tr>`);
+    `<tr data-altura><td>Altura del bosque (herramienta)</td><td><a href="https://gedi.umd.edu/">GEDI</a> L2A (NASA, Universidad de Maryland) vía Earth Engine; áreas protegidas de WDPA (solo para el cálculo)</td><td>Medido</td><td>Archivo del sitio</td><td>Datos abiertos de la NASA</td><td>Muestras en franjas (2019–2025), no un mapa continuo. En laderas empinadas la altura puede salir más alta.</td></tr>`);
 
   // ================= Estrés de la vegetación en el Corredor Seco (ECOSTRESS ESI) =================
   // data/corredor_seco.{png,json} los genera exportar_corredor_seco.py.
@@ -872,7 +874,7 @@
     avisar(`Qué tan sedientas están las plantas, medido desde la Estación Espacial por el sensor ECOSTRESS de la NASA (índice ESI) del ${fechaLarga(seco.ventana[0])} al ${fechaLarga(seco.ventana[1])} (${seco.pasadas_recientes} pasadas), comparado con la misma época de ${anios[0]} a ${anios.at(-1)}. Una planta con agua suficiente transpira mucho; una con sed cierra sus poros y transpira menos. Marrón: plantas con más sed que lo normal (${num(seco.pct_mas_estres)} % de la zona vista). Verde azulado: con menos sed (${num(seco.pct_menos_estres)} %).${seco.ventana[1].startsWith("2026") && seco.pct_mas_estres > seco.pct_menos_estres ? " Concuerda con la sequía de 2026 que reportaron Cenaos y COPECO." : ""} Por las nubes, cada punto se vio pocas veces (unas 3): sirve para ver la región, no cada parcela, y mezcla bosque, potrero y cultivo. No es un pronóstico de cosecha.`);
   };
   if (!document.querySelector("#sources [data-seco]")) $("sources")?.insertAdjacentHTML("beforeend",
-    `<tr data-seco><td>Estrés de la vegetación (herramienta)</td><td><a href="https://ecostress.jpl.nasa.gov/">ECOSTRESS</a> ESI v002 (NASA JPL, LP DAAC)</td><td>Observación</td><td>Archivo del sitio</td><td>Datos abiertos de la NASA</td><td>Últimos 60 días frente a 2019–2025, a ~500 m. Pocas pasadas despejadas en lluvias. Toda la vegetación, no solo cultivos.</td></tr>`);
+    `<tr data-seco><td>Estrés de la vegetación (herramienta)</td><td><a href="https://ecostress.jpl.nasa.gov/">ECOSTRESS</a> ESI v002 (NASA JPL, LP DAAC)</td><td>Medido</td><td>Archivo del sitio</td><td>Datos abiertos de la NASA</td><td>Últimos 60 días frente a 2019–2025, a ~500 m. Pocas pasadas despejadas en lluvias. Toda la vegetación, no solo cultivos.</td></tr>`);
 
   // ================= Color del Golfo de Fonseca (Sentinel-2) =================
   // data/fonseca.json y data/fonseca_<indice>_<epoca>.png los genera exportar_fonseca.py.
@@ -886,7 +888,7 @@
     entrar("lugares", capaFonseca.getLayers());
     $("t-fonseca-rampa").style.background = `linear-gradient(90deg,${I.paleta.join(",")})`;
     $("t-fonseca-escala").innerHTML = indiceF === "ndti" ? "<span>Agua clara</span><span>Mucho sedimento</span>" : "<span>Pocas algas</span><span>Muchas algas</span>";
-    avisar(`${I.nombre}, ${E.etiqueta} (${E.imagenes} imágenes de Sentinel-2, mediana sin nubes). ${indiceF === "ndti" ? "Más café: más sedimento en suspensión, el que bajan los ríos Choluteca, Nacaome y Goascorán y el que remueven las mareas." : "Más verde: más clorofila, es decir, más algas, que crecen con los nutrientes que llegan de los ríos, las camaroneras y los pueblos."} Con ${indiceF === "ndti" ? "mucho sedimento" : "muchas algas"} (el cuarto más alto de la escala): ${num(E.indices[indiceF].pct_alto, 1)} % del golfo en esta época, ${num(fonseca.epocas[epocaF === "seca" ? "lluvias" : "seca"].indices[indiceF].pct_alto, 1)} % en la otra. Son índices relativos, no concentraciones: muestran dónde hay más y cómo cambia con las lluvias, no si el agua es apta. Eso lo mide un laboratorio.`);
+    avisar(`${I.nombre}, ${E.etiqueta} (juntando ${E.imagenes} fotos sin nubes del satélite Sentinel-2). ${indiceF === "ndti" ? "Más café: más sedimento en suspensión, el que bajan los ríos Choluteca, Nacaome y Goascorán y el que remueven las mareas." : "Más verde: más clorofila, es decir, más algas, que crecen con los nutrientes que llegan de los ríos, las camaroneras y los pueblos."} Con ${indiceF === "ndti" ? "mucho sedimento" : "muchas algas"} (el cuarto más alto de la escala): ${num(E.indices[indiceF].pct_alto, 1)} % del golfo en esta época, ${num(fonseca.epocas[epocaF === "seca" ? "lluvias" : "seca"].indices[indiceF].pct_alto, 1)} % en la otra. Son índices relativos, no concentraciones: muestran dónde hay más y cómo cambia con las lluvias, no si el agua es apta. Eso lo mide un laboratorio.`);
   }
   $("t-fonseca").onclick = async () => {
     const on = $("t-fonseca").getAttribute("aria-pressed") !== "true";
@@ -904,7 +906,7 @@
     dibujarFonseca();
   };
   if (!document.querySelector("#sources [data-fonseca]")) $("sources")?.insertAdjacentHTML("beforeend",
-    `<tr data-fonseca><td>Color del Golfo de Fonseca (herramienta)</td><td>Copernicus Sentinel-2 L2A (ESA) vía Earth Engine; Cloud Score+; JRC Global Surface Water</td><td>Observación</td><td>Archivo del sitio</td><td>Datos Copernicus: libres; JRC: CC BY 4.0</td><td>Índices relativos NDTI (sedimento) y NDCI (algas), a 20 m. No son concentraciones ni dicen si el agua es apta.</td></tr>`);
+    `<tr data-fonseca><td>Color del Golfo de Fonseca (herramienta)</td><td>Copernicus Sentinel-2 L2A (ESA) vía Earth Engine; Cloud Score+; JRC Global Surface Water</td><td>Medido</td><td>Archivo del sitio</td><td>Datos Copernicus: libres; JRC: CC BY 4.0</td><td>Índices relativos NDTI (sedimento) y NDCI (algas), a 20 m. No son concentraciones ni dicen si el agua es apta.</td></tr>`);
 
   // ================= Casas en zonas que se inundan (Open Buildings + OPERA) =================
   // data/casas_inundables.json lo genera exportar_casas_inundables.py: [lat, lon, edificios seguido, edificios a veces]
@@ -952,7 +954,7 @@
     avisar(`Profundidad del fondo marino medida por el láser del satélite ICESat-2 (NASA): ${fondo.puntos.length.toLocaleString("es")} puntos de ${fondo.pasadas_con_fondo} pasadas. Azul claro: menos de 5 m. Azul oscuro: más de 30 m. Solo el arrecife: mar a menos de 3 km de la costa, donde los datos son confiables. Ayuda científica, no carta de navegación: el láser solo ve el fondo en agua clara y deja huecos entre pasadas.`);
   };
   if (!document.querySelector("#sources [data-fondo]")) $("sources")?.insertAdjacentHTML("beforeend",
-    `<tr data-fondo><td>Profundidad del mar (herramienta)</td><td><a href="https://nsidc.org/data/atl24">ICESat-2 ATL24</a> (NASA), recortado con NASA Harmony</td><td>Observación</td><td>Archivo del sitio</td><td>Datos abiertos de la NASA</td><td>Solo agua clara, hasta unos 40 m; huecos entre pasadas. No es carta de navegación.</td></tr>`);
+    `<tr data-fondo><td>Profundidad del mar (herramienta)</td><td><a href="https://nsidc.org/data/atl24">ICESat-2 ATL24</a> (NASA), recortado con NASA Harmony</td><td>Medido</td><td>Archivo del sitio</td><td>Datos abiertos de la NASA</td><td>Solo agua clara, hasta unos 40 m; huecos entre pasadas. No es carta de navegación.</td></tr>`);
 
   // ================= Pérdida de bosque (OPERA DIST-ALERT) =================
   // data/bosque_mosquitia.json lo genera exportar_bosque.py: [lat, lon, ha fuerte, ha parcial, última detección].
@@ -1003,7 +1005,7 @@
     avisar(`Del ${fechaLarga(bosque.desde)} al ${fechaLarga(bosque.hasta)}, el satélite confirmó pérdida de vegetación en ${num(T.ha_fuerte + T.ha_parcial)} ha de La Mosquitia: ${num(T.ha_fuerte)} ha de pérdida fuerte (más de la mitad de la vegetación, típico de un desmonte) y ${num(T.ha_parcial)} ha parcial (típico de quemas o degradación). ${num(T.ha_30d)} ha se detectaron en el último mes. El mes con más pérdida fue ${mesLargo(pico[0])}${enQuemas ? ", en plena temporada de quemas" : ""}. Rojo: detectado en el último mes. Ámbar: en los últimos 3 meses. Gris: antes. Pérdida de vegetación no siempre es deforestación (también quemas de sabana, huracanes o ríos): es una alerta para revisar en el terreno, no un dato oficial. La autoridad forestal es el ICF.`);
   };
   if (!document.querySelector("#sources [data-bosque]")) $("sources")?.insertAdjacentHTML("beforeend",
-    `<tr data-bosque><td>Pérdida de bosque (herramienta)</td><td><a href="https://www.jpl.nasa.gov/go/opera">OPERA DIST-ALERT-HLS</a> (NASA JPL, LP DAAC); áreas protegidas de WDPA (solo para el cálculo)</td><td>Observación</td><td>Archivo del sitio, semanal</td><td>Datos abiertos de la NASA</td><td>Landsat y Sentinel-2 a 30 m: las nubes retrasan la detección. Solo pérdida confirmada. No distingue la causa. No es un dato oficial del ICF.</td></tr>`);
+    `<tr data-bosque><td>Pérdida de bosque (herramienta)</td><td><a href="https://www.jpl.nasa.gov/go/opera">OPERA DIST-ALERT-HLS</a> (NASA JPL, LP DAAC); áreas protegidas de WDPA (solo para el cálculo)</td><td>Medido</td><td>Archivo del sitio, semanal</td><td>Datos abiertos de la NASA</td><td>Landsat y Sentinel-2 a 30 m: las nubes retrasan la detección. Solo pérdida confirmada. No distingue la causa. No es un dato oficial del ICF.</td></tr>`);
 
   // ================= Islas de calor (ECOSTRESS) =================
   // data/calor.json y data/calor_<ciudad>.png los genera exportar_calor.py.
@@ -1036,7 +1038,7 @@
     dibujarCalor();
   };
   if (!document.querySelector("#sources [data-calor]")) $("sources")?.insertAdjacentHTML("beforeend",
-    `<tr data-calor><td>Islas de calor (herramienta)</td><td><a href="https://ecostress.jpl.nasa.gov/">ECOSTRESS</a> (NASA JPL, LP DAAC), desde 2018</td><td>Observación</td><td>Archivo del sitio</td><td>Datos abiertos de la NASA</td><td>Temperatura de la superficie a 70 m, no del aire. Solo tardes despejadas; diferencia frente a la mediana del recuadro.</td></tr>`);
+    `<tr data-calor><td>Islas de calor (herramienta)</td><td><a href="https://ecostress.jpl.nasa.gov/">ECOSTRESS</a> (NASA JPL, LP DAAC), desde 2018</td><td>Medido</td><td>Archivo del sitio</td><td>Datos abiertos de la NASA</td><td>Temperatura de la superficie a 70 m, no del aire. Solo tardes despejadas; diferencia frente a la mediana del recuadro.</td></tr>`);
 
   // ================= Preguntas al mapa =================
   // Preguntas que cruzan capas, calculadas en el navegador con los archivos del sitio (sin servidor).

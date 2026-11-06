@@ -287,7 +287,7 @@ const aqiColor=v=>v<=50?"#7BD88F":v<=100?"#F5E35A":v<=150?"#F5A623":v<=200?"#FF5
 
 const LAYERS=[
  // ---------- Riesgos
- {id:"fires",group:"Riesgos",name:"Incendios y focos de calor",kind:"Observación",
+ {id:"fires",group:"Riesgos",name:"Incendios y focos de calor",kind:"Medido",
   src:'NASA FIRMS (VIIRS 375 m) vía <a href="https://earthdata.nasa.gov/gibs">GIBS</a>',lic:"Datos abiertos de NASA; citar FIRMS",lim:"Hoy y ayer (UTC). Una detección no siempre es un incendio forestal: también quemas agrícolas o industria.",
   note:"Puntos de calor detectados por satélite en las últimas ~48 h.",
   make:id=>{
@@ -302,7 +302,7 @@ const LAYERS=[
     }));
     return g;
   }},
- {id:"quakes",group:"Riesgos",name:"Sismos (últimos 30 días)",kind:"Observación",
+ {id:"quakes",group:"Riesgos",name:"Sismos (últimos 30 días)",kind:"Medido",
   src:'<a href="https://earthquake.usgs.gov/">USGS</a> (catálogo ComCat)',lic:"Dominio público (Gobierno de EE. UU.)",lim:"Magnitud 2,5 o más. Sismos pequeños locales pueden faltar; el catálogo oficial nacional es el de la red sismológica de cada país.",
   note:"Magnitud 2,5 o más en la región.",
   async make(id){
@@ -318,7 +318,7 @@ const LAYERS=[
     g.on("remove",()=>dropCard(id));
     return g;
   }},
- {id:"meteo",group:"Riesgos",name:"Lluvia, calor y UV",kind:"Modelo",
+ {id:"meteo",group:"Riesgos",name:"Lluvia, calor y UV",kind:"Pronóstico",
   src:'<a href="https://open-meteo.com/">Open-Meteo</a> (modelos meteorológicos)',lic:"CC BY 4.0; API gratuita solo para uso no comercial",lim:"10 000 consultas/día. Pronóstico de modelo para el punto aproximado de cada ciudad.",
   note:"Pronóstico de hoy para 34 ciudades.",extra:()=>`<select id="meteoVar" aria-label="Variable meteorológica">${Object.entries(meteoVars).map(([k,v])=>`<option value="${k}">${v.label}</option>`).join("")}</select>`,
   async make(id){
@@ -339,9 +339,9 @@ const LAYERS=[
     g.on("remove",()=>dropCard(id));
     return g;
   }},
- {id:"rivers",group:"Riesgos",name:"Caudal de ríos",kind:"Modelo",
+ {id:"rivers",group:"Riesgos",name:"Caudal de ríos",kind:"Calculado",
   src:'GloFAS (Copernicus) vía <a href="https://open-meteo.com/en/docs/flood-api">Open-Meteo Flood API</a>',lic:"Open-Meteo: CC BY 4.0, uso no comercial gratuito. Licencia GloFAS: confirmar con Copernicus",lim:"Celda de 5 km; puede no coincidir con el cauce. Sin umbrales oficiales de alerta.",
-  note:"Caudal diario simulado; puntos aproximados.",
+  note:"Cuánta agua lleva cada río, calculada por computadora; la ubicación es aproximada.",
   async make(id){
     const q=new URLSearchParams({latitude:RIOS.map(r=>r.lat).join(","),longitude:RIOS.map(r=>r.lon).join(","),daily:"river_discharge",past_days:"7",forecast_days:"7"});
     let d=await fetchJSON("https://flood-api.open-meteo.com/v1/flood?"+q); if(!Array.isArray(d)) d=[d];
@@ -358,7 +358,7 @@ const LAYERS=[
     g.on("remove",()=>dropCard(id));
     return g;
   }},
- {id:"storms",group:"Riesgos",name:"Huracanes y tormentas tropicales",kind:"Observación y pronóstico",
+ {id:"storms",group:"Riesgos",name:"Huracanes y tormentas tropicales",kind:"Medido y pronóstico",
   src:'<a href="https://www.nhc.noaa.gov/">NOAA NHC</a> (CurrentStorms.json)',lic:"Dominio público (Gobierno de EE. UU.)",lim:"El NHC no permite leer el archivo directo desde el navegador; una tarea de GitHub Actions lo copia cada hora a data/nhc_current.json. Si la copia tiene más de 12 h, la capa lo avisa en vez de mostrarla.",
   note:"Ciclones activos en el Atlántico y Pacífico este.",
   async make(id){
@@ -376,23 +376,23 @@ const LAYERS=[
     setStatus(id,"ok",storms.length?`${storms.length} sistema(s) activo(s) (${res.origin}${cuando}).`:`Sin ciclones activos según el NHC (${res.origin}${cuando}).`);
     return g;
   }},
- {id:"soil",group:"Riesgos",name:"Humedad del suelo (experimental)",kind:"Modelo con satélite",
+ {id:"soil",group:"Riesgos",name:"Humedad del suelo (experimental)",kind:"Calculado con satélite",
   src:'NASA SMAP L4 (zona de raíces) vía <a href="https://earthdata.nasa.gov/gibs">GIBS</a>',lic:"Datos abiertos de NASA",lim:"Resolución ~9 km; dato más reciente disponible (unos días de retraso). Experimental para deslizamientos: no es un índice de amenaza.",
   note:"Suelo saturado: más riesgo de deslizamiento con lluvia.",
   make:id=>gibs(id,"SMAP_L4_Analyzed_Root_Zone_Soil_Moisture","GoogleMapsCompatible_Level6",6,.7,"Humedad del suelo SMAP L4, último día disponible. Azul = más húmedo.")},
  // ---------- Mar
- {id:"sst",group:"Mar",name:"Temperatura del mar",kind:"Observación (análisis)",
+ {id:"sst",group:"Mar",name:"Temperatura del mar",kind:"Medido",
   src:'GHRSST MUR (NASA JPL) vía <a href="https://earthdata.nasa.gov/gibs">GIBS</a>',lic:"Datos abiertos de NASA",lim:"Análisis diario a ~1 km con 1–2 días de retraso.",
   note:"Mar más cálido alimenta tormentas y estresa corales.",
   make:id=>gibs(id,"GHRSST_L4_MUR_Sea_Surface_Temperature","GoogleMapsCompatible_Level7",7,.75,"Temperatura del mar MUR, último día disponible.")},
  // ---------- Ambiente
- {id:"night",group:"Ambiente",name:"Luz nocturna (Black Marble 2016)",kind:"Observación",
+ {id:"night",group:"Ambiente",name:"Luz nocturna (Black Marble 2016)",kind:"Medido",
   src:'NASA Black Marble (VIIRS) vía <a href="https://earthdata.nasa.gov/gibs">GIBS</a>',lic:"Datos abiertos de NASA",lim:"Compuesto anual 2016; ~500 m. Cifras por año en las páginas de cada país.",
   note:"La misma imagen de las páginas de contaminación lumínica.",
   make:id=>watchTiles(id,L.tileLayer(`${GIBS}VIIRS_Black_Marble/default/2016-01-01/GoogleMapsCompatible_Level8/{z}/{y}/{x}.png`,{maxNativeZoom:8,maxZoom:17,opacity:.9,pane:"raster",attribution:GIBS_ATTR+", VIIRS Black Marble"}),"Black Marble 2016.")},
- {id:"air",group:"Ambiente",name:"Calidad del aire (PM2,5)",kind:"Modelo",
+ {id:"air",group:"Ambiente",name:"Calidad del aire (humo y polvo fino)",kind:"Calculado",
   src:'CAMS (Copernicus) vía <a href="https://open-meteo.com/en/docs/air-quality-api">Open-Meteo</a>',lic:"CAMS: licencia Copernicus (libre con atribución). Open-Meteo: CC BY 4.0, uso no comercial",lim:"Modelo global de ~40 km en la región: no ve fuentes locales. No son mediciones de estaciones.",
-  note:"Índice de calidad del aire de EE. UU. estimado por modelo.",
+  note:"Partículas finas de humo y polvo, en la escala de EE. UU.; calculado por computadora, no medido en la calle.",
   async make(id){
     const q=new URLSearchParams({latitude:CITIES.map(c=>c.lat).join(","),longitude:CITIES.map(c=>c.lon).join(","),current:"pm2_5,us_aqi",timezone:OM_TZ});
     let d=await fetchJSON("https://air-quality-api.open-meteo.com/v1/air-quality?"+q); if(!Array.isArray(d)) d=[d]; airLast=d;
@@ -403,27 +403,27 @@ const LAYERS=[
     setStatus(id,"ok","Índice US AQI estimado por el modelo CAMS. No es medición.");
     return g;
   }},
- {id:"ndvi",group:"Ambiente",name:"Vegetación (NDVI)",kind:"Observación",
+ {id:"ndvi",group:"Ambiente",name:"Vegetación (qué tan verde)",kind:"Medido",
   src:'MODIS Terra NDVI 8 días vía <a href="https://earthdata.nasa.gov/gibs">GIBS</a>',lic:"Datos abiertos de NASA",lim:"Compuesto de 8 días a ~250 m; nubes pueden dejar huecos.",
   note:"Verde intenso = vegetación densa.",
   make:id=>gibs(id,"MODIS_Terra_NDVI_8Day","GoogleMapsCompatible_Level9",9,.75,"NDVI MODIS, último compuesto disponible.")},
  // ---------- Infraestructura
  // CARTO pasó a exigir clave en 2026 (sin ella, los mosaicos traen la marca "API KEY REQUIRED"); Esri Dark Gray no la pide.
- {id:"roads",group:"Infraestructura",name:"Carreteras y límites",kind:"Cartografía",on:true,
+ {id:"roads",group:"Infraestructura",name:"Carreteras y límites",kind:"Mapa",on:true,
   src:'<a href="https://www.arcgis.com/home/item.html?id=358ec1e175ea41c3bf5c68f0da11ae2b">Esri Dark Gray Canvas</a> (Esri, HERE, Garmin, © OpenStreetMap)',lic:"Términos de uso de Esri; datos OSM bajo ODbL (verificar para uso institucional)",lim:"Mapa base; no indica estado de las vías.",
   note:"Mapa base oscuro.",
   make:id=>watchTiles(id,L.tileLayer("https://services.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}",{maxNativeZoom:16,maxZoom:17,pane:"tilePane",attribution:'Mapa base: Esri, HERE, Garmin, &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'}),"Mapa base Esri.")},
- {id:"names",group:"Infraestructura",name:"Nombres de lugares",kind:"Cartografía",on:true,
+ {id:"names",group:"Infraestructura",name:"Nombres de lugares",kind:"Mapa",on:true,
   src:"Esri Dark Gray Reference",lic:"Términos de uso de Esri",lim:"—",note:"Nombres encima de todas las capas.",
   make:id=>watchTiles(id,L.tileLayer("https://services.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}",{maxNativeZoom:16,maxZoom:17,pane:"labels"}),"Nombres Esri.")},
- {id:"health",group:"Infraestructura",name:"Hospitales y salud",kind:"Cartografía colaborativa",minZoom:10,
+ {id:"health",group:"Infraestructura",name:"Hospitales y salud",kind:"Mapa colaborativo",minZoom:10,
   src:'© OpenStreetMap vía <a href="https://overpass-api.de/">Overpass API</a>',lic:"ODbL (citar OpenStreetMap)",lim:"Solo con zoom 10+. OSM puede estar incompleto o desactualizado; no es el registro de la Secretaría de Salud.",
-  note:"Hospitales, clínicas y consultorios en OSM.",make:id=>osmLayer(id)},
- {id:"schools",group:"Infraestructura",name:"Escuelas y universidades",kind:"Cartografía colaborativa",minZoom:10,
+  note:"Hospitales, clínicas y consultorios en OpenStreetMap, el mapa colaborativo: puede faltar alguno.",make:id=>osmLayer(id)},
+ {id:"schools",group:"Infraestructura",name:"Escuelas y universidades",kind:"Mapa colaborativo",minZoom:10,
   src:"© OpenStreetMap vía Overpass API",lic:"ODbL (citar OpenStreetMap)",lim:"Solo con zoom 10+. Muchas escuelas rurales no están mapeadas.",
   note:"Posibles albergues: confirmar siempre con COPECO o Protección Civil.",make:id=>osmLayer(id)},
  // ---------- Cielo
- {id:"iss",group:"Cielo",name:"Estación Espacial en vivo",kind:"Cálculo orbital",
+ {id:"iss",group:"Cielo",name:"Estación Espacial en vivo",kind:"Calculado",
   src:'Elementos orbitales de <a href="https://celestrak.org/">CelesTrak</a> + satellite.js 5.0.0',lic:"CelesTrak: uso libre, pide no descargar más de una vez por actualización. satellite.js: MIT",lim:"Posición calculada (SGP4), error de pocos km; se guarda 2 h en el navegador.",
   note:"Posición actual y trayectoria de los próximos 90 minutos.",
   async make(id){
@@ -448,7 +448,7 @@ const LAYERS=[
   note:"Dónde la sequía fue más frecuente (1980–2000). No es el estado actual.",
   legend:{img:"https://gibs.earthdata.nasa.gov/legends/NDH_Drought_Hazard_Frequency_Distribution_1980-2000_H.svg"},
   make:id=>gibs(id,"NDH_Drought_Hazard_Frequency_Distribution_1980-2000","GoogleMapsCompatible_Level7",7,.7,"Amenaza histórica de sequía 1980–2000. No indica sequía actual.")},
- {id:"coral",group:"Mar",name:"Estrés térmico en corales",kind:"Observación (satélite)",
+ {id:"coral",group:"Mar",name:"Estrés térmico en corales",kind:"Medido",
   src:'<a href="https://coralreefwatch.noaa.gov/">NOAA Coral Reef Watch</a> 5 km (BAA, máximo de 7 días) vía ERDDAP de PacIOOS',lic:"Uso sin restricción citando a NOAA Coral Reef Watch",lim:"Celda de 5 km: indica estrés de calor en el agua, no confirma blanqueamiento en un arrecife concreto. Se muestra solo en la región de Honduras y El Salvador.",
   note:"Nivel de alerta por calor del agua para los corales.",
   legend:{html:`<div class="lg-steps">${[["#E500E5","Sin estrés"],["#0066FF","Vigilancia"],["#00FF00","Aviso"],["#FFC100","Alerta 1"],["#E50000","Alerta 2"]].map(([c,t])=>`<span><i style="background:${c}"></i>${t}</span>`).join("")}</div>`},
@@ -471,7 +471,7 @@ const LAYERS=[
     fin();
     return g;
   }},
- {id:"mangrove",group:"Ambiente",name:"Manglares (año 2000)",kind:"Observación (histórica)",
+ {id:"mangrove",group:"Ambiente",name:"Manglares (año 2000)",kind:"Medido (año 2000)",
   src:'Global Mangrove Forest Distribution 2000 (USGS/SEDAC) vía <a href="https://earthdata.nasa.gov/gibs">GIBS</a>',lic:"Datos abiertos de NASA SEDAC (citar Giri et al. 2011)",lim:"Extensión del año 2000 a partir de Landsat. Puede no reflejar pérdidas recientes; Global Mangrove Watch (2020) queda en la hoja de ruta.",
   note:"Dónde había manglar en 2000: Golfo de Fonseca y costa norte.",
   legend:{img:"https://gibs.earthdata.nasa.gov/legends/Mangrove_Forest_Distribution_2000_H.svg"},
@@ -481,7 +481,7 @@ const LAYERS=[
   note:"Personas por km². Sirve para ver quién queda expuesto a cada riesgo.",
   legend:{img:"https://gibs.earthdata.nasa.gov/legends/GPW_Population_Density_2020_H.svg"},
   make:id=>gibs(id,"GPW_Population_Density_2020","GoogleMapsCompatible_Level7",7,.75,"Densidad estimada para 2020 (GPW v4).")},
- {id:"vissat",group:"Cielo",name:"Satélites brillantes ahora",kind:"Cálculo orbital",
+ {id:"vissat",group:"Cielo",name:"Satélites brillantes ahora",kind:"Calculado",
   src:'Grupo «visual» de <a href="https://celestrak.org/">CelesTrak</a> + satellite.js 5.0.0',lic:"CelesTrak: uso libre, pide no descargar más de una vez por actualización. satellite.js: MIT",lim:"Posición calculada (SGP4). Que un satélite esté arriba no significa que se vea: hace falta noche y que el Sol lo ilumine.",
   note:"Los ~150 satélites más brillantes y cuáles se podrían ver ahora desde la región.",
   legend:{html:`<div class="lg-steps"><span><i style="background:#FFD86B"></i>Iluminado sobre noche en la región</span><span><i style="background:#8A94A8"></i>Resto</span></div>`},
@@ -606,7 +606,7 @@ function renderLegend(){
   box.hidden=false;
   const abierto=box.dataset.user?box.dataset.user==="open":(act.length<=3&&!matchMedia("(max-width:640px)").matches);
   box.innerHTML=`<details${abierto?" open":""}><summary>Leyenda (${act.length})</summary>${act.map(l=>{const lg=l.legend, body=lg.img?`<img src="${lg.img}" alt="Escala de colores de ${esc(l.name)}" loading="lazy">`:lg.dyn?lg.dyn():lg.html;
-    return `<div class="lg"><b>${esc(l.name)}</b> <span class="kind">${esc(l.kind)}</span>${body}</div>`;}).join("")}${hiddenNums?`<p class="lg-note">${hiddenNums} valor(es) ocultos para que no se encimen. Acercá el mapa o mirá la lista debajo.</p>`:""}</details>`;
+    return `<div class="lg"><b>${esc(l.name)}</b> <span class="kind">${esc(l.kind)}</span>${body}</div>`;}).join("")}${hiddenNums?`<p class="lg-note">${hiddenNums} valor(es) ocultos para que no se encimen. Acerca el mapa o mira la lista debajo.</p>`:""}</details>`;
   const det=box.querySelector("details"); det.querySelector("summary").addEventListener("click",()=>setTimeout(()=>{ box.dataset.user=det.open?"open":"closed"; }));
 }
 const _setStatus=setStatus;
