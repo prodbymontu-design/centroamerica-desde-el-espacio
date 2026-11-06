@@ -1240,6 +1240,7 @@
     { b: "t-fonseca", t: "El color del golfo", x: "Con las lluvias, los ríos llenan de sedimento el Golfo de Fonseca: el agua café ocupa más del doble que en la época seca." },
     { b: "t-fondo", t: "El arrecife medido con láser", x: "Alrededor de Roatán, Utila y Guanaja, el láser ICESat-2 midió la profundidad del arrecife punto por punto." },
     { b: "t-fallas", t: "La tierra que se mueve", x: "Fallas activas, volcanes y, si enciendes los sismos, un siglo de terremotos: todo en un solo mapa. Esto no es un sistema de alerta; para eso están COPECO y Protección Civil." },
+    { b: "t-expuestos", t: "Del satélite a la decisión", x: "Cruzando el pronóstico de lluvia de los próximos días con dónde vive la gente, se ve en segundos cuántas personas hay bajo lluvia fuerte en cada departamento. Mueve el umbral: qué cuenta como «fuerte» lo decide COPECO, no el mapa." },
   ];
   let pasoR = -1;
   const apagar = (id) => { const b = $(id); if (b?.getAttribute("aria-pressed") === "true") b.click(); };
