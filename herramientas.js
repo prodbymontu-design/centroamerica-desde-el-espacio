@@ -892,6 +892,9 @@
   const UMBRAL_MIN = 25, UMBRAL_MAX = 300, UMBRAL_PASO = 25, PRONOSTICO_VIEJO_H = 36;
   const AGUA = "#3B7DD8";
   const redondeo = (n, a) => Math.round(n / a) * a;   // la población es un modelo: no se muestran unidades
+  // En el celular la hoja de resultados tapa la mitad de abajo del mapa: se encuadra en lo que queda visible.
+  const encuadre = () => ({ animate: !reducido, paddingTopLeft: [20, 20],
+    paddingBottomRight: [20, enCelular() && !hoja.hidden ? hoja.getBoundingClientRect().height + 20 : 20] });
   function porDepartamento(sobre) {
     const grupos = new Map();
     for (const x of sobre) {
@@ -918,7 +921,7 @@
         <p style="margin:8px 0 0"><button type="button" class="btn" id="t-expuestos-csv">Descargar tabla por municipio (CSV)</button></p>`
       : `<p style="margin:10px 0 0;color:var(--sobre-noche)">Ningún municipio llega a ${umbralLluvia} mm en el pronóstico de estos ${dias} días. Baja el umbral para ver dónde llueve más.</p>`;
     $("t-expuestos-res").querySelectorAll(".ir-depto").forEach((b) => b.addEventListener("click", () =>
-      map.fitBounds(L.geoJSON({ type: "FeatureCollection", features: grupos[+b.dataset.i].munis.map((x) => x.f) }).getBounds(), { animate: !reducido })));
+      map.fitBounds(L.geoJSON({ type: "FeatureCollection", features: grupos[+b.dataset.i].munis.map((x) => x.f) }).getBounds(), encuadre())));
     $("t-expuestos-csv")?.addEventListener("click", () => descargarExpuestos(sobre, dias));
   }
   function descargarExpuestos(sobre, dias) {
@@ -944,11 +947,12 @@
     });
     const F = d.lluvia.fechas, horas = (Date.now() - Date.parse(d.lluvia.copiado_utc)) / 3.6e6;
     panelExpuestos.innerHTML = `<div class="fila"><label for="t-umbral">Lluvia fuerte desde</label><input type="range" id="t-umbral" min="${UMBRAL_MIN}" max="${UMBRAL_MAX}" step="${UMBRAL_PASO}" value="${umbralLluvia}"><output id="t-umbral-v" for="t-umbral"></output></div>
-      <div id="t-expuestos-res" aria-live="polite"></div>`;
+      <div id="t-expuestos-res" aria-live="polite"></div>
+      <p style="margin:12px 0 0;color:var(--sobre-noche-tenue);max-width:62ch">Lluvia sumada del ${fechaLarga(F[0])} al ${fechaLarga(F.at(-1))} según el modelo de pronóstico de Open-Meteo, en un punto central de cada municipio, cruzada con la población 2025 de WorldPop (también un modelo). Son órdenes de magnitud para priorizar, no un conteo de afectados.${horas > PRONOSTICO_VIEJO_H ? ` Ojo: este pronóstico se copió hace ${num(horas / 24, 1)} días; puede haber cambiado.` : ""}</p>`;
     $("t-umbral").addEventListener("input", (e) => { umbralLluvia = +e.target.value; dibujarExpuestos(); });
     dibujarExpuestos();
-    map.fitBounds(L.geoJSON(d.geo).getBounds(), { animate: !reducido });
-    avisar(`Lluvia sumada del ${fechaLarga(F[0])} al ${fechaLarga(F.at(-1))} según el modelo de pronóstico de Open-Meteo, en un punto central de cada municipio, cruzada con la población 2025 de WorldPop (también un modelo). Mueve el umbral para decidir qué cuenta como lluvia fuerte.${horas > PRONOSTICO_VIEJO_H ? ` Ojo: este pronóstico se copió hace ${num(horas / 24, 1)} días; puede haber cambiado.` : ""} Son órdenes de magnitud para priorizar, no un conteo de afectados. Las alertas oficiales son de COPECO (Honduras) y Protección Civil (El Salvador).`);
+    requestAnimationFrame(() => map.fitBounds(L.geoJSON(d.geo).getBounds(), encuadre()));   // después de que se abre la hoja
+    avisar("Mueve el umbral para decidir qué cuenta como lluvia fuerte. Las alertas oficiales son de COPECO (Honduras) y Protección Civil (El Salvador).");
   };
   if (!document.querySelector("#sources [data-expuestos]")) $("sources")?.insertAdjacentHTML("beforeend",
     `<tr data-expuestos><td>Personas con lluvia fuerte (herramienta)</td><td><a href="https://open-meteo.com/">Open-Meteo</a> (CC BY 4.0) × <a href="https://www.worldpop.org/">WorldPop</a> 2025 (CC BY 4.0); departamentos de <a href="https://www.geoboundaries.org/">geoBoundaries</a> 6.0</td><td>Pronóstico × modelo</td><td>Archivo del sitio</td><td>Datos abiertos</td><td>Un punto por municipio: en municipios grandes la lluvia varía mucho. No es una alerta.</td></tr>`);
