@@ -21,7 +21,8 @@ header.intro{padding-top:clamp(32px,5vw,56px)}
 .lede{font-size:1.1875rem;color:var(--tenue)}
 .controles{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:end;margin:24px 0 8px}
 .controles label{display:grid;gap:4px;font-size:.875rem;color:var(--tenue)}
-.controles .campo{min-width:min(100%,340px)}
+.controles label:has(.campo){width:min(100%,400px)}
+.controles .campo{width:100%;box-sizing:border-box}
 .estado{min-height:1.6em;font-size:.9375rem}
 .estado.err{color:var(--perdida)}
 section{margin-top:clamp(48px,7vw,80px)}
@@ -58,8 +59,10 @@ section{margin-top:clamp(48px,7vw,80px)}
 .perdido td.menos{color:var(--perdida)}
 @media (max-width:560px){.perdido{font-size:.875rem}.perdido th,.perdido td{padding-right:8px;hyphens:auto}}
 /* Ranking: lista numerada; cada fila elige ese municipio arriba */
-.ranking{margin:16px 0 8px;padding-left:1.6em;display:grid;gap:0;max-width:var(--medida);font-variant-numeric:tabular-nums}
-.ranking .opcion{color:var(--tinta)}
+.rankings{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:8px 40px;max-width:900px}
+.rankings h3{font-size:1rem;margin:16px 0 0}
+.ranking{margin:8px 0 8px;padding-left:1.6em;display:grid;gap:0;font-variant-numeric:tabular-nums}
+.ranking .opcion{color:var(--tinta);text-decoration-color:var(--tenue)}
 .ranking .opcion:hover,.ranking .opcion[aria-current="true"]{text-decoration-color:var(--sodio-texto)}
 </style>
 </head>
@@ -120,9 +123,9 @@ section{margin-top:clamp(48px,7vw,80px)}
 
 <section class="ancho" aria-labelledby="h-ranking" hidden>
   <h2 id="h-ranking">Dónde se perdió más cielo</h2>
-  <p class="muted texto">Parte del catálogo a simple vista que ya no se ve en 2025, frente a un cielo sin luz artificial (estimación). Sigue a la luz medida, que es la media de todo el municipio: encabezan los pequeños y del todo urbanos, y uno grande que mezcla ciudad y montaña (Distrito Central) sale más abajo.</p>
+  <p class="muted texto">Parte del catálogo a simple vista que ya no se ve en 2025, frente a un cielo sin luz artificial (estimación). Sigue a la luz medida, que es la media de todo el municipio: uno pequeño y del todo urbano sale más arriba que uno grande que mezcla ciudad y montaña, aunque su centro sea igual de brillante. Toca un municipio para ver su cielo.</p>
   <p class="texto" id="ranking-via"></p>
-  <ol class="ranking" id="ranking"></ol>
+  <div class="rankings" id="ranking"></div>
 </section>
 
 <section class="ancho" id="probar" aria-labelledby="h-probar">
@@ -263,7 +266,8 @@ function dibujar(canvas, cielo, limite, perdidaHasta = null, alfaAnillos = 1) {
 
 const contar = (cielo, limite) => cielo.filter((e) => e.v <= limite).length;
 // Es una estimación: por encima de 50 se redondea a decenas para no aparentar precisión
-const aprox = (n) => (Math.abs(n) > 50 ? Math.round(n / 10) * 10 : n).toLocaleString("es");
+const redondo = (n) => (Math.abs(n) > 50 ? Math.round(n / 10) * 10 : n);
+const aprox = (n) => redondo(n).toLocaleString("es");
 
 function estimar(m) {
   const [, , , , luzAntes, luzHoy] = m;
@@ -335,7 +339,8 @@ function pintarPerdido(est) {
 
 // Ranking con la luz de 2025: parte del catálogo que ya no se ve frente al cielo natural.
 // Crece con la luz por construcción, así que ordena por luz medida (el texto lo dice).
-const TAMANO_RANKING = 10;
+// Uno por país: juntos, los diez primeros serían todos del Gran San Salvador.
+const TAMANO_RANKING = 5;
 let ranking = [];
 
 function calcularRanking() {
@@ -347,10 +352,13 @@ function calcularRanking() {
     return { m, parte: 1 - mags.filter((v) => v <= lim).length / nNatural, sinVia: b < 20.6 };
   });
   const sinVia = puntaje.filter((p) => p.sinVia).length;
-  ranking = [...puntaje].sort((a, b) => b.parte - a.parte).slice(0, TAMANO_RANKING);
+  const orden = [...puntaje].sort((a, b) => b.parte - a.parte);
+  const porPais = Object.keys(PAIS).map((p) => [p, orden.filter((x) => x.m[1] === p).slice(0, TAMANO_RANKING)]);
+  ranking = porPais.flatMap(([, xs]) => xs);
   $("ranking-via").textContent = `En 2025, ${sinVia.toLocaleString("es")} de ${municipios.length.toLocaleString("es")} municipios ya no ven la Vía Láctea, o apenas en lo alto.`;
-  $("ranking").innerHTML = ranking.map(({ m, parte }, i) =>
-    `<li><button type="button" class="opcion" data-i="${i}">${m.etiqueta}: ${Math.round(parte * 100)} % de las estrellas</button></li>`).join("");
+  let i = 0;
+  $("ranking").innerHTML = porPais.map(([p, xs]) => `<div><h3 id="r-${p}">${PAIS[p]}</h3><ol class="ranking" aria-labelledby="r-${p}">${xs.map(({ m, parte }) =>
+    `<li><button type="button" class="opcion" data-i="${i++}">${m[0]}: perdió el ${Math.round(parte * 100)} % de las estrellas</button></li>`).join("")}</ol></div>`).join("");
   $("ranking").closest("section").hidden = false;
 }
 
@@ -365,17 +373,18 @@ function elegir(m, { mag = null, animar = true } = {}) {
   const est = estimar(m), cielo = posiciones(m[2], m[3], nocheDeHoy());
   actual = { m, cielo, est };
   $("lugar").value = etiqueta(m);
-  const nA = contar(cielo, est.mA), nH = contar(cielo, est.mH), dif = nA - nH;
+  // La diferencia se calcula con las cifras ya redondeadas, para que cuadre con lo que se lee (380 − 340 = 40)
+  const nA = contar(cielo, est.mA), nH = contar(cielo, est.mH), dif = redondo(nA) - redondo(nH);
   $("n-antes").textContent = `unas ${aprox(nA)} estrellas`;
   $("n-hoy").textContent = `unas ${aprox(nH)} estrellas`;
   $("d-antes").textContent = textoCielo(nA, est.mA, est.bA, est.luzAntes);
   $("d-hoy").textContent = textoCielo(nH, est.mH, est.bH, est.luzHoy);
   $("c-antes").setAttribute("aria-label", `Cielo estimado sobre ${m[0]} en 2014: unas ${aprox(nA)} estrellas visibles`);
-  $("c-hoy").setAttribute("aria-label", `Cielo estimado sobre ${m[0]} en 2025: unas ${aprox(nH)} estrellas visibles${dif > 0 ? `, unas ${aprox(dif)} menos que en 2014` : ""}`);
+  $("c-hoy").setAttribute("aria-label", `Cielo estimado sobre ${m[0]} en 2025: unas ${aprox(nH)} estrellas visibles${dif > 0 ? `, unas ${dif.toLocaleString("es")} menos que en 2014` : ""}`);
   $("resumen").textContent = dif > 0
-    ? `Con la luz medida, desde ${m[0]} se dejaron de ver unas ${aprox(dif)} estrellas entre 2014 y 2025 (estimación; las LED blancas no se cuentan del todo).`
+    ? `Con la luz medida, desde ${m[0]} se dejaron de ver unas ${dif.toLocaleString("es")} estrellas entre 2014 y 2025 (estimación; las LED blancas no se cuentan del todo).`
     : dif < 0
-      ? `Con la luz medida, desde ${m[0]} se ven unas ${aprox(-dif)} estrellas más que en 2014 (estimación).`
+      ? `Con la luz medida, desde ${m[0]} se ven unas ${(-dif).toLocaleString("es")} estrellas más que en 2014 (estimación).`
       : `Con la luz medida, el cielo de ${m[0]} no cambia entre 2014 y 2025 (estimación; el satélite no ve bien la luz LED blanca).`;
   const limiteSolo = mag ?? Math.round(est.mH * 10) / 10;
   $("mag").value = Math.min(6.6, Math.max(1, limiteSolo));
