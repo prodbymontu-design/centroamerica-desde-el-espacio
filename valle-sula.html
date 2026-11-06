@@ -50,7 +50,7 @@ section{margin-top:clamp(48px,7vw,80px)}
 .municipal{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(280px,1fr);gap:clamp(20px,3vw,40px);align-items:start}
 /* El mapa acompaña la lectura de la ficha y la lista en lugar de dejar un hueco */
 .municipal > .placa{position:sticky;top:16px}
-@media (max-width:899px){.municipal{grid-template-columns:1fr}.municipal > .placa{position:relative;top:auto}}
+@media (max-width:899px){.municipal{grid-template-columns:minmax(0,1fr)}.municipal > .placa{position:relative;top:auto}}
 #map-mun{height:min(68vh,640px);min-height:380px;background:var(--noche)}
 .leyenda{display:flex;flex-wrap:wrap;gap:6px 16px;margin:0 0 20px;padding:0;list-style:none;font-size:.875rem;color:var(--tenue)}
 .leyenda i{display:inline-block;width:12px;height:12px;border-radius:2px;margin-right:6px;vertical-align:-1px}
@@ -60,7 +60,7 @@ section{margin-top:clamp(48px,7vw,80px)}
 .datos span{font-size:.8125rem;color:var(--tenue)}
 .ficha h3{font-size:1.5rem}
 .ranking{margin:8px 0 0;padding:0;list-style:none}
-.ranking button{all:unset;box-sizing:border-box;display:flex;justify-content:space-between;gap:12px;width:100%;min-height:44px;padding:8px 0;cursor:pointer}
+.ranking button{all:unset;box-sizing:border-box;display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 12px;width:100%;min-height:44px;padding:8px 0;cursor:pointer}
 .ranking button:hover{color:var(--perdida)}
 .ranking button:focus-visible{outline:3px solid var(--sodio-texto);outline-offset:2px}
 .ranking .v{color:var(--tenue);white-space:nowrap}
