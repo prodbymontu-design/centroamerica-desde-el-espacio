@@ -50,6 +50,12 @@ try {
   console.log(`${IMAGENES}/: ${(await readdir(IMAGENES)).join(", ")}`);
 } catch { /* sin carpeta de imágenes */ }
 
+// sitemap.xml con la dirección canónica de cada página (la misma de su <link rel="canonical">).
+const SITIO = "https://centroamerica-desde-el-espacio.prodbymontu.workers.dev/";
+const urls = PAGINAS.map((p) => (p === "index.html" ? SITIO : SITIO + p.replace(/\.html$/, "")));
+await writeFile(`${SALIDA}/sitemap.xml`, `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map((u) => `  <url><loc>${u}</loc></url>`).join("\n")}\n</urlset>\n`);
+console.log(`sitemap.xml: ${urls.length} páginas`);
+
 const datos = (await readdir("data")).filter((f) => SOLO_DATOS.test(f) && !NO_PUBLICAR.has(f));
 for (const archivo of datos) await cp(`data/${archivo}`, `${SALIDA}/data/${archivo}`);
 console.log(`data/: ${datos.length} archivo(s) → ${datos.join(", ")}`);
