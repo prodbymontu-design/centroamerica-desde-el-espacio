@@ -255,6 +255,12 @@ Herramienta «Preguntas al mapa»: 4 preguntas que cruzan capas, calculadas en e
 
 La plataforma es un mapa a pantalla completa al estilo Google Earth (DESIGN.md, anexo 2): riel de íconos a la izquierda (Capas, Recorrido, Agua, Bosque, Noche, Tierra, Más), un cajón con las herramientas del grupo y una hoja con el resultado, ambos sobre el mapa. En el celular el riel es una barra inferior y el cajón y la hoja suben desde abajo. Encender una herramienta de datos apaga la anterior. Todo se arma en `herramientas.js` (`GRUPOS`, `RIEL`); para sumar una herramienta, agregarla a su grupo en `GRUPOS` y, si es de datos, a `EXCLUSIVAS`.
 
+## 24. Emergencias: personas con lluvia fuerte y ayuda más cercana (piloto para COPECO)
+
+- **Personas con lluvia fuerte**: suma la lluvia pronosticada (Open-Meteo, `data/lluvia_municipios.json`, se actualiza cada 6 h) y cuenta la población 2025 de WorldPop de los municipios que pasan un umbral que elige quien mira (25–300 mm). Agrupa por departamento con `data/departamentos.json` (`python exportar_departamentos.py --project maps-513613`, geoBoundaries 6.0 ADM1). Tabla por municipio en CSV. Son órdenes de magnitud, no afectados: un punto por municipio y población modelada.
+- **Ayuda más cercana**: al tocar el mapa, los 3 hospitales y las 3 clínicas más cercanos (OpenStreetMap) y, si existen, los 3 albergues más cercanos. Distancia en línea recta.
+- **Albergues de COPECO**: COPECO llena `plantilla_albergues.csv` (no se publica) y se convierte con `python importar_albergues.py hoja.csv --fecha AAAA-MM-DD`. El script rechaza la hoja entera si una fila tiene coordenadas fuera de HN/SV o datos mal escritos. Solo teléfonos institucionales. Mientras no haya lista, `data/albergues.json` va vacío.
+
 ## Verificar antes de presentar
 
 - Las capas de NASA GIBS (`VIIRS_Black_Marble`, `VIIRS_CityLights_2012`, `VIIRS_SNPP_DayNightBand_ENCC`) y los IDs de Earth Engine pueden cambiar. Si una imagen no aparece, revisa el nombre de la capa en https://nasa-gibs.github.io/gibs-api-docs/

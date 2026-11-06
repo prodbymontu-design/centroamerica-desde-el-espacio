@@ -224,6 +224,7 @@
     ["Bosque y clima", [["t-bosque", "Pérdida de bosque", 1], ["t-altura", "Altura del bosque", 1], ["t-seco", "Corredor Seco", 1], ["t-calor", "Islas de calor", 1]]],
     ["Luz y cambios", [["t-noche", "La noche año por año", 1], ["t-apagon", "Apagones tras un desastre", 1], ["t-antes", "Antes y después", 1]]],
     ["Tierra", [["t-sismos", "Sismos fuertes desde 1900", 1], ["t-fallas", "Fallas y volcanes", 1]]],
+    ["Emergencias", [["t-expuestos", "Personas con lluvia fuerte", 1], ["t-cercana", "Ayuda más cercana", 1]]],
     ["Herramientas", [["t-aqui", "¿Qué hay aquí?", 1], ["t-medir", "Medir distancia y área", 1], ["t-preguntas", "Preguntas al mapa", 1],
       ["t-compartir", "Copiar enlace de esta vista"], ["t-bajar", "Descargar capas visibles"], ["t-imprimir", "Imprimir mapa"], ["t-offline", "Guardar para usar sin internet"]]],
   ];
@@ -254,6 +255,10 @@
   panelAntes.className = "noche-panel";
   const panelPreguntas = document.createElement("div");
   panelPreguntas.className = "calor-panel";
+  const panelExpuestos = document.createElement("div");
+  panelExpuestos.className = "noche-panel calor-panel";
+  const panelCercana = document.createElement("div");
+  panelCercana.className = "calor-panel";
   const panelRecorrido = document.createElement("div");
   panelRecorrido.className = "calor-panel";
   panelRecorrido.setAttribute("role", "region");
@@ -268,11 +273,12 @@
     bosque: '<path d="M12 3 6.5 11h3L6 16h12l-3.5-5h3L12 3Z"/><path d="M12 16v5"/>',
     noche: '<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5Z"/>',
     tierra: '<path d="M3 20 9.5 8l3.5 6 2-3 6 9H3Z"/>',
+    riesgo: '<path d="M12 3.5 2.5 20h19L12 3.5Z"/><path d="M12 10v4.5"/><path d="M12 17.2v.1"/>',
     mas: '<circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/>',
   };
   // [clave, texto, título del cajón, grupo de GRUPOS (null = capas del mapa; "t-…" = acción directa)]
-  const RIEL = [["capas", "Capas", "Capas del mapa", null], ["recorrido", "Recorrido", "", "t-recorrido"], ["agua", "Agua", "Agua", 1],
-    ["bosque", "Bosque", "Bosque y clima", 2], ["noche", "Noche", "Luz y cambios", 3], ["tierra", "Tierra", "Tierra", 4], ["mas", "Más", "Herramientas", 5]];
+  const RIEL = [["capas", "Capas", "Capas del mapa", null], ["recorrido", "Guía", "", "t-recorrido"], ["riesgo", "Riesgo", "Emergencias", 5],
+    ["agua", "Agua", "Agua", 1], ["bosque", "Bosque", "Bosque y clima", 2], ["noche", "Noche", "Luz y cambios", 3], ["tierra", "Tierra", "Tierra", 4], ["mas", "Más", "Herramientas", 6]];
   const riel = document.createElement("nav");
   riel.className = "riel";
   riel.setAttribute("aria-label", "Herramientas del mapa");
@@ -287,7 +293,7 @@
   hoja.className = "hoja"; hoja.hidden = true;
   hoja.setAttribute("aria-label", "Resultado de la herramienta");
   hoja.innerHTML = `<div class="hoja-cab"><b>Resultado</b><button type="button" class="cerrar" id="hoja-min" aria-expanded="true">Ocultar</button></div><div class="hoja-cuerpo"></div>`;
-  hoja.querySelector(".hoja-cuerpo").append(panelRecorrido, msg, panelPreguntas, panelAntes, panelNoche, panelSismos, panelBosque, panelCalor, panelCasas, panelAltura, panelSeco, panelFonseca);
+  hoja.querySelector(".hoja-cuerpo").append(panelRecorrido, msg, panelPreguntas, panelAntes, panelNoche, panelSismos, panelBosque, panelCalor, panelCasas, panelAltura, panelSeco, panelFonseca, panelExpuestos, panelCercana);
   visor.append(riel, cajon, hoja);
   const enCelular = () => matchMedia("(max-width: 700px)").matches;
   let abierto = null;
@@ -319,7 +325,7 @@
   $("cajon-cerrar").onclick = () => cerrarCajon(true);
   document.addEventListener("keydown", (e) => { if (e.key === "Escape" && abierto) cerrarCajon(true); });
   // Una herramienta de datos a la vez (DESIGN.md, anexo 2): encender una apaga la anterior.
-  const EXCLUSIVAS = ["t-inunda", "t-casas", "t-lagos", "t-fonseca", "t-fondo", "t-bosque", "t-altura", "t-seco", "t-calor", "t-noche", "t-apagon", "t-antes", "t-fallas", "t-preguntas"];
+  const EXCLUSIVAS = ["t-inunda", "t-casas", "t-lagos", "t-fonseca", "t-fondo", "t-bosque", "t-altura", "t-seco", "t-calor", "t-noche", "t-apagon", "t-antes", "t-fallas", "t-preguntas", "t-expuestos"];
   barra.addEventListener("click", (e) => {
     const b = e.target.closest(".btn"); if (!b) return;
     if (EXCLUSIVAS.includes(b.id) && b.getAttribute("aria-pressed") !== "true")
@@ -455,6 +461,7 @@
     modoAqui = !modoAqui;
     $("t-aqui").setAttribute("aria-pressed", String(modoAqui));
     if (modoAqui && modoMedir) $("t-medir").click();
+    if (modoAqui && modoCercana) $("t-cercana").click();
     map.getContainer().style.cursor = modoAqui ? "crosshair" : "";
     avisar(modoAqui ? "Toca un punto del mapa para ver su municipio, la lluvia y la escuela y el centro de salud más cercanos." : "");
   };
@@ -646,7 +653,8 @@
   $("t-medir").onclick = () => {
     modoMedir = !modoMedir;
     $("t-medir").setAttribute("aria-pressed", String(modoMedir));
-    if (modoMedir && modoAqui) $("t-aqui").click(); // las dos herramientas usan el toque en el mapa
+    if (modoMedir && modoAqui) $("t-aqui").click(); // las herramientas que usan el toque en el mapa se excluyen
+    if (modoMedir && modoCercana) $("t-cercana").click();
     puntosMedir = []; capaMedir?.remove(); capaMedir = null;
     map.getContainer().style.cursor = modoMedir ? "crosshair" : "";
     avisar(modoMedir ? "Toca puntos en el mapa: se suma la distancia y, con 3 o más, el área." : "");
@@ -875,6 +883,125 @@
   };
   if (!document.querySelector("#sources [data-seco]")) $("sources")?.insertAdjacentHTML("beforeend",
     `<tr data-seco><td>Estrés de la vegetación (herramienta)</td><td><a href="https://ecostress.jpl.nasa.gov/">ECOSTRESS</a> ESI v002 (NASA JPL, LP DAAC)</td><td>Medido</td><td>Archivo del sitio</td><td>Datos abiertos de la NASA</td><td>Últimos 60 días frente a 2019–2025, a ~500 m. Pocas pasadas despejadas en lluvias. Toda la vegetación, no solo cultivos.</td></tr>`);
+
+  // ================= Personas con lluvia fuerte (pronóstico × población) =================
+  // Suma la lluvia pronosticada de los próximos días en cada municipio (Open-Meteo, data/lluvia_municipios.json),
+  // cuenta su población 2025 (WorldPop) si pasa el umbral y agrupa por departamento (data/departamentos.json).
+  // El umbral lo decide quien mira: el sitio no define qué es «lluvia fuerte» para una alerta.
+  let deptos = null, capaExpuestos = null, filasExpuestos = [], umbralLluvia = 100;
+  const UMBRAL_MIN = 25, UMBRAL_MAX = 300, UMBRAL_PASO = 25, PRONOSTICO_VIEJO_H = 36;
+  const AGUA = "#3B7DD8";
+  const redondeo = (n, a) => Math.round(n / a) * a;   // la población es un modelo: no se muestran unidades
+  function porDepartamento(sobre) {
+    const grupos = new Map();
+    for (const x of sobre) {
+      const k = x.dep.join("|"), g = grupos.get(k) || { dep: x.dep, munis: [], pob: 0, mm: 0 };
+      grupos.set(k, { ...g, munis: [...g.munis, x], pob: g.pob + (x.pob || 0), mm: Math.max(g.mm, x.mm) });
+    }
+    return [...grupos.values()].sort((a, b) => b.pob - a.pob);
+  }
+  function dibujarExpuestos() {
+    capaExpuestos?.remove();
+    const d = datos, dias = d.lluvia.fechas.length;
+    const sobre = filasExpuestos.filter((x) => x.mm != null && x.mm >= umbralLluvia);
+    const mmDe = new Map(sobre.map((x) => [x.f.id, x]));
+    capaExpuestos = L.geoJSON({ type: "FeatureCollection", features: sobre.map((x) => x.f) }, {
+      style: (f) => ({ color: AGUA, weight: 1, opacity: 0.9, fillColor: AGUA, fillOpacity: Math.min(0.7, 0.25 + 0.15 * (mmDe.get(f.id).mm / umbralLluvia - 1)) }),
+      onEachFeature: (f, l) => { const x = mmDe.get(f.id); l.bindTooltip(`${esc(f.properties.n)} (${esc(x.dep[0])}): ${num(x.mm)} mm en ${dias} días · ${num(x.pob)} personas`); },
+    }).addTo(map);
+    const grupos = porDepartamento(sobre), total = sobre.reduce((s, x) => s + (x.pob || 0), 0);
+    $("t-umbral-v").value = `${umbralLluvia} mm`;
+    $("t-expuestos-res").innerHTML = sobre.length
+      ? `<p style="margin:10px 0 0;color:var(--sobre-noche)">Unas <b>${num(redondeo(total, 1000))}</b> personas viven en ${sobre.length === 1 ? "1 municipio" : `${sobre.length} municipios`} donde el modelo pronostica ${umbralLluvia} mm o más.</p>
+        <table aria-label="Personas por departamento"><thead><tr><th scope="col">Departamento</th><th scope="col">Municipios</th><th scope="col">Personas</th><th scope="col">Lluvia máx.</th></tr></thead>
+        <tbody>${grupos.map((g, i) => `<tr><td><button type="button" class="ir-depto" data-i="${i}" style="all:unset;cursor:pointer;min-height:44px;display:inline-flex;align-items:center;color:var(--sobre-noche);text-decoration:underline">${esc(g.dep[0])}</button> (${g.dep[1]})</td><td class="n">${g.munis.length}</td><td class="n">${num(redondeo(g.pob, 100))}</td><td class="n">${num(g.mm)} mm</td></tr>`).join("")}</tbody></table>
+        <p style="margin:8px 0 0"><button type="button" class="btn" id="t-expuestos-csv">Descargar tabla por municipio (CSV)</button></p>`
+      : `<p style="margin:10px 0 0;color:var(--sobre-noche)">Ningún municipio llega a ${umbralLluvia} mm en el pronóstico de estos ${dias} días. Baja el umbral para ver dónde llueve más.</p>`;
+    $("t-expuestos-res").querySelectorAll(".ir-depto").forEach((b) => b.addEventListener("click", () =>
+      map.fitBounds(L.geoJSON({ type: "FeatureCollection", features: grupos[+b.dataset.i].munis.map((x) => x.f) }).getBounds(), { animate: !reducido })));
+    $("t-expuestos-csv")?.addEventListener("click", () => descargarExpuestos(sobre, dias));
+  }
+  function descargarExpuestos(sobre, dias) {
+    const q = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+    const csv = [`# Municipios con ${umbralLluvia} mm o más de lluvia pronosticada en ${dias} días (${datos.lluvia.fechas[0]} a ${datos.lluvia.fechas.at(-1)}). Pronóstico Open-Meteo copiado ${datos.lluvia.copiado_utc}; población WorldPop 2025 (modelo). Centroamérica desde el espacio, ${hoy()}. No es una alerta oficial.`,
+      ["Municipio", "Departamento", "País", "Lluvia (mm)", "Personas"].map(q).join(","),
+      ...[...sobre].sort((a, b) => b.mm - a.mm).map((x) => [x.f.properties.n, x.dep[0], x.dep[1], Math.round(x.mm), x.pob].map(q).join(","))].join("\n");
+    const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" })), download: `lluvia-fuerte-${umbralLluvia}mm-${hoy()}.csv` });
+    a.click();
+    URL.revokeObjectURL(a.href);
+  }
+  $("t-expuestos").onclick = async () => {
+    const on = $("t-expuestos").getAttribute("aria-pressed") !== "true";
+    $("t-expuestos").setAttribute("aria-pressed", String(on));
+    panelExpuestos.classList.toggle("on", on);
+    if (!on) { capaExpuestos?.remove(); capaExpuestos = null; panelExpuestos.innerHTML = ""; avisar(""); return; }
+    const d = await datosPunto();
+    deptos = deptos || (await cargar("data/departamentos.json"));
+    if (!d.geo || !d.lluvia?.municipios || !deptos?.municipios) { sinDatos("Todavía no hay pronóstico de lluvia o departamentos en el sitio (faltan actualizar_lluvia.py o exportar_departamentos.py)."); $("t-expuestos").setAttribute("aria-pressed", "false"); panelExpuestos.classList.remove("on"); return; }
+    filasExpuestos = d.geo.features.filter((f) => deptos.municipios[f.id]).map((f) => {
+      const ll = d.lluvia.municipios[f.id];
+      return { f, dep: deptos.municipios[f.id], pob: d.mun[f.id]?.pob ?? null, mm: ll ? ll.reduce((s, x) => s + (x?.[0] || 0), 0) : null };
+    });
+    const F = d.lluvia.fechas, horas = (Date.now() - Date.parse(d.lluvia.copiado_utc)) / 3.6e6;
+    panelExpuestos.innerHTML = `<div class="fila"><label for="t-umbral">Lluvia fuerte desde</label><input type="range" id="t-umbral" min="${UMBRAL_MIN}" max="${UMBRAL_MAX}" step="${UMBRAL_PASO}" value="${umbralLluvia}"><output id="t-umbral-v" for="t-umbral"></output></div>
+      <div id="t-expuestos-res" aria-live="polite"></div>`;
+    $("t-umbral").addEventListener("input", (e) => { umbralLluvia = +e.target.value; dibujarExpuestos(); });
+    dibujarExpuestos();
+    map.fitBounds(L.geoJSON(d.geo).getBounds(), { animate: !reducido });
+    avisar(`Lluvia sumada del ${fechaLarga(F[0])} al ${fechaLarga(F.at(-1))} según el modelo de pronóstico de Open-Meteo, en un punto central de cada municipio, cruzada con la población 2025 de WorldPop (también un modelo). Mueve el umbral para decidir qué cuenta como lluvia fuerte.${horas > PRONOSTICO_VIEJO_H ? ` Ojo: este pronóstico se copió hace ${num(horas / 24, 1)} días; puede haber cambiado.` : ""} Son órdenes de magnitud para priorizar, no un conteo de afectados. Las alertas oficiales son de COPECO (Honduras) y Protección Civil (El Salvador).`);
+  };
+  if (!document.querySelector("#sources [data-expuestos]")) $("sources")?.insertAdjacentHTML("beforeend",
+    `<tr data-expuestos><td>Personas con lluvia fuerte (herramienta)</td><td><a href="https://open-meteo.com/">Open-Meteo</a> (CC BY 4.0) × <a href="https://www.worldpop.org/">WorldPop</a> 2025 (CC BY 4.0); departamentos de <a href="https://www.geoboundaries.org/">geoBoundaries</a> 6.0</td><td>Pronóstico × modelo</td><td>Archivo del sitio</td><td>Datos abiertos</td><td>Un punto por municipio: en municipios grandes la lluvia varía mucho. No es una alerta.</td></tr>`);
+
+  // ================= Ayuda más cercana (salud y albergues) =================
+  // Toca un punto: los centros de salud más cercanos (OpenStreetMap) y, si COPECO compartió su lista
+  // (data/albergues.json, de importar_albergues.py), los albergues. Distancia en línea recta.
+  let albergues = null, capaCercana = null, modoCercana = false;
+  const CERCANOS = 3;   // por tipo: hospitales, otros centros de salud y albergues
+  const esHospital = (e) => (e.tags?.amenity || e.tags?.healthcare) === "hospital";
+  const lat_ = (e) => e.lat ?? e.center?.lat, lon_ = (e) => e.lon ?? e.center?.lon;
+  function masCercanos(lista, p, n) {
+    return lista.filter((e) => lat_(e) != null).map((e) => ({ e, d: km(p, [lat_(e), lon_(e)]) })).sort((a, b) => a.d - b.d).slice(0, n);
+  }
+  $("t-cercana").onclick = async () => {
+    modoCercana = !modoCercana;
+    $("t-cercana").setAttribute("aria-pressed", String(modoCercana));
+    panelCercana.classList.toggle("on", modoCercana);
+    capaCercana?.remove(); capaCercana = null; panelCercana.innerHTML = "";
+    if (!modoCercana) { map.getContainer().style.cursor = ""; avisar(""); return; }
+    if (modoAqui) $("t-aqui").click();   // las tres herramientas usan el toque en el mapa
+    if (modoMedir) $("t-medir").click();
+    map.getContainer().style.cursor = "crosshair";
+    albergues = albergues || (await cargar("data/albergues.json"));
+    avisar(`Toca un punto del mapa para ver los hospitales y centros de salud más cercanos${albergues?.albergues?.length ? " y los albergues de COPECO" : ""}, en línea recta.`);
+  };
+  map.on("click", async (e) => {
+    if (!modoCercana) return;
+    const d = await datosPunto(), p = [e.latlng.lat, e.latlng.lng];
+    const hosp = masCercanos(d.salud.filter(esHospital), p, CERCANOS), otros = masCercanos(d.salud.filter((e) => !esHospital(e)), p, CERCANOS);
+    const salud = [...hosp, ...otros];
+    const alb = albergues?.albergues?.length ? masCercanos(albergues.albergues, p, CERCANOS) : [];
+    const tipo = (t) => ({ hospital: "Hospital", clinic: "Clínica", doctors: "Consultorio" })[t?.amenity || t?.healthcare] || "Centro de salud";
+    capaCercana?.remove();
+    const linea = (c, color) => L.polyline([p, [lat_(c.e), lon_(c.e)]], { color, weight: 1.5, opacity: 0.7, dashArray: "4 4", interactive: false });
+    capaCercana = L.layerGroup([
+      L.circleMarker(p, { radius: 6, color: NOCHE, weight: 2, fillColor: "#EEF1F5", fillOpacity: 1 }),
+      ...salud.flatMap((c) => [linea(c, "#FF8A7A"), L.circleMarker([lat_(c.e), lon_(c.e)], { ...ESTILO.salud, radius: 6 }).bindTooltip(esc(c.e.tags?.name || tipo(c.e.tags)))]),
+      ...alb.flatMap((c) => [linea(c, "#F2B045"), L.circleMarker([lat_(c.e), lon_(c.e)], { color: "#F2B045", weight: 3, fill: false, radius: 7 }).bindTooltip(esc(c.e.nombre))]),
+    ]).addTo(map);
+    map.fitBounds(capaCercana.getLayers().filter((c) => c.getLatLng).map((c) => c.getLatLng()).reduce((b, ll) => b.extend(ll), L.latLngBounds([p, p])), { padding: [40, 40], maxZoom: 13, animate: !reducido });
+    const fila = (c, nombre, detalle) => `<li><b style="color:var(--sobre-noche)">${num(c.d, 1)} km</b> ${esc(nombre)}${detalle ? ` <span>(${esc(detalle)})</span>` : ""}</li>`;
+    const lista = (cs) => `<ol style="margin:4px 0 0;padding-left:1.4em;color:var(--sobre-noche-tenue)">${cs.map((c) => fila(c, c.e.tags?.name || "Sin nombre", tipo(c.e.tags))).join("")}</ol>`;
+    panelCercana.innerHTML = `<p style="margin:8px 0 0;color:var(--sobre-noche)">Hospitales (OpenStreetMap)</p>${lista(hosp)}
+      <p style="margin:12px 0 0;color:var(--sobre-noche)">Clínicas y consultorios (OpenStreetMap)</p>${lista(otros)}
+      <p style="margin:12px 0 0;color:var(--sobre-noche)">Albergues</p>
+      ${alb.length ? `<ol style="margin:4px 0 0;padding-left:1.4em;color:var(--sobre-noche-tenue)">${alb.map((c) => fila(c, c.e.nombre, [c.e.municipio, c.e.capacidad ? `${c.e.capacidad} personas` : "", c.e.estado, c.e.telefono ? `tel. ${c.e.telefono}` : ""].filter(Boolean).join(", "))).join("")}</ol>
+        <p style="margin:6px 0 0;color:var(--sobre-noche-tenue)">Lista de ${esc(albergues.fuente)}, actualizada el ${fechaLarga(albergues.actualizado)}. Confirma con COPECO si el albergue está abierto.</p>`
+        : `<p style="margin:4px 0 0;color:var(--sobre-noche-tenue)">Todavía no hay una lista oficial de albergues en el sitio. Se agrega cuando COPECO comparta la suya.</p>`}`;
+    avisar("Distancia en línea recta, no por carretera: un río crecido o un puente caído pueden alargar mucho el camino. OpenStreetMap está incompleto y no dice si un centro atiende emergencias.");
+  });
+  if (!document.querySelector("#sources [data-cercana]")) $("sources")?.insertAdjacentHTML("beforeend",
+    `<tr data-cercana><td>Ayuda más cercana (herramienta)</td><td>Centros de salud de <a href="https://www.openstreetmap.org/">OpenStreetMap</a> (ODbL); albergues de COPECO cuando los comparta</td><td>Inventario</td><td>Archivo del sitio</td><td>ODbL</td><td>Incompleto. Distancia en línea recta.</td></tr>`);
 
   // ================= Color del Golfo de Fonseca (Sentinel-2) =================
   // data/fonseca.json y data/fonseca_<indice>_<epoca>.png los genera exportar_fonseca.py.
