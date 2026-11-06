@@ -5,11 +5,11 @@ Centroamérica desde el espacio: lluvia pronosticada por municipio (Open-Meteo)
 Guarda en data/lluvia_municipios.json la lluvia de hoy, mañana y pasado mañana en el
 centro aproximado de cada municipio de data/municipios.geojson. Lo usa municipios.html.
 
-Lo corre .github/workflows/lluvia-municipios.yml dos veces al día; también a mano:
+Lo corre .github/workflows/lluvia-municipios.yml cuatro veces al día; también a mano:
   python actualizar_lluvia.py
 
 Sin claves. Open-Meteo es gratis para uso no comercial (CC BY 4.0) y cuenta cada
-ubicación como una consulta: unas 570 por ejecución, dentro del límite de 10 000 al día.
+ubicación como una consulta: unas 570 por ejecución (2300 al día), dentro del límite de 10 000.
 Nunca escribe datos dudosos: si la respuesta no tiene la forma esperada, conserva el
 archivo anterior y termina con error.
 """
@@ -28,6 +28,8 @@ POR_PEDIDO = 100   # ubicaciones por pedido (Open-Meteo acepta hasta 1000)
 PAUSA_S = 2
 DIAS = 3
 AGENTE = {"User-Agent": "centroamerica-desde-el-espacio (UNAH)"}
+ESPERAS_S = [15, 45, 120]          # entre reintentos de un mismo pedido
+REINTENTABLES = {429, 500, 502, 503, 504}
 
 
 def centro(geom):
@@ -54,8 +56,22 @@ def pedir(lotes):
         "timezone": "America/Tegucigalpa", "forecast_days": DIAS,
     }
     req = urllib.request.Request(f"{URL}?{urllib.parse.urlencode(params)}", headers=AGENTE)
-    with urllib.request.urlopen(req, timeout=60) as r:
-        datos = json.load(r)
+    # Desde GitHub Actions la conexión a Open-Meteo a veces se corta en el saludo TLS: se reintenta
+    # con espera creciente antes de rendirse (un fallo deja la copia anterior, que caduca a las 18 h).
+    for intento, espera in enumerate(ESPERAS_S + [None], 1):
+        try:
+            with urllib.request.urlopen(req, timeout=60) as r:
+                datos = json.load(r)
+            break
+        except urllib.error.HTTPError as e:
+            if espera is None or e.code not in REINTENTABLES:
+                raise
+            print(f"Intento {intento}: Open-Meteo respondió {e.code}; reintento en {espera} s.")
+        except (urllib.error.URLError, TimeoutError, OSError) as e:
+            if espera is None:
+                raise
+            print(f"Intento {intento}: sin conexión ({e}); reintento en {espera} s.")
+        time.sleep(espera)
     datos = datos if isinstance(datos, list) else [datos]
     if len(datos) != len(lotes) or any("daily" not in d for d in datos):
         raise ValueError("Open-Meteo devolvió una cantidad o forma de datos inesperada")

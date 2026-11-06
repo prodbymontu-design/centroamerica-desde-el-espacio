@@ -1,11 +1,12 @@
 # Lluvia pronosticada por municipio para municipios.html (Open-Meteo, sin claves).
-# Dos veces al día: 05:13 y 17:13 hora de Honduras y El Salvador (11:13 y 23:13 UTC).
+# Cuatro veces al día (cada 6 h, 05:13 hora de Honduras y El Salvador la primera): si una falla,
+# la siguiente llega antes de que la página dé el pronóstico por viejo (18 h).
 
 name: Lluvia por municipio
 
 on:
   schedule:
-    - cron: "13 11,23 * * *"
+    - cron: "13 5,11,17,23 * * *"
   workflow_dispatch:
 
 permissions:
@@ -18,7 +19,7 @@ concurrency:
 jobs:
   lluvia:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20   # con reintentos, un pedido puede esperar varios minutos
     steps:
       - uses: actions/checkout@v5
 
