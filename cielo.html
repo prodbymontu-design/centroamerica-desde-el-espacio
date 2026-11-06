@@ -304,10 +304,11 @@ function pintarSolo() {
   $("c-solo").setAttribute("aria-label", `Cielo sobre ${actual.m[0]} con magnitud límite ${fmt(limite)}: ${n} estrellas visibles`);
 }
 
+// En palabras: hasta qué estrellas se ve (6,6 = sin luz artificial) y la luz medida; el brillo del cielo queda en el método
 function textoCielo(n, limite, brillo, luz) {
-  const origen = luz < UMBRAL_LUZ ? `luz bajo el umbral (${fmt(luz, 2)} nW/cm²/sr): cielo natural`
-    : `luz ${fmt(luz, 2)} nW/cm²/sr, cielo ≈ ${fmt(brillo)} mag/arcsec²`;
-  return `magnitud límite ≈ ${fmt(limite)}; ${origen}`;
+  const origen = luz < UMBRAL_LUZ ? `tan poca luz (${fmt(luz, 2)} nW/cm²/sr) que contamos el cielo como natural`
+    : `luz medida: ${fmt(luz, 2)} nW/cm²/sr`;
+  return `Se ven estrellas hasta la magnitud ${fmt(limite)} (con cielo natural, hasta 6,6); ${origen}`;
 }
 
 // Una fila: lo que se ve sin luz artificial, en 2014 y en 2025; lo que falta, en rojo
