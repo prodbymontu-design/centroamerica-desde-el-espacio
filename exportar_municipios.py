@@ -30,6 +30,8 @@ import time
 
 import ee
 
+from nombres_municipios import nombre
+
 SALIDA = pathlib.Path(__file__).parent / "data"
 MUNICIPIOS = "WM/geoLab/geoBoundaries/600/ADM2"
 PAISES = {"HND": "HN", "SLV": "SV"}
@@ -82,7 +84,7 @@ def exportar_limites(fc):
     salida = {"type": "FeatureCollection",
               "fuente": "geoBoundaries 6.0 ADM2 (HN: CC BY 4.0; SV: dominio público, división anterior a 2024)",
               "features": [{"type": "Feature", "id": f["properties"]["id"],
-                            "properties": {"n": f["properties"]["n"], "p": PAISES[f["properties"]["p"]]},
+                            "properties": {"n": nombre(f["properties"]["n"], PAISES[f["properties"]["p"]]), "p": PAISES[f["properties"]["p"]]},
                             "geometry": {"type": "MultiPolygon", "coordinates": redondear(pols)}}
                            for f in feats if f.get("geometry")
                            for pols in [solo_poligonos(f["geometry"])] if pols]}

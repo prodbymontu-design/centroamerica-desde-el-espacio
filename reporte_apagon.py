@@ -25,6 +25,7 @@ import ee
 
 from exportar_municipios import (BLACK_MARBLE, ESCALA_LUZ_M, MIN_LUZ_BASE, MIN_VALIDO, PAISES, SALIDA, UMBRAL_ZONA_LUZ,
                                  anual, con_reintentos, municipios, redondo)
+from nombres_municipios import nombre
 
 DIAS_ANTES = 30
 NOCHES_BASE_MIN = 5
@@ -85,7 +86,7 @@ def main():
         p10 = antes[int(.1 * (len(antes) - 1))]
         pct = lambda v: round(100 * v / base)
         n, pais = nombres[i]
-        salida[i] = {"n": n, "p": pais, "base": redondo(base), "rango_bajo": pct(p10), "noches_antes": len(antes),
+        salida[i] = {"n": nombre(n, pais), "p": pais, "base": redondo(base), "rango_bajo": pct(p10), "noches_antes": len(antes),
                      "despues": [[d, pct(v)] for d, v in despues],
                      # La primera noche despejada muestra el golpe; la mediana, si duró (en Eta, La Lima: 40 % y luego 116 %).
                      "primera": [despues[0][0], pct(despues[0][1])] if despues else None,

@@ -31,6 +31,8 @@ import time
 
 import ee
 
+from nombres_municipios import nombre
+
 DATOS = pathlib.Path(__file__).parent / "data"
 EDIFICIOS = "GOOGLE/Research/open-buildings/v3/polygons"
 MUNICIPIOS = "WM/geoLab/geoBoundaries/600/ADM2"
@@ -112,7 +114,7 @@ def main():
     por_celda = tabla(img, cuadricula(CAJA), "celdas", proyecto, ["lat", "lon"])
 
     r = lambda x: int(round(x or 0))
-    municipios = sorted(({"n": m["n"], "todos": r(m["todos"]), "a_veces": r(m["a_veces"]), "seguido": r(m["seguido"])}
+    municipios = sorted(({"n": nombre(m["n"], "HN"), "todos": r(m["todos"]), "a_veces": r(m["a_veces"]), "seguido": r(m["seguido"])}
                          for m in por_muni if r(m["todos"]) > 0), key=lambda m: -(m["seguido"] + m["a_veces"]))
     celdas = sorted(([c["lat"], c["lon"], r(c["seguido"]), r(c["a_veces"])] for c in por_celda if r(c["seguido"]) + r(c["a_veces"]) > 0),
                     key=lambda c: c[2] + c[3])

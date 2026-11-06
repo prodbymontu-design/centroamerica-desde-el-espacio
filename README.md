@@ -261,6 +261,10 @@ La plataforma es un mapa a pantalla completa al estilo Google Earth (DESIGN.md, 
 - **Ayuda más cercana**: al tocar el mapa, los 3 hospitales y las 3 clínicas más cercanos (OpenStreetMap) y, si existen, los 3 albergues más cercanos. Distancia en línea recta.
 - **Albergues de COPECO**: COPECO llena `plantilla_albergues.csv` (no se publica) y se convierte con `python importar_albergues.py hoja.csv --fecha AAAA-MM-DD`. El script rechaza la hoja entera si una fila tiene coordenadas fuera de HN/SV o datos mal escritos. Solo teléfonos institucionales. Mientras no haya lista, `data/albergues.json` va vacío.
 
+## 25. Nombres de municipios
+
+geoBoundaries trae los nombres sin tildes y con erratas («Roatan», «Ahuachpan», «San Francsico Chinameca»). `nombres_municipios.py` guarda las correcciones, cotejadas con los anexos de municipios de Wikipedia en español, y las aplican `exportar_municipios.py`, `reporte_apagon.py` y `exportar_casas_inundables.py`. `exportar_cielo.py` y `exportar_corredor_seco.py` toman los nombres de `municipios.geojson`, ya corregidos. Para corregir los datos ya exportados sin volver a Earth Engine: `python nombres_municipios.py`. Los buscadores ignoran tildes, así que «roatan» sigue encontrando Roatán.
+
 ## Verificar antes de presentar
 
 - Las capas de NASA GIBS (`VIIRS_Black_Marble`, `VIIRS_CityLights_2012`, `VIIRS_SNPP_DayNightBand_ENCC`) y los IDs de Earth Engine pueden cambiar. Si una imagen no aparece, revisa el nombre de la capa en https://nasa-gibs.github.io/gibs-api-docs/
