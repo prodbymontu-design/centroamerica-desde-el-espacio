@@ -40,7 +40,8 @@ h2{font-weight:700;font-size:1.5rem;line-height:1.15;margin:0 0 10px;letter-spac
 .banner.warn{border-left:3px solid var(--perdida);padding:2px 0 2px 14px}
 /* Visor (DESIGN.md, anexo 2): el mapa llena la pantalla bajo la barra del sitio. */
 .visor{position:relative;height:calc(100svh - var(--alto-barra,64px));min-height:520px;background:var(--noche);color:var(--sobre-noche);overflow:hidden}
-#map{position:absolute;inset:0;background:var(--noche)}
+/* Mientras cargan los mosaicos, el fondo es el mar del mapa base de Esri (no negro): así las imágenes de datos no flotan sobre huecos */
+#map{--mapa-mar:#232227;position:absolute;inset:0;background:var(--mapa-mar)}
 .mapnote{margin:0 0 10px;color:var(--tenue);font-size:.8125rem}
 .aviso-mapa{position:absolute;z-index:500;left:50%;transform:translateX(-50%);top:10px;padding:6px 12px;border-radius:999px;background:rgba(4,6,10,.88);color:var(--sobre-noche);font-size:.8125rem;border:1px solid #3A2420;text-decoration:none;white-space:nowrap}
 .aviso-mapa::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--perdida);margin-right:8px;vertical-align:1px}
@@ -90,7 +91,7 @@ th{font-weight:700;color:var(--tenue);font-size:.8125rem}
 .tablewrap p{margin:0 0 12px;color:var(--tenue);font-size:.9375rem;max-width:var(--medida)}
 .method{margin-top:clamp(48px,7vw,80px);display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:24px;max-width:1100px}
 .method h3{font-size:1rem;margin:0 0 .4em} .method p{margin:0;color:var(--tenue);font-size:.9375rem}
-.leaflet-container{font-family:var(--familia);background:var(--noche)}
+.leaflet-container{font-family:var(--familia);background:var(--mapa-mar,var(--noche))}
 .leaflet-tooltip,.leaflet-popup-content{font:400 13px var(--familia)}
 .val-icon{position:relative;height:30px;text-align:center}
 .val-icon b{display:block;font:800 15px/18px var(--familia);color:var(--v);text-shadow:0 0 3px #04060A,0 0 6px #04060A,0 0 1px #04060A}
