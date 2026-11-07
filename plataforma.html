@@ -377,24 +377,61 @@ function controlRepaso(alPulsar){
     hora.textContent=activo&&h?fmtDate(new Date(h)):""; };
   return c;
 }
-// Nubes del GOES-Este (GeoColor de NOAA/CIRA vía GIBS) en bucle. GIBS publica cada imagen con ~1 h de
-// retraso y a veces falta alguna: se pregunta cuál es la última y se comprueba cada cuadro antes de pedirlo.
-// Con «reducir movimiento» o ahorro de datos solo baja la última; las demás, si quien mira lo pide.
-const NUBES_CAPA="GOES-East_ABI_GeoColor", NUBES_MATRIZ="GoogleMapsCompatible_Level7";
-const NUBES_CUADROS=9, NUBES_PASO_MIN=20, NUBES_CUADRO_MS=550, NUBES_PAUSA_MS=1400, NUBES_ZOOM_MAX=6, NUBES_ESPERA_MS=12000, NUBES_OPACIDAD=.75;
-const nubesURL=t=>`${GIBS}${NUBES_CAPA}/default/${t}/${NUBES_MATRIZ}/{z}/{y}/{x}.png`;
+// Bucles de imágenes de GIBS (nubes del GOES-Este, lluvia IMERG). GIBS publica con retraso y a veces falta
+// un cuadro: se pregunta cuál es el último (cabecera layer-time-actual) y se comprueba cada uno antes de pedirlo.
+// Con «reducir movimiento» o ahorro de datos solo baja el último; los demás, si quien mira lo pide.
+const BUCLE_CUADRO_MS=550, BUCLE_PAUSA_MS=1400, BUCLE_ESPERA_MS=12000;
 const isoMin=ms=>new Date(ms).toISOString().replace(".000Z","Z");
-async function nubesHay(t){
-  try{ const r=await fetch(nubesURL(t).replace("{z}/{y}/{x}","0/0/0"),{method:"HEAD"}); return r.ok?Date.parse(r.headers.get("layer-time-actual")||t):null; }
+const gibsURL=(capa,matriz,t)=>`${GIBS}${capa}/default/${t}/${matriz}/{z}/{y}/{x}.png`;
+async function gibsHay(capa,matriz,t){
+  try{ const r=await fetch(gibsURL(capa,matriz,t).replace("{z}/{y}/{x}","0/0/0"),{method:"HEAD"}); return r.ok?Date.parse(r.headers.get("layer-time-actual")||t):null; }
   catch{ return null; }
 }
-function controlNubes(alPulsar){
+function controlBucle(alPulsar){
   const c=L.control({position:"bottomleft"}); let boton, hora;
   c.onAdd=()=>{ const d=L.DomUtil.create("div","repaso-ctl"); L.DomEvent.disableClickPropagation(d);
     d.innerHTML=`<button type="button" aria-pressed="false"></button><span class="hora"></span>`;
     boton=d.querySelector("button"); hora=d.querySelector(".hora"); boton.onclick=alPulsar; return d; };
   c.mostrar=(activo,texto,h)=>{ if(!boton) return; boton.setAttribute("aria-pressed",activo); boton.textContent=texto; hora.textContent=h; };
   return c;
+}
+// c: {capa, matriz, cuadros, pasoMin, huecoMin, zoomMax, opacidad, panel, atrib, quien, retraso, pausar, animarTxt}
+// Paneles sobre la máscara (las tormentas vienen del mar); la lluvia va encima de las nubes.
+const PANEL_BUCLE={nubes:320,lluviasat:330};
+async function bucleGIBS(id,c){
+  const ult=await gibsHay(c.capa,c.matriz,"default");
+  if(!ult) throw new Error(`GIBS no respondió con ${c.quien}; prueba en unos minutos`);
+  if(!map.getPane(c.panel)) map.createPane(c.panel).style.zIndex=PANEL_BUCLE[c.panel];
+  const g=L.layerGroup(), horaHN=ms=>new Date(ms).toLocaleTimeString("es-HN",{hour:"numeric",minute:"2-digit",timeZone:OM_TZ});
+  const capa=ms=>L.tileLayer(gibsURL(c.capa,c.matriz,isoMin(ms)),{pane:c.panel,maxNativeZoom:c.zoomMax,maxZoom:17,opacity:0,keepBuffer:0,updateWhenZooming:false,attribution:c.atrib});
+  let cuadros=[{ms:ult,capa:capa(ult).setOpacity(c.opacidad).addTo(g)}], i=0, reloj=0, animando=false, cargando=false;
+  const ahorro=VIVO.reducido||navigator.connection?.saveData;
+  const ctl=controlBucle(()=>animando?parar():cuadros.length>1?animar():completar());
+  const mostrar=k=>{ i=k; cuadros.forEach((x,j)=>x.capa.setOpacity(j===k?c.opacidad:0));
+    ctl.mostrar(animando,animando?c.pausar:cargando?"Bajando las imágenes…":c.animarTxt,`${horaHN(cuadros[k].ms)}, hora de Honduras`); };
+  const avanzar=()=>{ mostrar((i+1)%cuadros.length); reloj=setTimeout(avanzar,i===cuadros.length-1?BUCLE_PAUSA_MS:BUCLE_CUADRO_MS); };
+  function animar(){ animando=true; clearTimeout(reloj); avanzar(); }
+  function parar(){ animando=false; clearTimeout(reloj); mostrar(cuadros.length-1); }
+  // Cuadros hacia atrás cada c.pasoMin; si uno falta en GIBS, se prueba c.huecoMin antes.
+  async function completar(){
+    if(cargando) return; cargando=true; mostrar(i);
+    const antes=await Promise.all(Array.from({length:c.cuadros-1},async(_,k)=>{ const t=ult-(k+1)*c.pasoMin*6e4;
+      return await gibsHay(c.capa,c.matriz,isoMin(t))??await gibsHay(c.capa,c.matriz,isoMin(t-c.huecoMin*6e4)); }));
+    const nuevos=[...new Set(antes.filter(Boolean))].sort((a,b)=>a-b).map(ms=>({ms,capa:capa(ms)}));
+    if(!map.hasLayer(g)){ cargando=false; return; }   // apagaron la capa mientras tanto
+    // Se empieza cuando bajaron casi todos (o a los 12 s): así el bucle no muestra cuadros vacíos.
+    let listos=0; const empezar=()=>{ if(animando||!cargando||!map.hasLayer(g)) return; cargando=false; animar(); };
+    nuevos.forEach(x=>{ x.capa.once("load",()=>{ if(++listos>=nuevos.length-1) empezar(); }); x.capa.addTo(g); });
+    cuadros=[...nuevos,...cuadros]; i=cuadros.length-1;
+    setTimeout(empezar,BUCLE_ESPERA_MS);
+    if(!nuevos.length){ cargando=false; mostrar(i); }
+    setStatus(id,"live",`${c.quien} de ${horaHN(cuadros[0].ms)} a ${horaHN(ult)} (hora de Honduras), ${cuadros.length} cuadros. ${c.retraso}`);
+  }
+  g.on("add",()=>{ ctl.addTo(map); mostrar(0); if(!ahorro) completar(); });
+  g.on("remove",()=>{ clearTimeout(reloj); animando=false; cargando=false; ctl.remove(); });
+  setStatus(id,"live",`${c.quien}: la última es de las ${horaHN(ult)} (hora de Honduras). ${c.retraso}${ahorro?` Pulsa «${c.animarTxt}» para verlas en bucle.`:""}`);
+  g.ultima=ult;
+  return g;
 }
 // El agrupador se baja solo cuando se enciende una capa que lo usa.
 const MC_JS="https://cdnjs.cloudflare.com/ajax/libs/leaflet.markercluster/1.5.3/leaflet.markercluster.js";
@@ -587,41 +624,16 @@ const LAYERS=[
  {id:"clouds",group:"Riesgos",name:"Nubes en vivo (satélite)",kind:"Medido",
   src:'NOAA GOES-Este (ABI GeoColor, NOAA/CIRA) vía <a href="https://earthdata.nasa.gov/gibs">NASA GIBS</a>',lic:"Datos abiertos de NOAA y NASA",lim:"Imagen cada 10 min a ~2 km; GIBS la publica con cerca de 1 h de retraso. De noche, las nubes salen del infrarrojo y las ciudades de una imagen fija de luces. Muestra nubes, no cuánto llueve.",
   note:"Las últimas ~3 horas del satélite GOES-Este en bucle: se ven las tormentas moverse.",
-  async make(id){
-    const ult=await nubesHay("default");
-    if(!ult) throw new Error("GIBS no respondió con la imagen del GOES-Este; prueba en unos minutos");
-    if(!map.getPane("nubes")) map.createPane("nubes").style.zIndex=320;   // sobre la máscara: las tormentas vienen del mar
-    const g=L.layerGroup(), horaHN=ms=>new Date(ms).toLocaleTimeString("es-HN",{hour:"numeric",minute:"2-digit",timeZone:OM_TZ});
-    const capa=ms=>L.tileLayer(nubesURL(isoMin(ms)),{pane:"nubes",maxNativeZoom:NUBES_ZOOM_MAX,maxZoom:17,opacity:0,keepBuffer:0,updateWhenZooming:false,
-      attribution:"Nubes: NOAA GOES-Este (CIRA GeoColor) vía "+GIBS_ATTR});
-    let cuadros=[{ms:ult,capa:capa(ult).setOpacity(NUBES_OPACIDAD).addTo(g)}], i=0, reloj=0, animando=false, cargando=false;
-    const ahorro=VIVO.reducido||navigator.connection?.saveData;
-    const ctl=controlNubes(()=>animando?parar():cuadros.length>1?animar():completar());
-    const mostrar=k=>{ i=k; cuadros.forEach((c,j)=>c.capa.setOpacity(j===k?NUBES_OPACIDAD:0));
-      ctl.mostrar(animando,animando?"Pausar las nubes":cargando?"Bajando las imágenes…":"Animar las últimas 3 horas",`${horaHN(cuadros[k].ms)}, hora de Honduras`); };
-    const avanzar=()=>{ mostrar((i+1)%cuadros.length); reloj=setTimeout(avanzar,i===cuadros.length-1?NUBES_PAUSA_MS:NUBES_CUADRO_MS); };
-    function animar(){ animando=true; clearTimeout(reloj); avanzar(); }
-    function parar(){ animando=false; clearTimeout(reloj); mostrar(cuadros.length-1); }
-    // Cuadros cada 20 min hacia atrás; si uno falta en GIBS, se prueba 10 min antes.
-    async function completar(){
-      if(cargando) return; cargando=true; mostrar(i);
-      const antes=await Promise.all(Array.from({length:NUBES_CUADROS-1},async(_,k)=>{ const t=ult-(k+1)*NUBES_PASO_MIN*6e4;
-        return await nubesHay(isoMin(t))??await nubesHay(isoMin(t-10*6e4)); }));
-      const nuevos=[...new Set(antes.filter(Boolean))].sort((a,b)=>a-b).map(ms=>({ms,capa:capa(ms)}));
-      if(!map.hasLayer(g)){ cargando=false; return; }   // apagaron la capa mientras tanto
-      // Se empieza cuando bajaron casi todos (o a los 12 s): así el bucle no muestra cuadros vacíos.
-      let listos=0; const empezar=()=>{ if(animando||!cargando||!map.hasLayer(g)) return; cargando=false; animar(); };
-      nuevos.forEach(c=>{ c.capa.once("load",()=>{ if(++listos>=nuevos.length-1) empezar(); }); c.capa.addTo(g); });
-      cuadros=[...nuevos,...cuadros]; i=cuadros.length-1;
-      setTimeout(empezar,NUBES_ESPERA_MS);
-      if(!nuevos.length){ cargando=false; mostrar(i); }
-      setStatus(id,"live",`Imágenes del GOES-Este de ${horaHN(cuadros[0].ms)} a ${horaHN(ult)} (hora de Honduras), ${cuadros.length} cuadros. NASA las publica con cerca de 1 h de retraso.`);
-    }
-    g.on("add",()=>{ ctl.addTo(map); mostrar(0); if(!ahorro) completar(); });
-    g.on("remove",()=>{ clearTimeout(reloj); animando=false; cargando=false; ctl.remove(); });
-    setStatus(id,"live",`Imagen del GOES-Este de las ${horaHN(ult)} (hora de Honduras). NASA la publica con cerca de 1 h de retraso.${ahorro?" Pulsa «Animar las últimas 3 horas» para verlas en bucle.":""}`);
-    return g;
-  }},
+  make:id=>bucleGIBS(id,{capa:"GOES-East_ABI_GeoColor",matriz:"GoogleMapsCompatible_Level7",cuadros:9,pasoMin:20,huecoMin:10,zoomMax:6,opacidad:.75,panel:"nubes",
+    atrib:"Nubes: NOAA GOES-Este (CIRA GeoColor) vía "+GIBS_ATTR,quien:"Imágenes del GOES-Este",retraso:"NASA las publica con cerca de 1 h de retraso.",
+    pausar:"Pausar las nubes",animarTxt:"Animar las últimas 3 horas"})},
+ {id:"rainsat",group:"Riesgos",name:"Lluvia medida por satélite",kind:"Medido",
+  src:'NASA GPM IMERG (estimación rápida, cada 30 min) vía <a href="https://earthdata.nasa.gov/gibs">NASA GIBS</a>',lic:"Datos abiertos de NASA",lim:"Lluvia que cayó, estimada con una constelación de satélites a ~10 km. Llega con unas 5–6 h de retraso; subestima aguaceros cortos y la lluvia sobre montañas. No reemplaza los pluviómetros.",
+  note:"La lluvia que de verdad cayó en las últimas ~6 horas, en bucle.",
+  legend:{img:"https://gibs.earthdata.nasa.gov/legends/GPM_Precipitation_Rate_H.svg"},
+  make:id=>bucleGIBS(id,{capa:"IMERG_Precipitation_Rate_30min",matriz:"GoogleMapsCompatible_Level6",cuadros:12,pasoMin:30,huecoMin:30,zoomMax:6,opacidad:.8,panel:"lluviasat",
+    atrib:"Lluvia: NASA GPM IMERG vía "+GIBS_ATTR,quien:"Lluvia medida (IMERG)",retraso:"NASA la publica con unas 5–6 h de retraso: es lo que ya llovió, no lo que viene.",
+    pausar:"Pausar la lluvia",animarTxt:"Animar las últimas 6 horas"})},
  {id:"soil",group:"Riesgos",name:"Humedad del suelo (experimental)",kind:"Calculado con satélite",
   src:'NASA SMAP L4 (zona de raíces) vía <a href="https://earthdata.nasa.gov/gibs">GIBS</a>',lic:"Datos abiertos de NASA",lim:"Resolución ~9 km; dato más reciente disponible (unos días de retraso). Experimental para deslizamientos: no es un índice de amenaza.",
   note:"Suelo saturado: más riesgo de deslizamiento con lluvia.",
@@ -694,6 +706,11 @@ const LAYERS=[
   note:"Dónde la sequía fue más frecuente (1980–2000). No es el estado actual.",
   legend:{img:"https://gibs.earthdata.nasa.gov/legends/NDH_Drought_Hazard_Frequency_Distribution_1980-2000_H.svg"},
   make:id=>gibs(id,"NDH_Drought_Hazard_Frequency_Distribution_1980-2000","GoogleMapsCompatible_Level7",7,.7,"Amenaza histórica de sequía 1980–2000. No indica sequía actual.")},
+ {id:"lightning",group:"Riesgos",name:"Dónde caen más rayos (1998–2013)",kind:"Histórico",
+  src:'NASA LIS (Lightning Imaging Sensor) en el satélite TRMM, climatología de alta resolución, vía <a href="https://earthdata.nasa.gov/gibs">GIBS</a>',lic:"Datos abiertos de NASA (citar Albrecht et al. 2016)",lim:"Promedio de destellos por km² al año entre 1998 y 2013, celda ~0,1°. Muestra dónde los rayos son frecuentes, NO rayos de hoy: no hay una fuente gratuita y abierta de rayos en vivo para esta región.",
+  note:"Destellos por km² al año: dónde las tormentas eléctricas son más frecuentes.",
+  legend:{img:"https://gibs.earthdata.nasa.gov/legends/LIS_Very_High_Resolution_Lightning_Full_Climatology_LIS_Mean_Flash_Rate_H.svg"},
+  make:id=>gibs(id,"LIS_Very_High_Resolution_Lightning_Full_Climatology_LIS_Mean_Flash_Rate","GoogleMapsCompatible_Level6",6,.65,"Promedio de rayos 1998–2013 (histórico). No son rayos de hoy.")},
  {id:"coral",group:"Mar",name:"Estrés térmico en corales",kind:"Medido",
   src:'<a href="https://coralreefwatch.noaa.gov/">NOAA Coral Reef Watch</a> 5 km (BAA, máximo de 7 días) vía ERDDAP de PacIOOS',lic:"Uso sin restricción citando a NOAA Coral Reef Watch",lim:"Celda de 5 km: indica estrés de calor en el agua, no confirma blanqueamiento en un arrecife concreto. Se muestra solo en la región de Honduras y El Salvador.",
   note:"Nivel de alerta por calor del agua para los corales.",
@@ -1042,7 +1059,7 @@ buildMenu(); buildSources();
 LAYERS.filter(l=>l.on).forEach(l=>toggle(l.id,true));
 renderMoon(); renderMeteors(); renderPasses();
 // Lo que usa herramientas.js (compartir vista, ficha de un punto, imprimir, descargar, sismos desde 1900).
-window.PLATAFORMA={map,REG,toggle:(id,on)=>toggle(id,on),esc,BBOX};
+window.PLATAFORMA={map,REG,toggle:(id,on)=>toggle(id,on),esc,BBOX,SHAPES};
 </script>
 <script src="herramientas.js"></script>
 </body>

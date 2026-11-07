@@ -1046,6 +1046,47 @@
     } else filas.push({ capa: "storms", t: "Ciclones", v: "sin dato" });
     return filas;
   }
+  // Reporte del día: una página aparte, blanca y para papel, con un mapa esquemático (sin mosaicos: imprime
+  // nítido y no depende de servicios externos), las filas de «Riesgos de hoy», sus fuentes y la hora.
+  const FUENTE_RESUMEN = { fires: "NASA FIRMS, VIIRS 375 m (medido)", meteo: "Open-Meteo, modelo de pronóstico; población WorldPop 2025 (modelo)",
+    wind: "Open-Meteo, modelo de pronóstico (cuadrícula de 0,5°)", waves: "Open-Meteo Marine, modelo (cuadrícula de 0,5°)", quakes: "USGS ComCat (medido)", storms: "NOAA NHC (medido y pronóstico)" };
+  const REPORTE_ANCHO = 640;
+  const ROTULOS_REPORTE = [["Honduras", 14.75, -86.9], ["El Salvador", 13.72, -88.95], ["Guatemala", 15.4, -90.6], ["Belice", 17.2, -88.75],
+    ["Nicaragua", 12.9, -85.6], ["Mar Caribe", 17.0, -84.6], ["Océano Pacífico", 12.2, -89.6]];
+  function mapaReporte(filas) {
+    const { s: S, n: N, w: W, e: E } = BBOX, k = REPORTE_ANCHO / ((E - W) * Math.cos((14.5 * Math.PI) / 180));
+    const xy = (lat, lon) => [((lon - W) * Math.cos((14.5 * Math.PI) / 180) * k).toFixed(1), ((N - lat) * k).toFixed(1)];
+    const alto = Math.round((N - S) * k);
+    const paises = P.SHAPES.flatMap((f) => f.geometry.coordinates.map((pol) => `M${pol[0].map(([lon, lat]) => xy(lat, lon).join(",")).join("L")}Z`)).join("");
+    const puntos = filas.map((f, i) => f.en && f.en[0] >= S && f.en[0] <= N && f.en[1] >= W && f.en[1] <= E
+      ? (([x, y]) => `<circle cx="${x}" cy="${y}" r="11" fill="${f.alto ? "#B3261E" : "#3A4250"}"/><text x="${x}" y="${y}" dy="4" text-anchor="middle" fill="#fff" font-size="12" font-weight="700">${i + 1}</text>`)(xy(...f.en)) : "").join("");
+    return `<svg viewBox="0 0 ${REPORTE_ANCHO} ${alto}" role="img" aria-label="Mapa de Honduras y El Salvador con el lugar de cada valor más alto"><rect width="100%" height="100%" fill="#EAF1F8"/><path d="${paises}" fill="#fff" stroke="#55627A" stroke-width="1"/>${ROTULOS_REPORTE.map(([t, la, lo]) => (([x, y]) => `<text x="${x}" y="${y}" text-anchor="middle" fill="#4A5568" font-size="13">${t}</text>`)(xy(la, lo))).join("")}${puntos}</svg>`;
+  }
+  function reporteDia(filas) {
+    const ahora = new Date().toLocaleString("es-HN", { dateStyle: "full", timeStyle: "short", timeZone: "America/Tegucigalpa" });
+    const html = `<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Reporte del día: riesgos en Honduras y El Salvador</title>
+<style>body{margin:0;background:#fff;color:#14181F;font:15px/1.5 "Public Sans",system-ui,sans-serif}main{max-width:760px;margin:0 auto;padding:24px 16px}
+h1{font-size:1.5rem;line-height:1.2;margin:0 0 4px}p{margin:6px 0;max-width:72ch}.sub{color:#4A5568}svg{width:100%;height:auto;margin:14px 0;border:1px solid #C9CED6}
+table{width:100%;border-collapse:collapse;margin:8px 0}th,td{text-align:left;vertical-align:top;padding:8px 8px 8px 0;border-top:1px solid #D5DAE1}th{font-size:.8rem;color:#4A5568;font-weight:600}
+td.n{width:2em;font-weight:700}.alto{color:#B3261E;font-weight:700}small{color:#4A5568}button{min-height:44px;padding:0 16px;font:inherit;font-weight:700;border:0;border-radius:4px;background:#14181F;color:#fff;cursor:pointer}
+button:focus-visible{outline:3px solid #F2B045;outline-offset:2px}.aviso{border-left:4px solid #B3261E;padding-left:10px}@media print{button{display:none}main{padding:0}}</style></head>
+<body><main><h1>Reporte del día: riesgos en Honduras y El Salvador</h1><p class="sub">Generado el ${esc(ahora)} (hora de Honduras) desde «Centroamérica desde el espacio».</p>
+<p><button type="button" onclick="print()">Imprimir o guardar en PDF</button></p>
+${mapaReporte(filas)}
+<table><thead><tr><th>#</th><th>Tema</th><th>Hoy</th><th>Detalle y fuente</th></tr></thead><tbody>
+${filas.map((f, i) => `<tr><td class="n">${i + 1}</td><td>${esc(f.t)}</td><td${f.alto ? ' class="alto"' : ""}>${esc(f.v)}${f.alto ? "<br><small>Pasa el nivel de referencia</small>" : ""}</td><td>${esc(f.d || "")}<br><small>Fuente: ${esc(FUENTE_RESUMEN[f.capa] || "")}</small></td></tr>`).join("")}
+</tbody></table>
+<p><small>Niveles de referencia del sitio: lluvia de ${LLUVIA_FUERTE_HOY_MM} mm en el día, viento de ${VIENTO_FUERTE_KMH} km/h, olas de ${num(OLA_ALTA_M, 1)} m, sismo de magnitud 5, ciclón a menos de ${num(CICLON_CERCA_KM)} km o un foco de calor de 20 MW. Los puntos del mapa marcan el lugar del valor más alto de cada tema; los que quedan fuera del recuadro no se dibujan.</small></p>
+<p class="aviso"><b>No es un sistema oficial de alerta.</b> Son datos abiertos con retraso, modelos y estimaciones por satélite. Las alertas y decisiones corresponden a COPECO (Honduras) y a Protección Civil (El Salvador).</p>
+<p><small>Vista en vivo: ${esc(location.href)}</small></p></main></body></html>`;
+    const url = URL.createObjectURL(new Blob([html], { type: "text/html;charset=utf-8" }));
+    // Si el navegador bloquea la ventana, el reporte se descarga como archivo y se abre desde ahí.
+    if (!window.open(url, "_blank")) {
+      Object.assign(document.createElement("a"), { href: url, download: `reporte-del-dia-${hoy()}.html` }).click();
+      avisar("El navegador no dejó abrir una ventana nueva: el reporte se descargó como archivo. Ábrelo y usa «Imprimir o guardar en PDF».");
+    }
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+  }
   $("t-resumen").onclick = async () => {
     const on = $("t-resumen").getAttribute("aria-pressed") !== "true";
     $("t-resumen").setAttribute("aria-pressed", String(on));
@@ -1057,6 +1098,8 @@
     if (filas.every((f) => f.v === "sin dato")) { panelResumen.classList.remove("on"); $("t-resumen").setAttribute("aria-pressed", "false"); panelResumen.innerHTML = ""; sinDatos("No llegó ningún dato. Vuelve a intentarlo en unos minutos."); return; }
     panelResumen.innerHTML = `<ul class="resumen">${filas.map((f, i) => `<li${f.alto ? ' class="alto"' : ""}><button type="button" data-i="${i}"><span>${esc(f.t)}</span><b>${esc(f.v)}</b>${f.d ? `<small>${esc(f.d)}</small>` : ""}</button></li>`).join("")}</ul>
       <p style="margin:10px 0 0;color:var(--sobre-noche-tenue);max-width:62ch">En color, lo que pasa de un nivel de referencia del sitio (lluvia de ${LLUVIA_FUERTE_HOY_MM} mm en el día, viento de ${VIENTO_FUERTE_KMH} km/h, olas de ${num(OLA_ALTA_M, 1)} m, sismo de magnitud 5, ciclón cerca o un foco de 20 MW). No son umbrales de alerta: esos los fijan COPECO y Protección Civil.</p>`;
+    panelResumen.insertAdjacentHTML("beforeend", `<p style="margin:10px 0 0"><button type="button" class="btn" id="t-reporte">Abrir el reporte del día para imprimir o guardar en PDF</button></p>`);
+    $("t-reporte").addEventListener("click", () => reporteDia(filas));
     panelResumen.querySelectorAll("button[data-i]").forEach((b) => b.addEventListener("click", () => {
       const f = filas[+b.dataset.i], chk = $("chk-" + f.capa);
       if (chk && !chk.checked) { chk.checked = true; chk.dispatchEvent(new Event("change", { bubbles: true })); }
@@ -1363,6 +1406,7 @@
   const EN_VIVO = [
     { b: "t-resumen", t: "Los riesgos de hoy, de un vistazo", x: "Focos de calor, lluvia, viento, oleaje, sismos y ciclones, cada uno con su fuente y su hora. Lo que pasa de un nivel de referencia sale en color; los umbrales de alerta los fija COPECO." },
     { capas: ["clouds"], vista: [14.8, -86.8, 6], t: "Las nubes de las últimas horas", x: "Imágenes del satélite GOES-Este cada 20 minutos, en bucle: se ve cómo se mueven y crecen las tormentas. NASA las publica con cerca de 1 hora de retraso." },
+    { capas: ["rainsat"], vista: [14.8, -86.8, 6], t: "La lluvia que ya cayó", x: "Lluvia medida por los satélites de la misión GPM de la NASA cada 30 minutos, en bucle. Llega con unas 6 horas de retraso: muestra lo que llovió, no lo que viene." },
     { b: "t-apagon", t: "Cuando se va la luz", x: "Ejemplo con la tormenta Eta (2020): el satélite midió cuánta luz perdió cada municipio de noche. Rojo, varias noches por debajo de lo normal. Tras un desastre nuevo, el reporte se genera en unos días." },
     { capas: ["fires"], vista: [14.6, -86.6, 7], t: "El fuego de las últimas 48 horas", x: "Cada llama es un foco de calor detectado por los satélites VIIRS de la NASA. Ahora se repasa cómo apareció hora por hora.", luego: () => document.querySelector(".repaso-ctl button")?.click(), espera: ESPERA_FUEGO_MS },
     { capas: ["rivers"], vista: [15.0, -87.4, 7.5], t: "Los ríos que bajan al mar", x: "El agua corre río abajo por los cauces principales. Corre más rápido donde el pronóstico de GloFAS da más caudal que su promedio." },

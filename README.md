@@ -300,6 +300,16 @@ geoBoundaries trae los nombres sin tildes y con erratas («Roatan», «Ahuachpan
 
 El recorrido «En vivo ahora» suma dos escenas al inicio (riesgos de hoy y nubes) y una al final (sismos): 9 escenas.
 
+## 29. Lluvia medida por satélite, rayos y reporte del día (7 nov 2026)
+
+**Lluvia medida.** Capa «Lluvia medida por satélite» (Riesgos): NASA GPM IMERG de 30 min (`IMERG_Precipitation_Rate_30min` en GIBS), 12 cuadros = 6 h en bucle, encima de las nubes. Llega con unas 5–6 h de retraso: es lo que ya llovió. Subestima aguaceros cortos y lluvia en montaña. El bucle de nubes y el de lluvia comparten `bucleGIBS()` en plataforma.html.
+
+**Rayos.** Capa «Dónde caen más rayos (1998–2013)»: climatología del sensor LIS (NASA, satélite TRMM), destellos por km² al año. Es histórica: no hay una fuente gratuita y abierta de rayos en vivo para esta región (GOES GLM no está en GIBS; Blitzortung no permite este uso).
+
+**Reporte del día.** En «Riesgos de hoy», el botón «Abrir el reporte del día» arma una página blanca para imprimir o guardar en PDF: mapa esquemático con un número por tema (sin mosaicos, imprime nítido), la tabla con valores, detalle y fuente de cada fila, los niveles de referencia y el aviso de que no es una alerta oficial. Si el navegador bloquea la ventana, se descarga como archivo .html.
+
+El recorrido «En vivo ahora» suma la escena de la lluvia medida: 10 escenas.
+
 ## Verificar antes de presentar
 
 - Las capas de NASA GIBS (`VIIRS_Black_Marble`, `VIIRS_CityLights_2012`, `VIIRS_SNPP_DayNightBand_ENCC`) y los IDs de Earth Engine pueden cambiar. Si una imagen no aparece, revisa el nombre de la capa en https://nasa-gibs.github.io/gibs-api-docs/
