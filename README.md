@@ -269,6 +269,10 @@ geoBoundaries trae los nombres sin tildes y con erratas («Roatan», «Ahuachpan
 
 - **Focos de calor**: `python actualizar_datos.py focos` copia a `data/focos.json` los archivos regionales de NASA FIRMS (VIIRS de NOAA-20, NOAA-21 y Suomi NPP, últimas 48 h, sin clave), recortados a HN/SV y sus vecinos. La tarea «Actualizar datos» lo corre cada 3 h. Cada foco es una llama que titila y crece con la potencia (FRP); al alejar se agrupan en círculos con número (Leaflet.markercluster 1.5.3, se baja solo al encender la capa) y solo late el grupo con un fuego de 20 MW o más. Si la copia tiene más de 12 h, la capa vuelve a la imagen de GIBS.
 - **Ríos**: una ola que corre más rápido cuanto más agua lleva el río respecto de su promedio de 14 días. **Calor**: termómetro cuyo mercurio sube hasta el valor. **Lluvia**: gota que se balancea. **UV**: sol con rayos que giran.
+- **Motion graphics (`vivo.js`)**: un solo `<canvas>` para todas las partículas; las estelas salen de borrar solo un poco cada cuadro. Se apaga durante el zoom y vuelve con un fundido.
+  - **Agua que corre**: `data/cauces.json` (`python exportar_cauces.py --project maps-513613`, WWF HydroSHEDS Free Flowing Rivers, ríos con 15 m³/s o más de caudal medio, 1 566 tramos, todos comprobados en sentido río abajo). Las partículas pasan de un tramo al de abajo hasta el mar. El río cuyo punto GloFAS lleva hoy más que su promedio corre más rápido y más claro; los demás, a ritmo normal.
+  - **Chispas**: cada foco suelta brasas que suben, más donde el fuego es más potente; menos al alejar.
+  - **«Ver cómo avanzó el fuego (48 h)»**: repasa las 48 h en 12 s; cada foco se enciende a su hora y una estela une focos a ≤ 4 km detectados uno tras otro (≤ 24 h). Muestra hacia dónde se movió la detección, no el recorrido exacto.
 - **Zoom**: el dibujo vectorial cubre una pantalla extra por lado (`L.svg({padding:1})`), así al alejar no se ven los bordes de la máscara oscura; las animaciones se pausan durante el zoom y se apagan con «reducir movimiento».
 
 ## Verificar antes de presentar

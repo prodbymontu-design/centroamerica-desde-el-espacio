@@ -120,6 +120,15 @@ th{font-weight:700;color:var(--tenue);font-size:.8125rem}
 .grupo-focos{position:relative;display:grid;place-items:center;width:100%;height:100%;border-radius:50%;background:var(--v);color:#04060A;font:800 13px/1 var(--familia);box-shadow:0 0 0 2px #04060A,0 0 10px 1px var(--v);opacity:.92}
 .grupo-focos.fuerte::before{content:"";position:absolute;inset:-4px;border-radius:50%;border:2px solid var(--v);animation:aura 2.6s ease-out infinite}
 @keyframes aura{from{transform:scale(.85);opacity:.9}to{transform:scale(1.6);opacity:0}}
+/* Animaciones en lienzo (vivo.js): se apagan durante el zoom y vuelven con un fundido */
+.lienzo-vivo{transition:opacity .35s ease-out}
+.repaso .foco,.repaso .grupo-focos{opacity:.15;transition:opacity .4s}
+.repaso-ctl{display:flex;align-items:center;gap:10px;margin-left:72px!important;padding:6px 6px 6px 12px;background:rgba(4,6,10,.92);color:var(--sobre-noche);border:1px solid #262D36;border-radius:var(--r-sm);font:13px/1.3 var(--familia)}
+.repaso-ctl button{min-height:44px;padding:0 14px;border:0;border-radius:var(--r-sm);background:#FF8A45;color:#04060A;font:700 13px var(--familia);cursor:pointer}
+.repaso-ctl button[aria-pressed="true"]{background:#EEF1F5}
+.repaso-ctl .hora{font-variant-numeric:tabular-nums;min-width:9.5em}
+.repaso-ctl .hora:empty{display:none}
+@media (max-width:700px){.repaso-ctl{margin-left:10px!important}}
 /* Agrupador (Leaflet.markercluster): transición al separar y juntar */
 .leaflet-cluster-anim .leaflet-marker-icon{transition:transform .35s ease-out,opacity .35s ease-in}
 .leaflet-cluster-spider-leg{transition:stroke-dashoffset .35s ease-out,stroke-opacity .35s ease-in}
@@ -202,6 +211,7 @@ th{font-weight:700;color:var(--tenue);font-size:.8125rem}
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/satellite.js/5.0.0/satellite.min.js"></script>
+<script src="vivo.js"></script>
 <script>
 // Pega aquí el enlace de tu mapa de estrellas (el mismo que en index.html):
 const ASTRO_URL = "https://astromap-green.vercel.app";
@@ -320,6 +330,31 @@ function grupoFocos(c){
   // Solo late el grupo que tiene un fuego fuerte: el pulso marca dónde mirar.
   return L.divIcon({className:"",iconSize:[lado,lado],html:`<div class="grupo-focos${mx>=20?" fuerte":""}" style="--v:${FOCO_COLOR(mx)}">${n}</div>`});
 }
+// Cauces de HydroSHEDS bajo los puntos del modelo; el agua corre río abajo (vivo.js) y va más rápido
+// en el río cuyo punto GloFAS lleva hoy más que su promedio de 14 días. Sin cauces quedan los puntos.
+const CAUCE_CERCA_GRADOS=0.12, CAUCE_GROSOR=[[15,50,1],[50,200,1.6],[200,Infinity,2.4]];
+async function cauces(g,rows){
+  let datos; try{ datos=await fetchJSON("data/cauces.json"); }catch{ return; }
+  const factor={};
+  rows.forEach(x=>{ const serie=x.vals.filter(v=>v!=null), media=serie.reduce((a,b)=>a+b,0)/(serie.length||1); if(x.now==null||!media) return;
+    let mejor=CAUCE_CERCA_GRADOS, rio=null;
+    datos.tramos.forEach(([, , ri, ...xy])=>{ for(let i=0;i<xy.length;i+=2){ const dd=Math.hypot(xy[i]-x.r.lon,xy[i+1]-x.r.lat); if(dd<mejor){ mejor=dd; rio=ri; } } });
+    if(rio!=null) factor[rio]=x.now/media; });
+  CAUCE_GROSOR.forEach(([a,b,w])=>{ const lineas=datos.tramos.filter(t=>t[1]>=a&&t[1]<b).map(([, , , ...xy])=>{ const ll=[]; for(let i=0;i<xy.length;i+=2) ll.push([xy[i+1],xy[i]]); return ll; });
+    if(lineas.length) L.polyline(lineas,{color:"#3B7DD8",weight:w,opacity:.5,interactive:false}).addTo(g); });
+  let flujo=null;
+  g.on("add",()=>{ flujo=VIVO.agua(map,datos,factor); });
+  g.on("remove",()=>{ flujo?.quitar(); flujo=null; });
+}
+function controlRepaso(alPulsar){
+  const c=L.control({position:"bottomleft"}); let boton, hora;
+  c.onAdd=()=>{ const d=L.DomUtil.create("div","repaso-ctl"); L.DomEvent.disableClickPropagation(d);
+    d.innerHTML=`<button type="button" aria-pressed="false">Ver cómo avanzó el fuego (48 h)</button><span class="hora" aria-hidden="true"></span>`;
+    boton=d.querySelector("button"); hora=d.querySelector(".hora"); boton.onclick=alPulsar; return d; };
+  c.mostrar=({activo,hora:h})=>{ if(!boton) return; boton.setAttribute("aria-pressed",activo); boton.textContent=activo?"Detener repaso":"Ver cómo avanzó el fuego (48 h)";
+    hora.textContent=activo&&h?fmtDate(new Date(h)):""; };
+  return c;
+}
 // El agrupador se baja solo cuando se enciende una capa que lo usa.
 const MC_JS="https://cdnjs.cloudflare.com/ajax/libs/leaflet.markercluster/1.5.3/leaflet.markercluster.js";
 const MC_SRI="sha384-eXVCORTRlv4FUUgS/xmOyr66XBVraen8ATNLMESp92FKXLAMiKkerixTiBvXriZr";
@@ -367,6 +402,10 @@ const LAYERS=[
     const CONF={l:"baja",n:"nominal",h:"alta"};
     d.focos.forEach(([lat,lon,frp,hora,sat,conf,dn])=>g.addLayer(L.marker([lat,lon],{icon:iconoLlama(frp),frp,keyboard:false,title:`Foco de calor, ${frp} MW`})
       .bindPopup(`<b>Foco de calor</b><br>${esc(fmtDate(new Date(hora)))}<br>Potencia radiada: ${frp.toLocaleString("es")} MW<br>Satélite ${esc(sat)}, ${dn==="D"?"de día":"de noche"}, confianza ${CONF[conf]||"s/d"}<br><small>NASA FIRMS (VIIRS 375 m). No siempre es un incendio forestal: también quemas agrícolas o industria.</small>`)));
+    // Chispas que suben y repaso de las 48 h (vivo.js); viven mientras la capa está en el mapa.
+    let fx=null; const ctl=controlRepaso(()=>fx?.repasar());
+    g.on("add",()=>{ fx=VIVO.fuego(map,d.focos,ctl.mostrar); if(d.focos.length>1) ctl.addTo(map); });
+    g.on("remove",()=>{ fx?.quitar(); fx=null; ctl.remove(); });
     setStatus(id,"ok",d.focos.length?`${d.focos.length.toLocaleString("es")} focos en las últimas 48 h (copia de ${fmtDate(new Date(d.copiado_utc))}). Los círculos agrupan focos cercanos: acércate o tócalos para separarlos.`:`Sin focos detectados en las últimas 48 h (copia de ${fmtDate(new Date(d.copiado_utc))}).`);
     return g;
   },
@@ -434,6 +473,7 @@ const LAYERS=[
       L.marker([r.lat,r.lon],{icon:valIcon(now!=null?Math.round(now).toLocaleString("es"):"s/d","#7FB0F0",GLIFO.ola(Math.min(4,Math.max(.6,2.2/Math.sqrt(rel))))),keyboard:false,title:`Río ${r.name}`})
         .bindPopup(`<b>Río ${esc(r.name)}</b> (punto aproximado)<br>Hoy: ${now!=null?now.toFixed(0)+" m³/s":"sin dato"}<br>Máximo próximos 7 días: ${mx!=null?mx.toFixed(0)+" m³/s":"sin dato"}<br>${now!=null&&media>0?`Hoy lleva el ${Math.round(rel*100)} % de su promedio de estas dos semanas (la ola corre más rápido cuanto más alto).`:""}${spark(vals)}<small>Modelo GloFAS. ${r.check?"Punto por verificar. ":""}Celda usada: ${d[i].latitude.toFixed(3)}, ${d[i].longitude.toFixed(3)}</small>`).addTo(g);});
     if(!rows.length) throw new Error("Open-Meteo respondió sin valores");
+    await cauces(g,rows);
     setStatus(id,"ok","Caudal simulado: 7 días atrás y 7 de pronóstico. No reemplaza las estaciones hidrométricas.");
     listCard(id,"Caudal de ríos (modelo GloFAS)","m³/s hoy y máximo pronosticado en 7 días. Puntos aproximados; sin umbrales oficiales.",`<ul class="list">${rows.map(x=>`<li><button data-lat="${x.r.lat}" data-lon="${x.r.lon}"><span>${esc(x.r.name)} (${x.r.pais})${x.r.check?", por verificar":""}</span><span class="v">${x.now!=null?x.now.toFixed(0):"—"} → ${x.mx!=null?x.mx.toFixed(0):"—"}</span>${spark(x.vals)}</button></li>`).join("")}</ul>`);
     g.on("remove",()=>dropCard(id));
@@ -658,12 +698,12 @@ async function toggle(id,on){
 let airLast=null, quakesLast=null;
 const steps=a=>`<div class="lg-steps">${a.map(([c,t])=>`<span><i style="background:${c}"></i>${t}</span>`).join("")}</div>`;
 const LEGENDS={
-  fires:{html:steps([["#F5D06B","Menos de 5 MW"],["#FF8A45","5–19 MW"],["#FF4D4D","20 MW o más"]])+`<small>Cada llama es un foco; crece con la potencia del fuego. Los círculos con número agrupan focos cercanos.</small>`},
+  fires:{html:steps([["#F5D06B","Menos de 5 MW"],["#FF8A45","5–19 MW"],["#FF4D4D","20 MW o más"]])+`<small>Cada llama es un foco; crece con la potencia del fuego. Los círculos con número agrupan focos cercanos. En «Ver cómo avanzó», las estelas unen focos a menos de 4 km detectados uno tras otro: muestran hacia dónde se movió la detección, no el camino exacto del fuego.</small>`},
   quakes:{html:steps([["#F5D06B","M 2,5–3,9"],["#FF8A45","M 4–4,9"],["#FF4D4D","M 5 o más"]])+`<small>El tamaño crece con la magnitud.</small>`},
   meteo:{dyn:()=>({rain:steps([["#9FD3FF","< 5 mm"],["#4FA3FF","5–19"],["#2E6BFF","20–49"],["#B84DFF","50 o más"]]),
                    heat:steps([["#FFE08A","< 30 °C"],["#F5A623","30–34"],["#FF7A45","35–39"],["#FF4D4D","40 o más"]]),
                    uv:steps([["#7BD88F","0–2 bajo"],["#F5E35A","3–5"],["#F5A623","6–7"],["#FF5A4D","8–10"],["#C27BFF","11+ extremo"]])}[meteoVar])},
-  rivers:{html:steps([["#7FB0F0","Caudal de hoy en m³/s. Toca para ver la tendencia"]])+`<small>La ola corre más rápido cuando el río lleva más agua que su promedio.</small>`},
+  rivers:{html:steps([["#7FB0F0","Caudal de hoy en m³/s. Toca para ver la tendencia"]])+`<small>Las líneas son los cauces con 15 m³/s o más de caudal medio (HydroSHEDS); el agua corre río abajo. Va más rápido y más clara en el río cuyo punto del modelo lleva hoy más agua que su promedio de dos semanas; los ríos sin punto corren a ritmo normal.</small>`},
   storms:{html:steps([["#FF4D4D","Ciclón activo según el NHC"]])},
   soil:{img:"https://gibs.earthdata.nasa.gov/legends/SMAP_Analyzed_Soil_Moisture_H.svg"},
   sst:{img:"https://gibs.earthdata.nasa.gov/legends/GHRSST_Sea_Surface_Temperature_H.svg"},
@@ -706,7 +746,7 @@ toggle=async function(id,on){
 function declutter(){
   hiddenNums=0;
   [...NUM_LAYERS,"rivers"].forEach(id=>{ const lyr=REG[id].layer; if(!lyr||!map.hasLayer(lyr)) return; const kept=[];
-    lyr.eachLayer(m=>{ const el=m.getElement?.(); if(!el) return; const p=map.latLngToContainerPoint(m.getLatLng());
+    lyr.eachLayer(m=>{ const el=m.getElement?.(); if(!el||!m.getLatLng) return; // los cauces son líneas, no etiquetas const p=map.latLngToContainerPoint(m.getLatLng());
       const choca=kept.some(q=>Math.abs(q.x-p.x)<58&&Math.abs(q.y-p.y)<24);
       el.style.display=choca?"none":""; if(choca) hiddenNums++; else kept.push(p); });
   });
