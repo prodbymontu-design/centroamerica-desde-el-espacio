@@ -273,6 +273,11 @@ geoBoundaries trae los nombres sin tildes y con erratas («Roatan», «Ahuachpan
   - **Agua que corre**: `data/cauces.json` (`python exportar_cauces.py --project maps-513613`, WWF HydroSHEDS Free Flowing Rivers, ríos con 15 m³/s o más de caudal medio, 1 566 tramos, todos comprobados en sentido río abajo). Las partículas pasan de un tramo al de abajo hasta el mar. El río cuyo punto GloFAS lleva hoy más que su promedio corre más rápido y más claro; los demás, a ritmo normal.
   - **Chispas**: cada foco suelta brasas que suben, más donde el fuego es más potente; menos al alejar.
   - **«Ver cómo avanzó el fuego (48 h)»**: repasa las 48 h en 12 s; cada foco se enciende a su hora y una estela une focos a ≤ 4 km detectados uno tras otro (≤ 24 h). Muestra hacia dónde se movió la detección, no el recorrido exacto.
+  - **Viento**: capa «Viento» (Riesgos). `python actualizar_viento.py` copia a `data/viento.json` el viento a 10 m de Open-Meteo en una cuadrícula de 0,5° (273 puntos, unas 2200 consultas al día); la tarea «Actualizar datos» lo corre cada 3 h junto con los focos. Las partículas leen una rejilla de pantalla calculada una vez por vista. Con «reducir movimiento», flechas quietas.
+  - **Lluvia que cae**: con «Lluvia, calor y UV» en lluvia, gotas en diagonal sobre cada municipio con 5 mm o más pronosticados para hoy (`data/lluvia_municipios.json`).
+  - **Resplandor**: halos que respiran sobre las celdas de pantalla con más fuego.
+  - **Entrada de cine**: en una visita sin `#v=` en la dirección, la cámara baja desde el espacio (zoom 3) hasta la vista inicial en 3,2 s mientras la frontera se traza. Se salta con cualquier toque, rueda o tecla, y a los 5 s llega igual si el navegador frena la animación.
+  - **Calidad adaptable**: si dibujar un cuadro tarda más de 8 ms en promedio, baja la cantidad de partículas (hasta 30 %). En una Mac, con todo encendido: 1,5 ms de mediana por cuadro.
 - **Zoom**: el dibujo vectorial cubre una pantalla extra por lado (`L.svg({padding:1})`), así al alejar no se ven los bordes de la máscara oscura; las animaciones se pausan durante el zoom y se apagan con «reducir movimiento».
 
 ## Verificar antes de presentar

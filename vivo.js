@@ -13,6 +13,10 @@
   // ---------- Lienzo compartido
   let mapa = null, lienzo = null, ctx = null, origen = null, dpr = 1, raf = 0, antes = 0, enZoom = false;
   const sistemas = new Set();
+  // Calidad adaptable: si dibujar un cuadro tarda más de COSTO_MAX_MS en promedio, se reduce la
+  // cantidad de partículas (nunca por debajo de CALIDAD_MIN). Así un celular lento sigue fluido.
+  const COSTO_MAX_MS = 8, CALIDAD_MIN = 0.3, CUADROS_PARA_BAJAR = 45;
+  let calidad = 1, costoMedio = 0, cuadrosLentos = 0;
 
   function montar(map) {
     if (lienzo) return;
@@ -61,7 +65,15 @@
     ctx.fillRect(origen.x, origen.y, s.x, s.y);
     ctx.globalCompositeOperation = "lighter";
     const v = vista();
+    const t0 = performance.now();
     sistemas.forEach((sis) => sis.paso(dt, v));
+    costoMedio = costoMedio * 0.9 + (performance.now() - t0) * 0.1;
+    cuadrosLentos = costoMedio > COSTO_MAX_MS ? cuadrosLentos + 1 : 0;
+    if (cuadrosLentos > CUADROS_PARA_BAJAR && calidad > CALIDAD_MIN) {
+      calidad = Math.max(CALIDAD_MIN, calidad * 0.75);
+      cuadrosLentos = 0;
+      sistemas.forEach((sis) => sis.repoblar?.());
+    }
   }
   function arrancar() { if (!raf && sistemas.size && !document.hidden) { antes = 0; raf = requestAnimationFrame(cuadro); } }
   function parar() { cancelAnimationFrame(raf); raf = 0; }
@@ -103,7 +115,7 @@
         visibles = tramos.filter((t) => t.largo > 1 && t.caja.x1 >= v.x0 && t.caja.x0 <= v.x1 && t.caja.y1 >= v.y0 && t.caja.y0 <= v.y1);
         const densidad = (t) => 0.012 + 0.008 * Math.log10(t.q);
         const total = visibles.reduce((s, t) => s + t.largo * densidad(t), 0);
-        const escala = Math.min(1, MAX_AGUA / (total || 1));
+        const escala = Math.min(1, (MAX_AGUA * calidad) / (total || 1));
         parts = [];
         for (const t of visibles) {
           const n = Math.round(t.largo * densidad(t) * escala + Math.random() * 0.5);
@@ -136,13 +148,30 @@
     return sis;
   }
 
+  // Junta los focos en celdas de pantalla y deja un halo por celda con fuego suficiente.
+  // Con el borrado parcial el brillo se acumula ~6 veces: el alfa de cada cuadro es bajo.
+  const CELDA_HALO_PX = 56, FRP_HALO_MIN = 8;
+  function resplandores(fs) {
+    const celdas = new Map();
+    for (const f of fs) {
+      const k = `${Math.floor(f.p.x / CELDA_HALO_PX)},${Math.floor(f.p.y / CELDA_HALO_PX)}`;
+      const c = celdas.get(k) || { x: 0, y: 0, frp: 0, n: 0 };
+      const w = f.frp + 0.5; // peso: un foco de 0 MW igual cuenta
+      c.x += f.p.x * w; c.y += f.p.y * w; c.w = (c.w || 0) + w; c.frp += f.frp; c.n++;
+      celdas.set(k, c);
+    }
+    return [...celdas.values()].filter((c) => c.frp >= FRP_HALO_MIN || c.n >= 3).map((c) => ({
+      x: c.x / c.w, y: c.y / c.w, r: tope(24 + Math.sqrt(c.frp) * 7, 30, 110),
+      a: tope(0.012 + c.frp / 3000, 0.012, 0.04), fase: azar(0, 6.3) }));
+  }
+
   // ---------- Fuego: chispas que suben de cada foco y repaso de las 48 h
   const COLOR_CHISPA = ["rgba(255,241,194,A)", "rgba(255,179,71,A)", "rgba(255,90,60,A)"];
   function fuego(map, focos, alCambiar = () => {}) {
     montar(map);
     const fs = focos.map(([lat, lon, frp, hora]) => ({ ll: L.latLng(lat, lon), frp, t: Date.parse(hora), p: null }));
     const chispas = [], anillos = [], cometas = [];
-    let repaso = null;
+    let repaso = null, halos = [], reloj = 0;
 
     const soltar = (f, n, fuerza = 1) => {
       for (let i = 0; i < n && chispas.length < MAX_CHISPAS; i++) {
@@ -151,12 +180,30 @@
       }
     };
     const sis = {
-      proyectar() { fs.forEach((f) => { f.p = map.latLngToLayerPoint(f.ll); }); cometas.length = 0; anillos.length = 0; },
+      proyectar() {
+        fs.forEach((f) => { f.p = map.latLngToLayerPoint(f.ll); });
+        cometas.length = 0; anillos.length = 0;
+        halos = resplandores(fs);
+        for (const h of halos) {
+          h.gr = ctx.createRadialGradient(h.x, h.y, 0, h.x, h.y, h.r);
+          h.gr.addColorStop(0, `rgba(255,120,50,${h.a.toFixed(3)})`);
+          h.gr.addColorStop(1, "rgba(255,60,30,0)");
+        }
+      },
       paso(dt, v) {
+        // Resplandor: un halo que respira sobre las zonas con más fuego (antes que las chispas, debajo).
+        reloj += dt;
+        for (const h of halos) {
+          if (h.x < v.x0 - h.r || h.x > v.x1 + h.r || h.y < v.y0 - h.r || h.y > v.y1 + h.r) continue;
+          ctx.globalAlpha = RM ? 1 : 0.75 + 0.25 * Math.sin(reloj * 1.4 + h.fase);
+          ctx.fillStyle = h.gr;
+          ctx.fillRect(h.x - h.r, h.y - h.r, h.r * 2, h.r * 2);
+        }
+        ctx.globalAlpha = 1;
         // Lejos, menos chispas por foco: a escala de país se ven como brasas, no como humo.
         const cerca = tope((map.getZoom() - 5) / 5, 0.25, 1);
         if (repaso) avanzarRepaso();
-        else if (!RM) for (const f of fs) if (dentro(f.p, v) && Math.random() < (0.5 + Math.min(f.frp, 40) / 10) * cerca * dt) soltar(f, 1);
+        else if (!RM) for (const f of fs) if (dentro(f.p, v) && Math.random() < (0.5 + Math.min(f.frp, 40) / 10) * cerca * calidad * dt) soltar(f, 1);
         const rutas = COLOR_CHISPA.map(() => []);
         for (let i = chispas.length - 1; i >= 0; i--) {
           const c = chispas[i];
@@ -258,5 +305,159 @@
     return sis;
   }
 
-  window.VIVO = { agua, fuego, reducido: RM };
+  // ---------- Viento: partículas que siguen la cuadrícula de Open-Meteo (u, v en m/s)
+  const MAX_VIENTO = 1500, PX_POR_MS = 7, AREA_POR_PARTICULA = 650, REJILLA_PX = 24;
+  function viento(map, d) {
+    if (RM) return { quitar() {} };
+    montar(map);
+    const celda = (f, c) => f * d.columnas + c;
+    // Interpolación bilineal entre los cuatro puntos de la cuadrícula que rodean al punto.
+    const muestra = (lat, lon) => {
+      const fx = (lon - d.oeste) / d.paso, fy = (d.norte - lat) / d.paso;
+      if (fx < 0 || fy < 0 || fx >= d.columnas - 1 || fy >= d.filas - 1) return null;
+      const c = Math.floor(fx), f = Math.floor(fy), kx = fx - c, ky = fy - f;
+      const mezcla = (a) => (a[celda(f, c)] * (1 - kx) + a[celda(f, c + 1)] * kx) * (1 - ky)
+        + (a[celda(f + 1, c)] * (1 - kx) + a[celda(f + 1, c + 1)] * kx) * ky;
+      return [mezcla(d.u), mezcla(d.v)];
+    };
+    let parts = [], rej = null;
+    const enRejilla = (x, y) => {
+      const fx = (x - rej.x0) / REJILLA_PX, fy = (y - rej.y0) / REJILLA_PX, c = Math.floor(fx), f = Math.floor(fy);
+      if (c < 0 || f < 0 || c >= rej.cols - 1 || f >= rej.filas - 1) return null;
+      const kx = fx - c, ky = fy - f, i = f * rej.cols + c, j = i + rej.cols;
+      const u = (rej.u[i] * (1 - kx) + rej.u[i + 1] * kx) * (1 - ky) + (rej.u[j] * (1 - kx) + rej.u[j + 1] * kx) * ky;
+      const v = (rej.v[i] * (1 - kx) + rej.v[i + 1] * kx) * (1 - ky) + (rej.v[j] * (1 - kx) + rej.v[j + 1] * kx) * ky;
+      return Number.isNaN(u) ? null : [u, v];
+    };
+    const nacer = (p, v) => { p.x = azar(v.x0, v.x1); p.y = azar(v.y0, v.y1); p.edad = 0; p.max = azar(1.5, 4); return p; };
+    const sis = {
+      proyectar() { parts = []; },
+      repoblar() {
+        const v = vista(), n = Math.min(MAX_VIENTO, ((v.x1 - v.x0) * (v.y1 - v.y0)) / AREA_POR_PARTICULA) * calidad;
+        // El viento de la vista se calcula una vez en una rejilla de pantalla; cada partícula solo la lee.
+        rej = { x0: v.x0, y0: v.y0, cols: Math.ceil((v.x1 - v.x0) / REJILLA_PX) + 2, filas: Math.ceil((v.y1 - v.y0) / REJILLA_PX) + 2 };
+        rej.u = new Float32Array(rej.cols * rej.filas); rej.v = new Float32Array(rej.cols * rej.filas);
+        for (let f = 0; f < rej.filas; f++) for (let c = 0; c < rej.cols; c++) {
+          const ll = map.layerPointToLatLng([rej.x0 + c * REJILLA_PX, rej.y0 + f * REJILLA_PX]), w = muestra(ll.lat, ll.lng);
+          rej.u[f * rej.cols + c] = w ? w[0] : NaN; rej.v[f * rej.cols + c] = w ? w[1] : NaN;
+        }
+        parts = Array.from({ length: Math.round(n) }, () => { const p = nacer({}, v); p.edad = azar(0, p.max); return p; });
+      },
+      paso(dt, v) {
+        const rutas = [new Path2D(), new Path2D(), new Path2D()];
+        for (const p of parts) {
+          p.edad += dt;
+          const w = p.edad < p.max && enRejilla(p.x, p.y);
+          if (!w || !dentro(p, v)) { nacer(p, v); continue; }
+          const x = p.x + w[0] * PX_POR_MS * dt, y = p.y - w[1] * PX_POR_MS * dt, vel = Math.hypot(w[0], w[1]);
+          const ruta = rutas[vel < 3 ? 0 : vel < 7 ? 1 : 2];
+          ruta.moveTo(p.x, p.y); ruta.lineTo(x, y);
+          p.x = x; p.y = y;
+        }
+        ctx.lineCap = "round"; ctx.lineWidth = 1.1;
+        ["rgba(220,230,245,.28)", "rgba(220,235,255,.5)", "rgba(170,230,255,.85)"].forEach((c, i) => { ctx.strokeStyle = c; ctx.stroke(rutas[i]); });
+      },
+      quitar() { sacar(sis); },
+    };
+    sumar(sis);
+    return sis;
+  }
+
+  // ---------- Lluvia: gotas en diagonal sobre los municipios con lluvia pronosticada
+  // zonas: [{ anillo: [[lat, lon], ...], mm }] (el polígono más grande de cada municipio).
+  const MAX_GOTAS = 900, CAIDA_S = 0.35, SALPICA_S = 0.25;
+  function lluvia(map, zonas) {
+    if (RM) return { quitar() {} };
+    montar(map);
+    let zs = [];
+    const gotas = [];
+    const adentro = (x, y, pts) => {
+      let si = false;
+      for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+        const a = pts[i], b = pts[j];
+        if ((a.y > y) !== (b.y > y) && x < ((b.x - a.x) * (y - a.y)) / (b.y - a.y) + a.x) si = !si;
+      }
+      return si;
+    };
+    const sis = {
+      proyectar() {
+        gotas.length = 0;
+        zs = zonas.map((z) => {
+          const pts = z.anillo.map((ll) => map.latLngToLayerPoint(ll));
+          const xs = pts.map((p) => p.x), ys = pts.map((p) => p.y);
+          const caja = { x0: Math.min(...xs), y0: Math.min(...ys), x1: Math.max(...xs), y1: Math.max(...ys) };
+          // Gotas por segundo: crece con la lluvia y con el tamaño del municipio en pantalla.
+          return { pts, caja, ritmo: Math.min(60, (z.mm * 0.08 * (caja.x1 - caja.x0) * (caja.y1 - caja.y0)) / 1000) };
+        });
+      },
+      paso(dt, v) {
+        for (const z of zs) {
+          const c = z.caja;
+          if (c.x1 < v.x0 || c.x0 > v.x1 || c.y1 < v.y0 || c.y0 > v.y1) continue;
+          let n = z.ritmo * calidad * dt;
+          while (n > 0 && gotas.length < MAX_GOTAS) {
+            if (Math.random() < n) {
+              const x = azar(c.x0, c.x1), y = azar(c.y0, c.y1);
+              if (adentro(x, y, z.pts)) gotas.push({ x, y, edad: 0 });
+            }
+            n -= 1;
+          }
+        }
+        const caen = new Path2D(), salpican = new Path2D();
+        for (let i = gotas.length - 1; i >= 0; i--) {
+          const g = gotas[i];
+          g.edad += dt;
+          if (g.edad > CAIDA_S + SALPICA_S) { gotas.splice(i, 1); continue; }
+          if (g.edad < CAIDA_S) {
+            const k = 1 - g.edad / CAIDA_S, x = g.x - 9 * k, y = g.y - 26 * k; // cae en diagonal hasta su punto
+            caen.moveTo(x - 2, y - 6); caen.lineTo(x, y);
+          } else {
+            const r = 1 + ((g.edad - CAIDA_S) / SALPICA_S) * 4;
+            salpican.moveTo(g.x + r, g.y); salpican.ellipse(g.x, g.y, r, r * 0.45, 0, 0, 6.283);
+          }
+        }
+        ctx.lineCap = "round"; ctx.lineWidth = 1.2;
+        ctx.strokeStyle = "rgba(170,215,255,.8)"; ctx.stroke(caen);
+        ctx.lineWidth = 0.8; ctx.strokeStyle = "rgba(170,215,255,.45)"; ctx.stroke(salpican);
+      },
+      quitar() { sacar(sis); },
+    };
+    sumar(sis);
+    return sis;
+  }
+
+  // ---------- Entrada de cine: la cámara baja desde el espacio mientras la frontera se traza con luz
+  // Solo en una visita sin vista compartida (#v=…), con la pestaña visible y sin «reducir movimiento».
+  // Cualquier toque, rueda o tecla la salta.
+  const ENTRADA_S = 3.2, ZOOM_ESPACIO = 3;
+  function entrada(map, destino, zoom, trazos = []) {
+    if (RM || document.hidden || /(^|[#&])v=/.test(location.hash)) return;
+    const minimo = map.getMinZoom();
+    map.setMinZoom(ZOOM_ESPACIO);
+    map.setView(destino, ZOOM_ESPACIO, { animate: false });
+    const caminos = trazos.map((t) => t.getElement?.()).filter(Boolean);
+    caminos.forEach((c) => {
+      const largo = c.getTotalLength();
+      Object.assign(c.style, { transition: "none", strokeDasharray: largo, strokeDashoffset: largo });
+      c.getBoundingClientRect(); // fija el estado inicial antes de animar
+      Object.assign(c.style, { transition: `stroke-dashoffset ${ENTRADA_S * 0.9}s cubic-bezier(.4,0,.2,1) .3s`, strokeDashoffset: 0 });
+    });
+    const EVENTOS = ["pointerdown", "wheel", "keydown", "touchstart"];
+    let listo = false;
+    const fin = () => {
+      if (listo) return;
+      listo = true;
+      EVENTOS.forEach((e) => removeEventListener(e, saltar, true));
+      caminos.forEach((c) => Object.assign(c.style, { transition: "", strokeDasharray: "", strokeDashoffset: "" }));
+      map.setMinZoom(minimo);
+    };
+    const saltar = () => { if (listo) return; map.stop(); map.setView(destino, zoom, { animate: false }); fin(); };
+    EVENTOS.forEach((e) => addEventListener(e, saltar, { capture: true, once: true }));
+    map.once("zoomend", () => setTimeout(fin, 50));
+    map.flyTo(destino, zoom, { duration: ENTRADA_S, easeLinearity: 0.15 });
+    // Red de seguridad: si el navegador frena la animación (pestaña en segundo plano), se llega igual.
+    setTimeout(saltar, (ENTRADA_S + 2) * 1000);
+  }
+
+  window.VIVO = { agua, fuego, viento, lluvia, entrada, reducido: RM };
 })();
