@@ -34,14 +34,23 @@ ESPERAS_S = [15, 45, 120]
 REINTENTABLES = {429, 500, 502, 503, 504}
 
 
-def pedir(puntos):
+def cuadricula():
+    """Puntos de norte a sur y de oeste a este, como una imagen."""
+    columnas = round((ESTE - OESTE) / PASO) + 1
+    filas = round((NORTE - SUR) / PASO) + 1
+    puntos = [(NORTE - f * PASO, OESTE + c * PASO) for f in range(filas) for c in range(columnas)]
+    return columnas, filas, puntos
+
+
+def pedir(puntos, url=URL, extra=None):
     params = {
         "latitude": ",".join(f"{la:.2f}" for la, _ in puntos),
         "longitude": ",".join(f"{lo:.2f}" for _, lo in puntos),
         "current": "wind_speed_10m,wind_direction_10m",
         "wind_speed_unit": "ms", "timezone": "UTC",
+        **(extra or {}),
     }
-    req = urllib.request.Request(f"{URL}?{urllib.parse.urlencode(params)}", headers=AGENTE)
+    req = urllib.request.Request(f"{url}?{urllib.parse.urlencode(params)}", headers=AGENTE)
     for intento, espera in enumerate(ESPERAS_S + [None], 1):
         try:
             with urllib.request.urlopen(req, timeout=60) as r:
@@ -63,10 +72,7 @@ def pedir(puntos):
 
 
 def main() -> int:
-    columnas = round((ESTE - OESTE) / PASO) + 1
-    filas = round((NORTE - SUR) / PASO) + 1
-    # De norte a sur y de oeste a este, como una imagen.
-    puntos = [(NORTE - f * PASO, OESTE + c * PASO) for f in range(filas) for c in range(columnas)]
+    columnas, filas, puntos = cuadricula()
     u, v, hora = [], [], None
     try:
         for i in range(0, len(puntos), POR_PEDIDO):

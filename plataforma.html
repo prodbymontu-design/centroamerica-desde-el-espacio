@@ -254,10 +254,12 @@ async function fetchJSON(url, opts={}){
     throw e;
   }finally{clearTimeout(t);}
 }
+// Horas antes de considerar vieja cada copia que deja la tarea de GitHub Actions.
+const NHC_MAX_H=12;    // el NHC se copia cada hora
+const FOCOS_MAX_H=12;  // los focos cada 3 h; más vieja que esto, se usa la imagen de GIBS
+const VIENTO_MAX_H=12; // el viento cada 3 h
+const OLAS_MAX_H=18;   // el oleaje cada 6 h
 // Lee primero el archivo propio en data/ (lo dejará la tarea de GitHub Actions) y si no existe, la fuente directa.
-const NHC_MAX_H=12;
-const FOCOS_MAX_H=12;
-const VIENTO_MAX_H=12; // la tarea copia el viento cada 3 h // la tarea copia los focos cada 3 h; más vieja que esto, se usa la imagen de GIBS // horas antes de considerar vieja la copia del NHC
 async function fetchOwnFirst(local, remote, opts={}){
   try{ return {data:await fetchJSON(local,{...opts,cache:"no-cache"}),origin:"archivo del sitio"}; }
   catch{ return {data:await fetchJSON(remote,opts),origin:"fuente directa"}; }
@@ -495,6 +497,29 @@ const LAYERS=[
       let sis=null; g.on("add",()=>{ sis=VIVO.viento(map,d); }); g.on("remove",()=>{ sis?.quitar(); sis=null; });
     }
     setStatus(id,edadH>VIENTO_MAX_H?"warn":"ok",`Máximo en la región: ${kmh} km/h (modelo, ${esc(fmtDate(new Date(d.hora_utc+"Z")))}).${edadH>VIENTO_MAX_H?" La copia tiene más de 12 h.":""}`);
+    return g;
+  }},
+ {id:"waves",group:"Riesgos",name:"Oleaje",kind:"Pronóstico",
+  src:'<a href="https://open-meteo.com/en/docs/marine-weather-api">Open-Meteo Marine</a>, cuadrícula de 0,5° copiada cada 6 h',lic:"CC BY 4.0; API gratuita solo para uso no comercial",lim:"Oleaje medio del modelo en mar abierto, cada 0,5° (unos 55 km). Cerca de la costa, en bahías y dentro del Golfo de Fonseca es menos preciso. No sirve para navegar.",
+  note:"Frentes de ola que avanzan hacia donde van las olas; más largos y claros con olas más altas.",
+  async make(id){
+    const d=await fetchJSON("data/olas.json",{cache:"no-cache"});
+    const n=d?.columnas*d?.filas;
+    if(!["altura","u","v","periodo"].every(k=>Array.isArray(d?.[k])&&d[k].length===n)) throw new Error("la copia del oleaje no tiene la forma esperada");
+    const edadH=(Date.now()-Date.parse(d.copiado_utc))/36e5, g=L.layerGroup();
+    // Caribe: al norte de 14,5° o al este de -84,5° (costa caribe de Nicaragua); el resto, Pacífico.
+    const maximo={Pacífico:0,Caribe:0};
+    d.altura.forEach((h,i)=>{ if(h==null) return; const lat=d.norte-Math.floor(i/d.columnas)*d.paso, lon=d.oeste+(i%d.columnas)*d.paso;
+      const mar=lat>=14.5||lon>=-84.5?"Caribe":"Pacífico"; maximo[mar]=Math.max(maximo[mar],h); });
+    if(VIVO.reducido){
+      for(let f=0;f<d.filas;f+=2) for(let c=0;c<d.columnas;c+=2){ const i=f*d.columnas+c; if(d.altura[i]==null) continue;
+        const deg=Math.atan2(d.u[i],d.v[i])*180/Math.PI;
+        L.marker([d.norte-f*d.paso,d.oeste+c*d.paso],{icon:L.divIcon({className:"",iconSize:[18,18],html:`<span class="flecha-viento" style="transform:rotate(${deg.toFixed(0)}deg)">↑</span>`}),keyboard:false,interactive:false}).addTo(g); }
+    } else {
+      let sis=null; g.on("add",()=>{ sis=VIVO.olas(map,d); }); g.on("remove",()=>{ sis?.quitar(); sis=null; });
+    }
+    const m=x=>x.toFixed(1).replace(".",",");
+    setStatus(id,edadH>OLAS_MAX_H?"warn":"ok",`Ola más alta: Pacífico ${m(maximo.Pacífico)} m, Caribe ${m(maximo.Caribe)} m (modelo, ${esc(fmtDate(new Date(d.hora_utc+"Z")))}).${edadH>OLAS_MAX_H?" La copia tiene más de 18 h.":""}`);
     return g;
   }},
  {id:"rivers",group:"Riesgos",name:"Caudal de ríos",kind:"Calculado",
@@ -742,6 +767,7 @@ const LEGENDS={
   meteo:{dyn:()=>({rain:steps([["#9FD3FF","< 5 mm"],["#4FA3FF","5–19"],["#2E6BFF","20–49"],["#B84DFF","50 o más"]])+`<small>La lluvia cae sobre cada municipio con 5 mm o más pronosticados para hoy; más densa donde llueve más.</small>`,
                    heat:steps([["#FFE08A","< 30 °C"],["#F5A623","30–34"],["#FF7A45","35–39"],["#FF4D4D","40 o más"]]),
                    uv:steps([["#7BD88F","0–2 bajo"],["#F5E35A","3–5"],["#F5A623","6–7"],["#FF5A4D","8–10"],["#C27BFF","11+ extremo"]])}[meteoVar])},
+  waves:{html:steps([["rgba(120,200,230,.6)","Menos de 1 m"],["#96E1F5","1–2 m"],["#D7F8FF","Más de 2 m"]])+`<small>Cada frente avanza hacia donde van las olas; más largo y claro con olas más altas.</small>`},
   wind:{html:steps([["rgba(220,230,245,.6)","Menos de 11 km/h"],["#DCEBFF","11–25 km/h"],["#AAE6FF","Más de 25 km/h"]])+`<small>Cada estela sigue la dirección del viento; más rápida y más clara con más viento.</small>`},
   rivers:{html:steps([["#7FB0F0","Caudal de hoy en m³/s. Toca para ver la tendencia"]])+`<small>Las líneas son los cauces con 15 m³/s o más de caudal medio (HydroSHEDS); el agua corre río abajo. Va más rápido y más clara en el río cuyo punto del modelo lleva hoy más agua que su promedio de dos semanas; los ríos sin punto corren a ritmo normal.</small>`},
   storms:{html:steps([["#FF4D4D","Ciclón activo según el NHC"]])},
@@ -786,7 +812,7 @@ toggle=async function(id,on){
 function declutter(){
   hiddenNums=0;
   [...NUM_LAYERS,"rivers"].forEach(id=>{ const lyr=REG[id].layer; if(!lyr||!map.hasLayer(lyr)) return; const kept=[];
-    lyr.eachLayer(m=>{ const el=m.getElement?.(); if(!el||!m.getLatLng) return; // los cauces son líneas, no etiquetas const p=map.latLngToContainerPoint(m.getLatLng());
+    lyr.eachLayer(m=>{ const el=m.getElement?.(); if(!el||!m.getLatLng) return; /* los cauces son líneas, no etiquetas */ const p=map.latLngToContainerPoint(m.getLatLng());
       const choca=kept.some(q=>Math.abs(q.x-p.x)<58&&Math.abs(q.y-p.y)<24);
       el.style.display=choca?"none":""; if(choca) hiddenNums++; else kept.push(p); });
   });

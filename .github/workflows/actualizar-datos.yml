@@ -1,6 +1,7 @@
 # Copia a data/ los datos que el navegador no puede leer directo (sin claves):
 #   - Ciclones del NHC, cada hora.
-#   - Elementos orbitales de la Estación Espacial y de los satélites más brillantes (CelesTrak), cada 6 horas.
+#   - Elementos orbitales de la Estación Espacial y de los satélites más brillantes (CelesTrak)
+#     y oleaje de Open-Meteo Marine, cada 6 horas.
 #   - Focos de calor de NASA FIRMS (VIIRS, sin clave) y viento de Open-Meteo, cada 3 horas.
 #   - Hospitales y escuelas de OpenStreetMap, los lunes.
 # También se puede lanzar a mano: pestaña Actions → "Actualizar datos" → Run workflow.
@@ -10,7 +11,7 @@ name: Actualizar datos
 on:
   schedule:
     - cron: "17 * * * *"    # NHC
-    - cron: "41 */6 * * *"  # TLE de la EEI
+    - cron: "41 */6 * * *"  # TLE de la EEI y oleaje
     - cron: "52 */3 * * *"  # Focos de calor FIRMS y viento
     - cron: "23 7 * * 1"    # OSM (lunes 07:23 UTC)
   workflow_dispatch:
@@ -18,7 +19,7 @@ on:
       que:
         description: "Qué actualizar"
         type: choice
-        options: [todo, nhc, tle, focos, viento, osm]
+        options: [todo, nhc, tle, focos, viento, olas, osm]
         default: todo
 
 permissions:
@@ -67,6 +68,11 @@ jobs:
         if: steps.plan.outputs.que == 'focos' || steps.plan.outputs.que == 'viento' || steps.plan.outputs.que == 'todo'
         continue-on-error: true
         run: python3 actualizar_viento.py
+
+      - name: Oleaje en cuadrícula (Open-Meteo Marine)
+        if: steps.plan.outputs.que == 'tle' || steps.plan.outputs.que == 'olas' || steps.plan.outputs.que == 'todo'
+        continue-on-error: true
+        run: python3 actualizar_olas.py
 
       - name: Hospitales y escuelas (OpenStreetMap)
         if: steps.plan.outputs.que == 'osm' || steps.plan.outputs.que == 'todo'

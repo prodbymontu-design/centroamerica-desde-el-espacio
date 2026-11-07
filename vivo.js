@@ -115,7 +115,7 @@
         visibles = tramos.filter((t) => t.largo > 1 && t.caja.x1 >= v.x0 && t.caja.x0 <= v.x1 && t.caja.y1 >= v.y0 && t.caja.y0 <= v.y1);
         const densidad = (t) => 0.012 + 0.008 * Math.log10(t.q);
         const total = visibles.reduce((s, t) => s + t.largo * densidad(t), 0);
-        const escala = Math.min(1, (MAX_AGUA * calidad) / (total || 1));
+        const escala = Math.min(1, MAX_AGUA / (total || 1)) * calidad; // la calidad baja siempre, haya pocos o muchos ríos a la vista
         parts = [];
         for (const t of visibles) {
           const n = Math.round(t.largo * densidad(t) * escala + Math.random() * 0.5);
@@ -305,49 +305,65 @@
     return sis;
   }
 
-  // ---------- Viento: partículas que siguen la cuadrícula de Open-Meteo (u, v en m/s)
-  const MAX_VIENTO = 1500, PX_POR_MS = 7, AREA_POR_PARTICULA = 650, REJILLA_PX = 24;
-  function viento(map, d) {
-    if (RM) return { quitar() {} };
-    montar(map);
-    const celda = (f, c) => f * d.columnas + c;
-    // Interpolación bilineal entre los cuatro puntos de la cuadrícula que rodean al punto.
-    const muestra = (lat, lon) => {
+  // ---------- Rejilla de pantalla: los datos de la cuadrícula se interpolan una vez por vista en
+  // puntos cada REJILLA_PX; cada partícula solo lee la rejilla (mucho más barato que interpolar lat/lon).
+  const REJILLA_PX = 24;
+  function hacerRejilla(map, v, muestra, capas) {
+    const rej = { x0: v.x0, y0: v.y0, cols: Math.ceil((v.x1 - v.x0) / REJILLA_PX) + 2, filas: Math.ceil((v.y1 - v.y0) / REJILLA_PX) + 2 };
+    rej.capas = Array.from({ length: capas }, () => new Float32Array(rej.cols * rej.filas));
+    rej.w = new Float64Array(capas);
+    for (let f = 0; f < rej.filas; f++) for (let c = 0; c < rej.cols; c++) {
+      const ll = map.layerPointToLatLng([rej.x0 + c * REJILLA_PX, rej.y0 + f * REJILLA_PX]), w = muestra(ll.lat, ll.lng);
+      rej.capas.forEach((a, k) => { a[f * rej.cols + c] = w ? w[k] : NaN; });
+    }
+    return rej;
+  }
+  // Escribe en rej.w (se reusa: sin crear arreglos en cada cuadro) y lo devuelve; null fuera o sin dato.
+  function leerRejilla(rej, x, y) {
+    const fx = (x - rej.x0) / REJILLA_PX, fy = (y - rej.y0) / REJILLA_PX, c = Math.floor(fx), f = Math.floor(fy);
+    if (c < 0 || f < 0 || c >= rej.cols - 1 || f >= rej.filas - 1) return null;
+    const kx = fx - c, ky = fy - f, i = f * rej.cols + c, j = i + rej.cols;
+    for (let k = 0; k < rej.capas.length; k++) {
+      const a = rej.capas[k];
+      rej.w[k] = (a[i] * (1 - kx) + a[i + 1] * kx) * (1 - ky) + (a[j] * (1 - kx) + a[j + 1] * kx) * ky;
+    }
+    return Number.isNaN(rej.w[0]) ? null : rej.w;
+  }
+  // Interpolación bilineal en la cuadrícula de Open-Meteo (de norte a sur y de oeste a este).
+  // Las celdas vacías (tierra, en el oleaje) no cuentan; si pesan más de la mitad, no hay dato.
+  function interpolador(d, capas) {
+    return (lat, lon) => {
       const fx = (lon - d.oeste) / d.paso, fy = (d.norte - lat) / d.paso;
       if (fx < 0 || fy < 0 || fx >= d.columnas - 1 || fy >= d.filas - 1) return null;
       const c = Math.floor(fx), f = Math.floor(fy), kx = fx - c, ky = fy - f;
-      const mezcla = (a) => (a[celda(f, c)] * (1 - kx) + a[celda(f, c + 1)] * kx) * (1 - ky)
-        + (a[celda(f + 1, c)] * (1 - kx) + a[celda(f + 1, c + 1)] * kx) * ky;
-      return [mezcla(d.u), mezcla(d.v)];
+      const esquinas = [[f, c, (1 - kx) * (1 - ky)], [f, c + 1, kx * (1 - ky)], [f + 1, c, (1 - kx) * ky], [f + 1, c + 1, kx * ky]]
+        .map(([ff, cc, peso]) => [ff * d.columnas + cc, peso]).filter(([i]) => capas[0][i] != null);
+      const total = esquinas.reduce((s, [, peso]) => s + peso, 0);
+      if (total < 0.5) return null;
+      return capas.map((a) => esquinas.reduce((s, [i, peso]) => s + a[i] * peso, 0) / total);
     };
+  }
+
+  // ---------- Viento: partículas que siguen la cuadrícula de Open-Meteo (u, v en m/s)
+  const MAX_VIENTO = 1500, PX_POR_MS = 7, AREA_POR_PARTICULA = 650;
+  function viento(map, d) {
+    if (RM) return { quitar() {} };
+    montar(map);
+    const muestra = interpolador(d, [d.u, d.v]);
     let parts = [], rej = null;
-    const enRejilla = (x, y) => {
-      const fx = (x - rej.x0) / REJILLA_PX, fy = (y - rej.y0) / REJILLA_PX, c = Math.floor(fx), f = Math.floor(fy);
-      if (c < 0 || f < 0 || c >= rej.cols - 1 || f >= rej.filas - 1) return null;
-      const kx = fx - c, ky = fy - f, i = f * rej.cols + c, j = i + rej.cols;
-      const u = (rej.u[i] * (1 - kx) + rej.u[i + 1] * kx) * (1 - ky) + (rej.u[j] * (1 - kx) + rej.u[j + 1] * kx) * ky;
-      const v = (rej.v[i] * (1 - kx) + rej.v[i + 1] * kx) * (1 - ky) + (rej.v[j] * (1 - kx) + rej.v[j + 1] * kx) * ky;
-      return Number.isNaN(u) ? null : [u, v];
-    };
     const nacer = (p, v) => { p.x = azar(v.x0, v.x1); p.y = azar(v.y0, v.y1); p.edad = 0; p.max = azar(1.5, 4); return p; };
     const sis = {
       proyectar() { parts = []; },
       repoblar() {
         const v = vista(), n = Math.min(MAX_VIENTO, ((v.x1 - v.x0) * (v.y1 - v.y0)) / AREA_POR_PARTICULA) * calidad;
-        // El viento de la vista se calcula una vez en una rejilla de pantalla; cada partícula solo la lee.
-        rej = { x0: v.x0, y0: v.y0, cols: Math.ceil((v.x1 - v.x0) / REJILLA_PX) + 2, filas: Math.ceil((v.y1 - v.y0) / REJILLA_PX) + 2 };
-        rej.u = new Float32Array(rej.cols * rej.filas); rej.v = new Float32Array(rej.cols * rej.filas);
-        for (let f = 0; f < rej.filas; f++) for (let c = 0; c < rej.cols; c++) {
-          const ll = map.layerPointToLatLng([rej.x0 + c * REJILLA_PX, rej.y0 + f * REJILLA_PX]), w = muestra(ll.lat, ll.lng);
-          rej.u[f * rej.cols + c] = w ? w[0] : NaN; rej.v[f * rej.cols + c] = w ? w[1] : NaN;
-        }
+        rej = hacerRejilla(map, v, muestra, 2);
         parts = Array.from({ length: Math.round(n) }, () => { const p = nacer({}, v); p.edad = azar(0, p.max); return p; });
       },
       paso(dt, v) {
         const rutas = [new Path2D(), new Path2D(), new Path2D()];
         for (const p of parts) {
           p.edad += dt;
-          const w = p.edad < p.max && enRejilla(p.x, p.y);
+          const w = p.edad < p.max && leerRejilla(rej, p.x, p.y);
           if (!w || !dentro(p, v)) { nacer(p, v); continue; }
           const x = p.x + w[0] * PX_POR_MS * dt, y = p.y - w[1] * PX_POR_MS * dt, vel = Math.hypot(w[0], w[1]);
           const ruta = rutas[vel < 3 ? 0 : vel < 7 ? 1 : 2];
@@ -356,6 +372,57 @@
         }
         ctx.lineCap = "round"; ctx.lineWidth = 1.1;
         ["rgba(220,230,245,.28)", "rgba(220,235,255,.5)", "rgba(170,230,255,.85)"].forEach((c, i) => { ctx.strokeStyle = c; ctx.stroke(rutas[i]); });
+      },
+      quitar() { sacar(sis); },
+    };
+    sumar(sis);
+    return sis;
+  }
+
+  // ---------- Oleaje: frentes de ola (arcos) que avanzan en la dirección de las olas
+  // d.u, d.v: vector unitario hacia donde van; d.altura en m; d.periodo en s. null en tierra.
+  // Más alta la ola, más largo y claro el frente; más largo el periodo, más rápido avanza.
+  const MAX_OLAS = 500, AREA_POR_OLA = 2200, OLA_ALTA_M = 2, OLA_MEDIA_M = 1;
+  function olas(map, d) {
+    if (RM) return { quitar() {} };
+    montar(map);
+    const muestra = interpolador(d, [d.altura, d.u, d.v, d.periodo.map((t, i) => t ?? (d.altura[i] == null ? null : 8))]);
+    let crestas = [], rej = null;
+    const nacer = (p, v) => {
+      for (let intento = 0; intento < 6; intento++) {
+        p.x = azar(v.x0, v.x1); p.y = azar(v.y0, v.y1);
+        if (leerRejilla(rej, p.x, p.y)) break;
+      }
+      p.edad = 0; p.max = azar(2.5, 5); return p;
+    };
+    const sis = {
+      proyectar() { crestas = []; },
+      repoblar() {
+        const v = vista();
+        rej = hacerRejilla(map, v, muestra, 4);
+        // Solo cuenta el mar a la vista: con poca costa en pantalla, pocas olas.
+        const mar = rej.capas[0].reduce((s, h) => s + (Number.isNaN(h) ? 0 : 1), 0) / rej.capas[0].length;
+        const n = Math.min(MAX_OLAS, (mar * (v.x1 - v.x0) * (v.y1 - v.y0)) / AREA_POR_OLA) * calidad;
+        crestas = Array.from({ length: Math.round(n) }, () => { const p = nacer({}, v); p.edad = azar(0, p.max); return p; });
+      },
+      paso(dt, v) {
+        const rutas = [new Path2D(), new Path2D(), new Path2D()];
+        for (const p of crestas) {
+          p.edad += dt;
+          const w = p.edad < p.max && leerRejilla(rej, p.x, p.y);
+          if (!w || !dentro(p, v)) { nacer(p, v); continue; }
+          const h = w[0], u = w[1], vv = w[2], vel = 2 + w[3] * 0.9;
+          p.x += u * vel * dt; p.y -= vv * vel * dt;
+          // Sale y se apaga suave: el frente crece hasta la mitad de su vida y luego se encoge.
+          const vida = Math.sin((Math.PI * p.edad) / p.max), largo = (6 + h * 9) * vida;
+          // Normal al avance (u, -vv en pantalla); u y vv ya vienen casi unitarios.
+          const m = Math.hypot(u, vv) || 1, nx = vv / m, ny = u / m;
+          const ruta = rutas[h >= OLA_ALTA_M ? 2 : h >= OLA_MEDIA_M ? 1 : 0];
+          ruta.moveTo(p.x - nx * largo, p.y - ny * largo);
+          ruta.quadraticCurveTo(p.x + ny * largo * 0.5, p.y - nx * largo * 0.5, p.x + nx * largo, p.y + ny * largo);
+        }
+        ctx.lineCap = "round"; ctx.lineWidth = 1.4;
+        ["rgba(120,200,230,.3)", "rgba(150,225,245,.5)", "rgba(215,248,255,.8)"].forEach((c, i) => { ctx.strokeStyle = c; ctx.stroke(rutas[i]); });
       },
       quitar() { sacar(sis); },
     };
@@ -459,5 +526,6 @@
     setTimeout(saltar, (ENTRADA_S + 2) * 1000);
   }
 
-  window.VIVO = { agua, fuego, viento, lluvia, entrada, reducido: RM };
+  // calidad y costoMs: solo lectura, para comprobar el ajuste automático desde la consola.
+  window.VIVO = { agua, fuego, viento, olas, lluvia, entrada, reducido: RM, get calidad() { return calidad; }, get costoMs() { return costoMedio; } };
 })();

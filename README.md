@@ -280,6 +280,14 @@ geoBoundaries trae los nombres sin tildes y con erratas («Roatan», «Ahuachpan
   - **Calidad adaptable**: si dibujar un cuadro tarda más de 8 ms en promedio, baja la cantidad de partículas (hasta 30 %). En una Mac, con todo encendido: 1,5 ms de mediana por cuadro.
 - **Zoom**: el dibujo vectorial cubre una pantalla extra por lado (`L.svg({padding:1})`), así al alejar no se ven los bordes de la máscara oscura; las animaciones se pausan durante el zoom y se apagan con «reducir movimiento».
 
+## 27. Oleaje animado y recorrido «En vivo ahora» (7 nov 2026)
+
+**Oleaje.** `actualizar_olas.py` guarda en `data/olas.json` la altura, la dirección y el periodo de las olas de Open-Meteo Marine (CC BY 4.0) en la misma cuadrícula de 0,5° que el viento; en tierra quedan en null. Lo corre la tarea «Actualizar datos» cada 6 h (con los TLE), unas 1100 consultas al día: con lluvia (2300) y viento (2200) suman ~5600 de las 10 000 gratuitas. La capa «Oleaje» (grupo Riesgos) dibuja frentes de ola que avanzan hacia donde van las olas: más largos y claros con olas más altas, más rápidos con periodo largo. Cerca de la costa y dentro del Golfo de Fonseca el modelo es menos preciso; no sirve para navegar. Con «reducir movimiento», flechas quietas.
+
+**Recorrido.** El botón «Guía» ahora ofrece dos recorridos: «Lo que ve el satélite» (los 10 pasos de siempre) y «En vivo ahora» (6 escenas: apagón de Eta 2020 como ejemplo, focos de 48 h con su repaso, ríos, lluvia, viento y oleaje). «En vivo ahora» avanza solo cada 16 s y vuelve a empezar al final, para proyectarlo; «Pausar», «Anterior» y «Siguiente» siguen a mano. Solo apaga las capas que encendió él.
+
+**Arreglos.** El filtro que oculta números encimados tenía una línea anulada por un comentario y fallaba al mover el mapa (podía frenar las animaciones). Los ríos ahora sí bajan partículas cuando la calidad adaptable baja. El enlace de la vista se actualiza al cambiar capas desde el recorrido o desde un enlace pegado. El modo sin conexión guarda también viento, oleaje, NHC y TLE.
+
 ## Verificar antes de presentar
 
 - Las capas de NASA GIBS (`VIIRS_Black_Marble`, `VIIRS_CityLights_2012`, `VIIRS_SNPP_DayNightBand_ENCC`) y los IDs de Earth Engine pueden cambiar. Si una imagen no aparece, revisa el nombre de la capa en https://nasa-gibs.github.io/gibs-api-docs/

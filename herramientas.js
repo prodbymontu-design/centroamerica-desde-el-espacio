@@ -180,6 +180,8 @@
     .calor-panel .ciudades button:disabled{opacity:.4;cursor:default}
     .calor-panel .ciudades button[aria-pressed="true"]{color:var(--sobre-noche);text-decoration-color:var(--sodio)}
     .calor-panel .ciudades button:focus-visible{outline:3px solid var(--sodio);outline-offset:2px}
+    .rec-barra{height:3px;margin-top:10px;background:#262D36;border-radius:2px;overflow:hidden}
+    .rec-barra i{display:block;height:100%;width:0;background:var(--sodio)}
     .calor-panel ul{list-style:none;display:flex;flex-wrap:wrap;gap:4px 16px;padding:0;margin:6px 0 0;color:var(--sobre-noche-tenue)}
     .calor-panel table{border-collapse:collapse;margin-top:10px}
     .calor-panel td,.calor-panel th{padding:3px 14px 3px 0;text-align:left;font-weight:400;color:var(--sobre-noche-tenue)}
@@ -388,7 +390,7 @@
   const capasActivas = () => Object.keys(REG).filter((id) => $("chk-" + id)?.checked);
   function escribirHash() {
     const c = map.getCenter();
-    const h = `#v=${c.lat.toFixed(4)},${c.lng.toFixed(4)},${map.getZoom()}&c=${capasActivas().join(",")}`;
+    const h = `#v=${c.lat.toFixed(4)},${c.lng.toFixed(4)},${+map.getZoom().toFixed(2)}&c=${capasActivas().join(",")}`;
     history.replaceState(null, "", h);
   }
   function leerHash() {
@@ -400,7 +402,7 @@
     const quiero = new Set(q.get("c").split(",").filter((id) => REG[id]));
     for (const id of Object.keys(REG)) {
       const chk = $("chk-" + id);
-      if (chk && chk.checked !== quiero.has(id)) { chk.checked = quiero.has(id); chk.dispatchEvent(new Event("change")); }
+      if (chk && chk.checked !== quiero.has(id)) { chk.checked = quiero.has(id); chk.dispatchEvent(new Event("change", { bubbles: true })); }
     }
   }
   leerHash();
@@ -1233,8 +1235,11 @@
   };
 
   // ================= Recorrido guiado (modo historia) =================
-  // Cada paso apaga la herramienta anterior, enciende la suya y deja que su texto muestre las cifras.
-  const RECORRIDO = [
+  // Dos recorridos: «Lo que ve el satélite» enciende herramientas (b); «En vivo ahora» enciende capas
+  // del mapa (capas) y vuela a su encuadre (vista). Con «Avanzar solo», cada escena dura ESCENA_S y al
+  // final vuelve a empezar: sirve para proyectarlo sin tocar nada.
+  const ESCENA_S = 16, ESPERA_DATOS_MS = 1500, ESPERA_FUEGO_MS = 2500;
+  const SATELITE = [
     { b: "t-noche", t: "La noche desde el espacio", x: "Desde 2014, Honduras y El Salvador encendieron miles de kilómetros cuadrados de luz. Pulsa «Reproducir los años» y mira crecer las ciudades." },
     { b: "t-bosque", t: "El bosque que se pierde", x: "En La Mosquitia, el satélite confirma cada semana dónde desaparece la vegetación, también dentro de la Biosfera del Río Plátano." },
     { b: "t-altura", t: "El bosque que queda", x: "Un láser en la Estación Espacial midió la altura de los árboles. En Celaque, dentro del parque hay cuatro veces más bosque alto que afuera.", luego: () => panelAltura.querySelector('[data-z="celaque"]')?.click() },
@@ -1246,31 +1251,76 @@
     { b: "t-fallas", t: "La tierra que se mueve", x: "Fallas activas, volcanes y, si enciendes los sismos, un siglo de terremotos: todo en un solo mapa. Esto no es un sistema de alerta; para eso están COPECO y Protección Civil." },
     { b: "t-expuestos", t: "Del satélite a la decisión", x: "Cruzando el pronóstico de lluvia de los próximos días con dónde vive la gente, se ve en segundos cuántas personas hay bajo lluvia fuerte en cada departamento. Mueve el umbral: qué cuenta como «fuerte» lo decide COPECO, no el mapa." },
   ];
-  let pasoR = -1;
+  const EN_VIVO = [
+    { b: "t-apagon", t: "Cuando se va la luz", x: "Ejemplo con la tormenta Eta (2020): el satélite midió cuánta luz perdió cada municipio de noche. Rojo, varias noches por debajo de lo normal. Tras un desastre nuevo, el reporte se genera en unos días." },
+    { capas: ["fires"], vista: [14.6, -86.6, 7], t: "El fuego de las últimas 48 horas", x: "Cada llama es un foco de calor detectado por los satélites VIIRS de la NASA. Ahora se repasa cómo apareció hora por hora.", luego: () => document.querySelector(".repaso-ctl button")?.click(), espera: ESPERA_FUEGO_MS },
+    { capas: ["rivers"], vista: [15.0, -87.4, 7.5], t: "Los ríos que bajan al mar", x: "El agua corre río abajo por los cauces principales. Corre más rápido donde el pronóstico de GloFAS da más caudal que su promedio." },
+    { capas: ["meteo"], vista: [14.3, -87.6, 7], t: "La lluvia de hoy", x: "Cae lluvia sobre cada municipio con 5 mm o más pronosticados para hoy; más densa donde llueve más. Es pronóstico de modelo, no medición." },
+    { capas: ["wind"], vista: [14.6, -87.2, 6.5], t: "El viento ahora", x: "Cada estela sigue la dirección y la fuerza del viento a 10 m de altura, copiado cada 3 horas de Open-Meteo." },
+    { capas: ["waves"], vista: [14.4, -87.2, 6.5], t: "Las olas que llegan a la costa", x: "Frentes de ola que avanzan hacia el Golfo de Fonseca y la costa del Caribe; más largos y claros donde las olas son más altas." },
+  ];
+  let pasos = SATELITE, pasoR = -1, autoR = false, relojR = 0, encendidas = [];
   const apagar = (id) => { const b = $(id); if (b?.getAttribute("aria-pressed") === "true") b.click(); };
-  async function irPaso(i) {
-    if (pasoR >= 0) apagar(RECORRIDO[pasoR].b);
-    pasoR = i;
-    const P = RECORRIDO[i];
-    panelRecorrido.innerHTML = `<p style="margin:6px 0 2px;color:var(--sobre-noche-tenue)">Paso ${i + 1} de ${RECORRIDO.length}</p>
-      <h3 style="margin:0;font-size:1.125rem" tabindex="-1" id="t-rec-tit">${P.t}</h3><p style="margin:4px 0 0;max-width:62ch">${P.x}</p>
-      <div class="ciudades"><button type="button" id="t-rec-ant" ${i === 0 ? "disabled" : ""}>Anterior</button><button type="button" id="t-rec-sig">${i === RECORRIDO.length - 1 ? "Terminar el recorrido" : `Siguiente: ${RECORRIDO[i + 1].t}`}</button></div>`;
-    $("t-rec-ant").onclick = () => irPaso(i - 1);
-    $("t-rec-sig").onclick = () => (i === RECORRIDO.length - 1 ? terminarRecorrido() : irPaso(i + 1));
-    if ($(P.b).getAttribute("aria-pressed") !== "true") $(P.b).click(); // si ya estaba encendida, se queda así
-    if (P.luego) setTimeout(P.luego, 1500); // espera a que la herramienta cargue sus datos
+  const marcarCapa = (id, on) => {
+    const chk = $("chk-" + id);
+    if (chk && chk.checked !== on) { chk.checked = on; chk.dispatchEvent(new Event("change", { bubbles: true })); } // sube al menú: actualiza el enlace
+  };
+  function salirPaso() {
+    clearTimeout(relojR);
+    if (pasoR < 0) return;
+    const P = pasos[pasoR];
+    if (P.b) apagar(P.b);
+    encendidas.forEach((id) => marcarCapa(id, false)); // solo las que encendió el recorrido
+    encendidas = [];
+  }
+  function pintarPaso(i) {
+    const ultimo = i === pasos.length - 1;
+    panelRecorrido.innerHTML = `<p style="margin:6px 0 2px;color:var(--sobre-noche-tenue)">Escena ${i + 1} de ${pasos.length}</p>
+      <h3 style="margin:0;font-size:1.125rem" tabindex="-1" id="t-rec-tit">${pasos[i].t}</h3><p style="margin:4px 0 0;max-width:62ch">${pasos[i].x}</p>
+      <div class="ciudades"><button type="button" id="t-rec-ant" ${i === 0 ? "disabled" : ""}>Anterior</button><button type="button" id="t-rec-sig">${ultimo && !autoR ? "Terminar el recorrido" : `Siguiente: ${pasos[(i + 1) % pasos.length].t}`}</button>
+      <button type="button" id="t-rec-auto" aria-pressed="${autoR}">${autoR ? "Pausar" : "Avanzar solo"}</button></div>
+      ${autoR && !reducido ? '<div class="rec-barra" aria-hidden="true"><i></i></div>' : ""}`;
+    $("t-rec-ant").onclick = () => irPaso(i - 1, true);
+    $("t-rec-sig").onclick = () => (ultimo && !autoR ? terminarRecorrido() : irPaso((i + 1) % pasos.length, true));
+    $("t-rec-auto").onclick = () => { autoR = !autoR; irPaso(i, true, true); };
+    const barra = panelRecorrido.querySelector(".rec-barra i");
+    if (barra) requestAnimationFrame(() => { barra.style.transition = `width ${ESCENA_S}s linear`; barra.style.width = "100%"; });
+  }
+  // manual: lo pidió quien mira (lleva el foco al título). quieto: solo se redibuja el panel.
+  async function irPaso(i, manual = false, quieto = false) {
+    if (!quieto) {
+      salirPaso();
+      pasoR = i;
+      const P = pasos[i];
+      if (P.vista) map.flyTo(P.vista.slice(0, 2), P.vista[2], reducido ? { animate: false } : { duration: 1.6 });
+      for (const id of P.capas || []) if (!$("chk-" + id)?.checked) { marcarCapa(id, true); encendidas.push(id); }
+      if (P.b && $(P.b).getAttribute("aria-pressed") !== "true") $(P.b).click(); // si ya estaba encendida, se queda así
+      if (P.luego) setTimeout(() => pasoR === i && P.luego(), P.espera || ESPERA_DATOS_MS); // espera a que carguen los datos
+    }
+    clearTimeout(relojR);
+    pintarPaso(i);
+    if (autoR) relojR = setTimeout(() => irPaso((i + 1) % pasos.length), ESCENA_S * 1000);
+    if (manual) $(quieto ? "t-rec-auto" : "t-rec-tit").focus({ preventScroll: true });
+  }
+  function elegirRecorrido() {
+    panelRecorrido.innerHTML = `<h3 style="margin:6px 0 2px;font-size:1.125rem" tabindex="-1" id="t-rec-tit">Elige un recorrido</h3>
+      <div class="ciudades" style="flex-direction:column;align-items:flex-start">
+      <button type="button" id="t-rec-vivo">En vivo ahora: ${EN_VIVO.length} escenas que avanzan solas</button>
+      <button type="button" id="t-rec-sat">Lo que ve el satélite: ${SATELITE.length} pasos</button></div>`;
+    $("t-rec-vivo").onclick = () => { pasos = EN_VIVO; autoR = true; irPaso(0, true); };
+    $("t-rec-sat").onclick = () => { pasos = SATELITE; autoR = false; irPaso(0, true); };
     $("t-rec-tit").focus({ preventScroll: true });
   }
   function terminarRecorrido() {
-    if (pasoR >= 0) apagar(RECORRIDO[pasoR].b);
-    pasoR = -1; panelRecorrido.classList.remove("on"); panelRecorrido.innerHTML = "";
+    salirPaso();
+    pasoR = -1; autoR = false; panelRecorrido.classList.remove("on"); panelRecorrido.innerHTML = "";
     $("t-recorrido").setAttribute("aria-pressed", "false"); $("t-recorrido").focus();
   }
   $("t-recorrido").onclick = () => {
     if ($("t-recorrido").getAttribute("aria-pressed") === "true") return terminarRecorrido();
     $("t-recorrido").setAttribute("aria-pressed", "true");
     panelRecorrido.classList.add("on");
-    irPaso(0);
+    elegirRecorrido();
   };
   panelRecorrido.addEventListener("keydown", (e) => { if (e.key === "Escape") terminarRecorrido(); });
 
