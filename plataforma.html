@@ -377,6 +377,25 @@ function controlRepaso(alPulsar){
     hora.textContent=activo&&h?fmtDate(new Date(h)):""; };
   return c;
 }
+// Nubes del GOES-Este (GeoColor de NOAA/CIRA vía GIBS) en bucle. GIBS publica cada imagen con ~1 h de
+// retraso y a veces falta alguna: se pregunta cuál es la última y se comprueba cada cuadro antes de pedirlo.
+// Con «reducir movimiento» o ahorro de datos solo baja la última; las demás, si quien mira lo pide.
+const NUBES_CAPA="GOES-East_ABI_GeoColor", NUBES_MATRIZ="GoogleMapsCompatible_Level7";
+const NUBES_CUADROS=9, NUBES_PASO_MIN=20, NUBES_CUADRO_MS=550, NUBES_PAUSA_MS=1400, NUBES_ZOOM_MAX=6, NUBES_ESPERA_MS=12000, NUBES_OPACIDAD=.75;
+const nubesURL=t=>`${GIBS}${NUBES_CAPA}/default/${t}/${NUBES_MATRIZ}/{z}/{y}/{x}.png`;
+const isoMin=ms=>new Date(ms).toISOString().replace(".000Z","Z");
+async function nubesHay(t){
+  try{ const r=await fetch(nubesURL(t).replace("{z}/{y}/{x}","0/0/0"),{method:"HEAD"}); return r.ok?Date.parse(r.headers.get("layer-time-actual")||t):null; }
+  catch{ return null; }
+}
+function controlNubes(alPulsar){
+  const c=L.control({position:"bottomleft"}); let boton, hora;
+  c.onAdd=()=>{ const d=L.DomUtil.create("div","repaso-ctl"); L.DomEvent.disableClickPropagation(d);
+    d.innerHTML=`<button type="button" aria-pressed="false"></button><span class="hora"></span>`;
+    boton=d.querySelector("button"); hora=d.querySelector(".hora"); boton.onclick=alPulsar; return d; };
+  c.mostrar=(activo,texto,h)=>{ if(!boton) return; boton.setAttribute("aria-pressed",activo); boton.textContent=texto; hora.textContent=h; };
+  return c;
+}
 // El agrupador se baja solo cuando se enciende una capa que lo usa.
 const MC_JS="https://cdnjs.cloudflare.com/ajax/libs/leaflet.markercluster/1.5.3/leaflet.markercluster.js";
 const MC_SRI="sha384-eXVCORTRlv4FUUgS/xmOyr66XBVraen8ATNLMESp92FKXLAMiKkerixTiBvXriZr";
@@ -453,7 +472,11 @@ const LAYERS=[
     const g=L.geoJSON(feats,{pointToLayer:(f,ll)=>{const m=f.properties.mag||0;
       return L.circleMarker(ll,{radius:3+m*2.2,color:"#fff",weight:1,fillColor:m>=5?"#FF4D4D":m>=4?"#FF8A45":"#F5D06B",fillOpacity:.8});},
       onEachFeature:(f,l)=>{const p=f.properties;l.bindPopup(`<b>M ${p.mag?.toFixed(1)}</b>, ${esc(p.place||"")}<br>${fmtDate(new Date(p.time))}<br>Profundidad: ${f.geometry.coordinates[2]?.toFixed(0)} km<br><a href="${esc(p.url)}" target="_blank" rel="noopener">Ficha USGS</a>`);}});
-    setStatus(id,feats.length?"ok":"ok",feats.length?`${feats.length} sismos M2,5+ en 30 días.`:"Sin sismos M2,5+ en 30 días según USGS.");
+    // Los de la última semana laten (vivo.js): ondas más grandes con más magnitud, más vivas si son recientes.
+    const recientes=feats.map(f=>({lat:f.geometry.coordinates[1],lon:f.geometry.coordinates[0],mag:f.properties.mag||0,horas:(Date.now()-f.properties.time)/36e5}));
+    let ondas=null; g.on("add",()=>{ ondas=VIVO.sismos(map,recientes); }); g.on("remove",()=>{ ondas?.quitar(); ondas=null; });
+    const dia=recientes.filter(s=>s.horas<24).length, semana=recientes.filter(s=>s.horas<168).length;
+    setStatus(id,"ok",feats.length?`${feats.length} sismos M2,5+ en 30 días; ${semana} en la última semana y ${dia} en las últimas 24 h.`:"Sin sismos M2,5+ en 30 días según USGS.");
     listCard(id,"Sismos más fuertes (30 días)","Fuente: USGS. Toca uno para verlo en el mapa.",feats.length?`<ul class="list">${feats.slice(0,12).map(f=>{const p=f.properties,[lon,lat]=f.geometry.coordinates;
       return `<li><button data-lat="${lat}" data-lon="${lon}"><span>${esc(p.place||"Sin nombre")}</span><span class="v">M ${p.mag?.toFixed(1)}</span><small>${fmtDate(new Date(p.time))}</small></button></li>`;}).join("")}</ul>`:`<div class="empty">USGS no registra sismos de magnitud 2,5 o más en la región en los últimos 30 días.</div>`);
     g.on("remove",()=>dropCard(id));
@@ -559,6 +582,44 @@ const LAYERS=[
     if(horas>NHC_MAX_H){ setStatus(id,"warn",`La copia del NHC tiene ${Math.round(horas)} h y puede estar desactualizada. Consulta nhc.noaa.gov.`); return g; }
     const cuando=res.data.copiado_utc?`, copia del ${new Date(res.data.copiado_utc).toLocaleString("es-HN",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"})}`:"";
     setStatus(id,"ok",storms.length?`${storms.length} sistema(s) activo(s) (${res.origin}${cuando}).`:`Sin ciclones activos según el NHC (${res.origin}${cuando}).`);
+    return g;
+  }},
+ {id:"clouds",group:"Riesgos",name:"Nubes en vivo (satélite)",kind:"Medido",
+  src:'NOAA GOES-Este (ABI GeoColor, NOAA/CIRA) vía <a href="https://earthdata.nasa.gov/gibs">NASA GIBS</a>',lic:"Datos abiertos de NOAA y NASA",lim:"Imagen cada 10 min a ~2 km; GIBS la publica con cerca de 1 h de retraso. De noche, las nubes salen del infrarrojo y las ciudades de una imagen fija de luces. Muestra nubes, no cuánto llueve.",
+  note:"Las últimas ~3 horas del satélite GOES-Este en bucle: se ven las tormentas moverse.",
+  async make(id){
+    const ult=await nubesHay("default");
+    if(!ult) throw new Error("GIBS no respondió con la imagen del GOES-Este; prueba en unos minutos");
+    if(!map.getPane("nubes")) map.createPane("nubes").style.zIndex=320;   // sobre la máscara: las tormentas vienen del mar
+    const g=L.layerGroup(), horaHN=ms=>new Date(ms).toLocaleTimeString("es-HN",{hour:"numeric",minute:"2-digit",timeZone:OM_TZ});
+    const capa=ms=>L.tileLayer(nubesURL(isoMin(ms)),{pane:"nubes",maxNativeZoom:NUBES_ZOOM_MAX,maxZoom:17,opacity:0,keepBuffer:0,updateWhenZooming:false,
+      attribution:"Nubes: NOAA GOES-Este (CIRA GeoColor) vía "+GIBS_ATTR});
+    let cuadros=[{ms:ult,capa:capa(ult).setOpacity(NUBES_OPACIDAD).addTo(g)}], i=0, reloj=0, animando=false, cargando=false;
+    const ahorro=VIVO.reducido||navigator.connection?.saveData;
+    const ctl=controlNubes(()=>animando?parar():cuadros.length>1?animar():completar());
+    const mostrar=k=>{ i=k; cuadros.forEach((c,j)=>c.capa.setOpacity(j===k?NUBES_OPACIDAD:0));
+      ctl.mostrar(animando,animando?"Pausar las nubes":cargando?"Bajando las imágenes…":"Animar las últimas 3 horas",`${horaHN(cuadros[k].ms)}, hora de Honduras`); };
+    const avanzar=()=>{ mostrar((i+1)%cuadros.length); reloj=setTimeout(avanzar,i===cuadros.length-1?NUBES_PAUSA_MS:NUBES_CUADRO_MS); };
+    function animar(){ animando=true; clearTimeout(reloj); avanzar(); }
+    function parar(){ animando=false; clearTimeout(reloj); mostrar(cuadros.length-1); }
+    // Cuadros cada 20 min hacia atrás; si uno falta en GIBS, se prueba 10 min antes.
+    async function completar(){
+      if(cargando) return; cargando=true; mostrar(i);
+      const antes=await Promise.all(Array.from({length:NUBES_CUADROS-1},async(_,k)=>{ const t=ult-(k+1)*NUBES_PASO_MIN*6e4;
+        return await nubesHay(isoMin(t))??await nubesHay(isoMin(t-10*6e4)); }));
+      const nuevos=[...new Set(antes.filter(Boolean))].sort((a,b)=>a-b).map(ms=>({ms,capa:capa(ms)}));
+      if(!map.hasLayer(g)){ cargando=false; return; }   // apagaron la capa mientras tanto
+      // Se empieza cuando bajaron casi todos (o a los 12 s): así el bucle no muestra cuadros vacíos.
+      let listos=0; const empezar=()=>{ if(animando||!cargando||!map.hasLayer(g)) return; cargando=false; animar(); };
+      nuevos.forEach(c=>{ c.capa.once("load",()=>{ if(++listos>=nuevos.length-1) empezar(); }); c.capa.addTo(g); });
+      cuadros=[...nuevos,...cuadros]; i=cuadros.length-1;
+      setTimeout(empezar,NUBES_ESPERA_MS);
+      if(!nuevos.length){ cargando=false; mostrar(i); }
+      setStatus(id,"live",`Imágenes del GOES-Este de ${horaHN(cuadros[0].ms)} a ${horaHN(ult)} (hora de Honduras), ${cuadros.length} cuadros. NASA las publica con cerca de 1 h de retraso.`);
+    }
+    g.on("add",()=>{ ctl.addTo(map); mostrar(0); if(!ahorro) completar(); });
+    g.on("remove",()=>{ clearTimeout(reloj); animando=false; cargando=false; ctl.remove(); });
+    setStatus(id,"live",`Imagen del GOES-Este de las ${horaHN(ult)} (hora de Honduras). NASA la publica con cerca de 1 h de retraso.${ahorro?" Pulsa «Animar las últimas 3 horas» para verlas en bucle.":""}`);
     return g;
   }},
  {id:"soil",group:"Riesgos",name:"Humedad del suelo (experimental)",kind:"Calculado con satélite",
@@ -763,7 +824,7 @@ let airLast=null, quakesLast=null;
 const steps=a=>`<div class="lg-steps">${a.map(([c,t])=>`<span><i style="background:${c}"></i>${t}</span>`).join("")}</div>`;
 const LEGENDS={
   fires:{html:steps([["#F5D06B","Menos de 5 MW"],["#FF8A45","5–19 MW"],["#FF4D4D","20 MW o más"]])+`<small>Cada llama es un foco; crece con la potencia del fuego. Los círculos con número agrupan focos cercanos. En «Ver cómo avanzó», las estelas unen focos a menos de 4 km detectados uno tras otro: muestran hacia dónde se movió la detección, no el camino exacto del fuego.</small>`},
-  quakes:{html:steps([["#F5D06B","M 2,5–3,9"],["#FF8A45","M 4–4,9"],["#FF4D4D","M 5 o más"]])+`<small>El tamaño crece con la magnitud.</small>`},
+  quakes:{html:steps([["#F5D06B","M 2,5–3,9"],["#FF8A45","M 4–4,9"],["#FF4D4D","M 5 o más"]])+`<small>El tamaño crece con la magnitud. Los sismos de la última semana laten: la onda es más grande con más magnitud y más viva y seguida en los de las últimas 24 h.</small>`},
   meteo:{dyn:()=>({rain:steps([["#9FD3FF","< 5 mm"],["#4FA3FF","5–19"],["#2E6BFF","20–49"],["#B84DFF","50 o más"]])+`<small>La lluvia cae sobre cada municipio con 5 mm o más pronosticados para hoy; más densa donde llueve más.</small>`,
                    heat:steps([["#FFE08A","< 30 °C"],["#F5A623","30–34"],["#FF7A45","35–39"],["#FF4D4D","40 o más"]]),
                    uv:steps([["#7BD88F","0–2 bajo"],["#F5E35A","3–5"],["#F5A623","6–7"],["#FF5A4D","8–10"],["#C27BFF","11+ extremo"]])}[meteoVar])},
@@ -771,6 +832,7 @@ const LEGENDS={
   wind:{html:steps([["rgba(220,230,245,.6)","Menos de 11 km/h"],["#DCEBFF","11–25 km/h"],["#AAE6FF","Más de 25 km/h"]])+`<small>Cada estela sigue la dirección del viento; más rápida y más clara con más viento.</small>`},
   rivers:{html:steps([["#7FB0F0","Caudal de hoy en m³/s. Toca para ver la tendencia"]])+`<small>Las líneas son los cauces con 15 m³/s o más de caudal medio (HydroSHEDS); el agua corre río abajo. Va más rápido y más clara en el río cuyo punto del modelo lleva hoy más agua que su promedio de dos semanas; los ríos sin punto corren a ritmo normal.</small>`},
   storms:{html:steps([["#FF4D4D","Ciclón activo según el NHC"]])},
+  clouds:{html:`<small>Imagen en color del satélite GOES-Este: de día, como la vería un ojo; de noche, nubes del infrarrojo en gris azulado. Lo más blanco y compacto suelen ser tormentas de nubes altas. La hora va en el control de abajo a la izquierda.</small>`},
   soil:{img:"https://gibs.earthdata.nasa.gov/legends/SMAP_Analyzed_Soil_Moisture_H.svg"},
   sst:{img:"https://gibs.earthdata.nasa.gov/legends/GHRSST_Sea_Surface_Temperature_H.svg"},
   night:{html:`<small>Más brillo = más luz artificial hacia el espacio (2016).</small>`},
@@ -980,7 +1042,7 @@ buildMenu(); buildSources();
 LAYERS.filter(l=>l.on).forEach(l=>toggle(l.id,true));
 renderMoon(); renderMeteors(); renderPasses();
 // Lo que usa herramientas.js (compartir vista, ficha de un punto, imprimir, descargar, sismos desde 1900).
-window.PLATAFORMA={map,REG,toggle:(id,on)=>toggle(id,on),esc};
+window.PLATAFORMA={map,REG,toggle:(id,on)=>toggle(id,on),esc,BBOX};
 </script>
 <script src="herramientas.js"></script>
 </body>

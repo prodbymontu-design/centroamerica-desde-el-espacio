@@ -288,6 +288,18 @@ geoBoundaries trae los nombres sin tildes y con erratas («Roatan», «Ahuachpan
 
 **Arreglos.** El filtro que oculta números encimados tenía una línea anulada por un comentario y fallaba al mover el mapa (podía frenar las animaciones). Los ríos ahora sí bajan partículas cuando la calidad adaptable baja. El enlace de la vista se actualiza al cambiar capas desde el recorrido o desde un enlace pegado. El modo sin conexión guarda también viento, oleaje, NHC y TLE.
 
+## 28. Nubes en vivo, sismos que laten, riesgos de hoy y el apagón de Eta (7 nov 2026)
+
+**Nubes en vivo.** Capa «Nubes en vivo (satélite)» (Riesgos): imágenes GeoColor del GOES-Este cada 20 min, unas 3 h en bucle, desde NASA GIBS (`GOES-East_ABI_GeoColor`, sin clave). GIBS publica cada imagen con ~1 h de retraso y a veces falta alguna: la página pregunta cuál es la última (cabecera `layer-time-actual`) y comprueba cada cuadro antes de pedirlo. Pesa: unos 9 cuadros de mosaicos de ~140 KB, del orden de 3–5 MB en celular y 8–11 MB en pantalla grande. Con «reducir movimiento» o ahorro de datos baja solo la última y el bucle se pide con un botón.
+
+**Sismos que laten.** En la capa de sismos, los de la última semana sueltan ondas (vivo.js): más grandes con más magnitud, más vivas y seguidas en las últimas 24 h.
+
+**Riesgos de hoy.** Botón en «Riesgo»: una fila por fuente (focos 48 h, lluvia de hoy por municipio con la gente que vive donde pasa de 50 mm, viento, oleaje, sismos de 7 días del USGS y ciclones a menos de 1500 km). Cada fila falla sola y al tocarla enciende su capa y va al valor más alto. Los niveles en color son referencias del sitio, no umbrales de alerta.
+
+**Antes y después de Eta.** En «Antes y después», «Comparar: Luz de noche» pone en la cortina la luz diaria de NASA Black Marble (VNP46A2, vía GIBS) antes (20 oct a 1 nov de 2020) y después (6 a 18 nov). Con contraste alto para apagar el grano de nubes. Es una vista; las cifras por municipio siguen en «Apagones tras un desastre».
+
+El recorrido «En vivo ahora» suma dos escenas al inicio (riesgos de hoy y nubes) y una al final (sismos): 9 escenas.
+
 ## Verificar antes de presentar
 
 - Las capas de NASA GIBS (`VIIRS_Black_Marble`, `VIIRS_CityLights_2012`, `VIIRS_SNPP_DayNightBand_ENCC`) y los IDs de Earth Engine pueden cambiar. Si una imagen no aparece, revisa el nombre de la capa en https://nasa-gibs.github.io/gibs-api-docs/

@@ -180,6 +180,14 @@
     .calor-panel .ciudades button:disabled{opacity:.4;cursor:default}
     .calor-panel .ciudades button[aria-pressed="true"]{color:var(--sobre-noche);text-decoration-color:var(--sodio)}
     .calor-panel .ciudades button:focus-visible{outline:3px solid var(--sodio);outline-offset:2px}
+    .resumen{list-style:none;padding:0;margin:4px 0 0;display:grid;gap:2px}
+    .resumen button{all:unset;box-sizing:border-box;width:100%;cursor:pointer;min-height:44px;padding:6px 0;display:grid;grid-template-columns:8.5em 1fr;gap:0 12px;align-items:baseline}
+    .resumen button:focus-visible{outline:3px solid var(--sodio);outline-offset:2px}
+    .resumen button:hover b{text-decoration:underline;text-underline-offset:.25em}
+    .resumen span{color:var(--sobre-noche-tenue)}
+    .resumen b{color:var(--sobre-noche);font-weight:700}
+    .resumen small{grid-column:2;color:var(--sobre-noche-tenue)}
+    .resumen .alto b{color:var(--sodio)}
     .rec-barra{height:3px;margin-top:10px;background:#262D36;border-radius:2px;overflow:hidden}
     .rec-barra i{display:block;height:100%;width:0;background:var(--sodio)}
     .calor-panel ul{list-style:none;display:flex;flex-wrap:wrap;gap:4px 16px;padding:0;margin:6px 0 0;color:var(--sobre-noche-tenue)}
@@ -193,6 +201,7 @@
     .noche-panel input{flex:1;accent-color:var(--sodio);min-height:44px}
     .noche-panel output{font-weight:800;color:var(--sodio);min-width:4.5em;font-variant-numeric:tabular-nums}
     .noche-panel select{min-height:44px;background:var(--noche);color:var(--sobre-noche);border:1px solid var(--sobre-noche-tenue);border-radius:6px;padding:0 8px}
+    .noche-diaria{filter:contrast(1.8)}   /* apaga el grano gris de nubes y deja las luces */
     .noche-panel .rampa{height:10px;max-width:320px;margin:4px 0 2px;background:linear-gradient(90deg,var(--r))}
     .noche-panel .escala{display:flex;justify-content:space-between;max-width:320px;color:var(--sobre-noche-tenue)}
     .noche-panel ol{margin:10px 0 0;padding-left:1.4em;color:var(--sobre-noche-tenue)}
@@ -226,7 +235,7 @@
     ["Bosque y clima", [["t-bosque", "Pérdida de bosque", 1], ["t-altura", "Altura del bosque", 1], ["t-seco", "Corredor Seco", 1], ["t-calor", "Islas de calor", 1]]],
     ["Luz y cambios", [["t-noche", "La noche año por año", 1], ["t-apagon", "Apagones tras un desastre", 1], ["t-antes", "Antes y después", 1]]],
     ["Tierra", [["t-sismos", "Sismos fuertes desde 1900", 1], ["t-fallas", "Fallas y volcanes", 1]]],
-    ["Emergencias", [["t-expuestos", "Personas con lluvia fuerte", 1], ["t-cercana", "Ayuda más cercana", 1]]],
+    ["Emergencias", [["t-resumen", "Riesgos de hoy", 1], ["t-expuestos", "Personas con lluvia fuerte", 1], ["t-cercana", "Ayuda más cercana", 1]]],
     ["Herramientas", [["t-aqui", "¿Qué hay aquí?", 1], ["t-medir", "Medir distancia y área", 1], ["t-preguntas", "Preguntas al mapa", 1],
       ["t-compartir", "Copiar enlace de esta vista"], ["t-bajar", "Descargar capas visibles"], ["t-imprimir", "Imprimir mapa"], ["t-offline", "Guardar para usar sin internet"]]],
   ];
@@ -261,6 +270,9 @@
   panelExpuestos.className = "noche-panel calor-panel";
   const panelCercana = document.createElement("div");
   panelCercana.className = "calor-panel";
+  const panelResumen = document.createElement("div");
+  panelResumen.className = "calor-panel";
+  panelResumen.setAttribute("aria-live", "polite");
   const panelRecorrido = document.createElement("div");
   panelRecorrido.className = "calor-panel";
   panelRecorrido.setAttribute("role", "region");
@@ -295,7 +307,7 @@
   hoja.className = "hoja"; hoja.hidden = true;
   hoja.setAttribute("aria-label", "Resultado de la herramienta");
   hoja.innerHTML = `<div class="hoja-cab"><b>Resultado</b><button type="button" class="cerrar" id="hoja-min" aria-expanded="true">Ocultar</button></div><div class="hoja-cuerpo"></div>`;
-  hoja.querySelector(".hoja-cuerpo").append(panelRecorrido, msg, panelPreguntas, panelAntes, panelNoche, panelSismos, panelBosque, panelCalor, panelCasas, panelAltura, panelSeco, panelFonseca, panelExpuestos, panelCercana);
+  hoja.querySelector(".hoja-cuerpo").append(panelRecorrido, panelResumen, msg, panelPreguntas, panelAntes, panelNoche, panelSismos, panelBosque, panelCalor, panelCasas, panelAltura, panelSeco, panelFonseca, panelExpuestos, panelCercana);
   visor.append(riel, cajon, hoja);
   const enCelular = () => matchMedia("(max-width: 700px)").matches;
   let abierto = null;
@@ -327,7 +339,7 @@
   $("cajon-cerrar").onclick = () => cerrarCajon(true);
   document.addEventListener("keydown", (e) => { if (e.key === "Escape" && abierto) cerrarCajon(true); });
   // Una herramienta de datos a la vez (DESIGN.md, anexo 2): encender una apaga la anterior.
-  const EXCLUSIVAS = ["t-inunda", "t-casas", "t-lagos", "t-fonseca", "t-fondo", "t-bosque", "t-altura", "t-seco", "t-calor", "t-noche", "t-apagon", "t-antes", "t-fallas", "t-preguntas", "t-expuestos"];
+  const EXCLUSIVAS = ["t-resumen", "t-inunda", "t-casas", "t-lagos", "t-fonseca", "t-fondo", "t-bosque", "t-altura", "t-seco", "t-calor", "t-noche", "t-apagon", "t-antes", "t-fallas", "t-preguntas", "t-expuestos"];
   barra.addEventListener("click", (e) => {
     const b = e.target.closest(".btn"); if (!b) return;
     if (EXCLUSIVAS.includes(b.id) && b.getAttribute("aria-pressed") !== "true")
@@ -492,6 +504,12 @@
   const EOX = (capa) => `https://tiles.maps.eox.at/wmts/1.0.0/${capa}/default/g/{z}/{y}/{x}.jpg`;
   const ANIOS_EOX = { 2016: "s2cloudless_3857", ...Object.fromEntries([2018, 2019, 2020, 2021, 2022, 2023, 2024, 2025].map((a) => [a, `s2cloudless-${a}_3857`])) };
   const ATRIB_EOX = (a) => `Sentinel-2 cloudless ${a} de <a href="https://s2maps.eu">EOX</a> (Copernicus Sentinel)`;
+  // Luz de noche día a día (NASA Black Marble VNP46A2, con huecos de nube rellenados) para ver el apagón de Eta.
+  // Eta tocó Honduras el 4 de noviembre de 2020; las primeras noches despejadas fueron del 7 al 9.
+  const NOCHE_DIARIA = (f) => `https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/VIIRS_SNPP_GapFilled_BRDF_Corrected_DayNightBand_Radiance/default/${f}/GoogleMapsCompatible_Level8/{z}/{y}/{x}.png`;
+  const ETA_ANTES = ["2020-10-20", "2020-10-28", "2020-11-01"], ETA_DESPUES = ["2020-11-06", "2020-11-07", "2020-11-08", "2020-11-09", "2020-11-12", "2020-11-18"];
+  const ETA_VISTA = [15.45, -87.95, 9];
+  const fechaCorta = (f) => new Date(`${f}T12:00:00`).toLocaleDateString("es", { day: "numeric", month: "short" });
   let capaAntes = null, capaDespues = null;
   const barraAntes = Object.assign(document.createElement("div"), { ariaHidden: "true" });
   barraAntes.style.cssText = "position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:#EEF1F5;z-index:450;pointer-events:none;display:none";
@@ -511,6 +529,13 @@
   function capasAntes() {
     capaAntes?.remove(); capaDespues?.remove();
     const a = $("t-antes-a").value, d = $("t-antes-d").value;
+    if ($("t-antes-m").value === "eta") {
+      const capa = (f, pane) => L.tileLayer(NOCHE_DIARIA(f), { pane, maxNativeZoom: 8, maxZoom: 12, className: "noche-diaria", attribution: "Luz de noche: NASA Black Marble (VNP46A2) vía GIBS" }).addTo(map);
+      capaAntes = capa(a, "antes"); capaDespues = capa(d, "despues");
+      recortarAntes();
+      avisar(`Izquierda: noche del ${fechaCorta(a)} de 2020, antes de Eta. Derecha: noche del ${fechaCorta(d)}, después de que tocó Honduras el 4 de noviembre. Donde a la derecha falta luz, hubo apagón (o una nube que el satélite no filtró). El grano gris son nubes y reflejos. Las cifras por municipio están en «Apagones tras un desastre».`);
+      return;
+    }
     capaAntes = L.tileLayer(EOX(ANIOS_EOX[a]), { pane: "antes", maxNativeZoom: 15, maxZoom: 18, attribution: ATRIB_EOX(a) }).addTo(map);
     capaDespues = L.tileLayer(EOX(ANIOS_EOX[d]), { pane: "despues", maxNativeZoom: 15, maxZoom: 18, attribution: ATRIB_EOX(d) }).addTo(map);
     recortarAntes();
@@ -522,19 +547,29 @@
     panelAntes.classList.toggle("on", on);
     barraAntes.style.display = on ? "block" : "none";
     if (!on) { capaAntes?.remove(); capaDespues?.remove(); capaAntes = capaDespues = null; panelAntes.innerHTML = ""; avisar(""); return; }
-    const opciones = (sel) => Object.keys(ANIOS_EOX).map((a) => `<option ${a == sel ? "selected" : ""}>${a}</option>`).join("");
-    panelAntes.innerHTML = `<div class="fila"><label for="t-antes-c">Cortina</label><input type="range" id="t-antes-c" min="0" max="100" value="50"></div>
-      <div class="fila"><label for="t-antes-a">Antes</label><select id="t-antes-a">${opciones(2016)}</select>
-      <label for="t-antes-d">Después</label><select id="t-antes-d">${opciones(2025)}</select></div>`;
+    panelAntes.innerHTML = `<div class="fila"><label for="t-antes-m">Comparar</label><select id="t-antes-m"><option value="dia">Foto de día, año contra año</option><option value="eta">Luz de noche, antes y después de Eta (2020)</option></select></div>
+      <div class="fila"><label for="t-antes-c">Cortina</label><input type="range" id="t-antes-c" min="0" max="100" value="50"></div>
+      <div class="fila"><label for="t-antes-a">Antes</label><select id="t-antes-a"></select>
+      <label for="t-antes-d">Después</label><select id="t-antes-d"></select></div>`;
     $("t-antes-c").addEventListener("input", recortarAntes);
     $("t-antes-a").addEventListener("change", capasAntes);
     $("t-antes-d").addEventListener("change", capasAntes);
-    if (map.getZoom() < 12) map.setView([14.08, -87.2], 13, { animate: !reducido });
-    capasAntes();
+    $("t-antes-m").addEventListener("change", () => modoAntes(true));
+    modoAntes(false);
   };
+  // Llena las fechas según lo que se compara y lleva el mapa a una escala donde se lea la imagen.
+  function modoAntes(mover) {
+    const eta = $("t-antes-m").value === "eta";
+    const opciones = (lista, sel, texto) => lista.map((a) => `<option value="${a}" ${a == sel ? "selected" : ""}>${texto(a)}</option>`).join("");
+    $("t-antes-a").innerHTML = eta ? opciones(ETA_ANTES, "2020-10-28", fechaCorta) : opciones(Object.keys(ANIOS_EOX), 2016, String);
+    $("t-antes-d").innerHTML = eta ? opciones(ETA_DESPUES, "2020-11-08", fechaCorta) : opciones(Object.keys(ANIOS_EOX), 2025, String);
+    if (eta && (mover || map.getZoom() > 11)) map.setView(ETA_VISTA.slice(0, 2), ETA_VISTA[2], { animate: !reducido });
+    else if (!eta && map.getZoom() < 12) map.setView([14.08, -87.2], 13, { animate: !reducido });
+    capasAntes();
+  }
   map.on("move zoom resize", recortarAntes);
   if (!document.querySelector("#sources [data-antes]")) $("sources")?.insertAdjacentHTML("beforeend",
-    `<tr data-antes><td>Antes y después (herramienta)</td><td><a href="https://s2maps.eu">Sentinel-2 cloudless</a> de EOX IT Services (Copernicus Sentinel)</td><td>Imagen</td><td>Servicio de EOX</td><td>2016: CC BY 4.0; 2018–2025: CC BY-NC-SA 4.0 (no comercial)</td><td>Mosaicos anuales a 10 m. No sirven para ver casas sueltas.</td></tr>`);
+    `<tr data-antes><td>Antes y después (herramienta)</td><td><a href="https://s2maps.eu">Sentinel-2 cloudless</a> de EOX IT Services (Copernicus Sentinel); de noche, NASA Black Marble VNP46A2 vía GIBS</td><td>Imagen</td><td>Servicio de EOX y de NASA</td><td>2016: CC BY 4.0; 2018–2025: CC BY-NC-SA 4.0 (no comercial). Black Marble: datos abiertos de NASA</td><td>Mosaicos anuales a 10 m: no sirven para ver casas sueltas. La noche diaria es de ~500 m y con nubes deja grano o huecos rellenados con noches anteriores.</td></tr>`);
 
   // ================= La noche año por año (VIIRS, 2014 a hoy) =================
   // data/noche_anual.json y data/noche_<año>.png los genera exportar_noche_anual.py.
@@ -956,6 +991,80 @@
     requestAnimationFrame(() => map.fitBounds(L.geoJSON(d.geo).getBounds(), encuadre()));   // después de que se abre la hoja
     avisar("Mueve el umbral para decidir qué cuenta como lluvia fuerte. Las alertas oficiales son de COPECO (Honduras) y Protección Civil (El Salvador).");
   };
+  // ================= Riesgos de hoy: un vistazo a todas las copias del sitio y al USGS =================
+  // Cada fila sale de una fuente distinta y falla sola: si una no llega, dice «sin dato» y las demás siguen.
+  // Tocar una fila enciende su capa y lleva el mapa al lugar del valor más alto.
+  const LLUVIA_FUERTE_HOY_MM = 50, SISMOS_DIAS = 7, CICLON_CERCA_KM = 1500, VIENTO_FUERTE_KMH = 50, OLA_ALTA_M = 2.5;
+  const haceH = (iso) => (Date.now() - Date.parse(iso)) / 36e5;
+  const cuandoFue = (iso) => { const h = haceH(iso); return h < 1 ? "hace menos de 1 h" : h < 48 ? `hace ${Math.round(h)} h` : `hace ${Math.round(h / 24)} días`; };
+  const { BBOX } = P;
+  async function filasResumen() {
+    const hoyHN = new Date().toLocaleDateString("en-CA", { timeZone: "America/Tegucigalpa" });
+    const usgs = `https://earthquake.usgs.gov/fdsnws/event/1/query?${new URLSearchParams({ format: "geojson", starttime: new Date(Date.now() - SISMOS_DIAS * 864e5).toISOString().slice(0, 10), minmagnitude: "2.5", minlatitude: BBOX.s, maxlatitude: BBOX.n, minlongitude: BBOX.w, maxlongitude: BBOX.e, orderby: "magnitude" })}`;
+    const [focos, lluvia, geo, mun, viento, olas, sis, nhc] = await Promise.all(["data/focos.json", "data/lluvia_municipios.json",
+      "data/municipios.geojson", "data/municipios.json", "data/viento.json", "data/olas.json", usgs, "data/nhc_current.json"].map((u, i) =>
+      (i === 2 || i === 3) && datos ? Promise.resolve(i === 2 ? datos.geo : { municipios: datos.mun }) : cargar(u)));
+    const filas = [];
+    // Focos de calor
+    if (Array.isArray(focos?.focos)) {
+      const f = [...focos.focos].sort((a, b) => b[2] - a[2])[0];
+      filas.push({ capa: "fires", t: "Focos de calor", v: `${num(focos.focos.length)} en 48 h`, alto: focos.focos.some((x) => x[2] >= 20),
+        d: f ? `El más fuerte: ${num(f[2])} MW. Copia de NASA FIRMS ${cuandoFue(focos.copiado_utc)}.` : `Copia de NASA FIRMS ${cuandoFue(focos.copiado_utc)}.`, en: f && [f[0], f[1]] });
+    } else filas.push({ capa: "fires", t: "Focos de calor", v: "sin dato" });
+    // Lluvia de hoy por municipio (modelo) y personas que viven donde pasa de 50 mm
+    const k = lluvia?.fechas?.indexOf(hoyHN);
+    if (k >= 0 && geo?.features) {
+      let max = null, pob = 0, n = 0;
+      for (const f of geo.features) {
+        const mm = lluvia.municipios[f.id]?.[k]?.[0]; if (mm == null) continue;
+        if (!max || mm > max.mm) max = { mm, f };
+        if (mm >= LLUVIA_FUERTE_HOY_MM) { n++; pob += mun?.municipios?.[f.id]?.pob || 0; }
+      }
+      const c = max && L.geoJSON(max.f).getBounds().getCenter();
+      filas.push({ capa: "meteo", t: "Lluvia de hoy", v: max ? `${num(max.mm)} mm en ${max.f.properties.n}` : "sin dato", alto: max?.mm >= LLUVIA_FUERTE_HOY_MM,
+        d: `${n ? `${n} municipio(s) con ${LLUVIA_FUERTE_HOY_MM} mm o más, donde viven unas ${num(Math.round(pob / 1000) * 1000)} personas.` : `Ningún municipio llega a ${LLUVIA_FUERTE_HOY_MM} mm.`} Pronóstico de modelo (Open-Meteo).`, en: c && [c.lat, c.lng] });
+    } else filas.push({ capa: "meteo", t: "Lluvia de hoy", v: "sin dato", d: lluvia ? "La copia del pronóstico no trae el día de hoy." : "" });
+    // Viento y oleaje: el punto de la cuadrícula con el valor más alto
+    const maxRejilla = (d, val) => { let m = null; (d.u || []).forEach((_, i) => { const x = val(i); if (x != null && (!m || x > m.x)) m = { x, en: [d.norte - Math.floor(i / d.columnas) * d.paso, d.oeste + (i % d.columnas) * d.paso] }; }); return m; };
+    const mv = viento?.u && maxRejilla(viento, (i) => Math.hypot(viento.u[i], viento.v[i]) * 3.6);
+    filas.push(mv ? { capa: "wind", t: "Viento", v: `${num(mv.x)} km/h como máximo`, alto: mv.x >= VIENTO_FUERTE_KMH, d: `Viento a 10 m del modelo, ${cuandoFue(viento.copiado_utc)}. No incluye rachas.`, en: mv.en } : { capa: "wind", t: "Viento", v: "sin dato" });
+    const mo = olas?.altura && maxRejilla(olas, (i) => olas.altura[i]);
+    filas.push(mo ? { capa: "waves", t: "Oleaje", v: `${num(mo.x, 1)} m la ola más alta`, alto: mo.x >= OLA_ALTA_M, d: `Modelo de mar abierto, ${cuandoFue(olas.copiado_utc)}.`, en: mo.en } : { capa: "waves", t: "Oleaje", v: "sin dato" });
+    // Sismos de la semana (USGS en vivo)
+    if (Array.isArray(sis?.features)) {
+      const f = sis.features[0], p = f?.properties;
+      filas.push({ capa: "quakes", t: "Sismos", v: `${sis.features.length} en ${SISMOS_DIAS} días`, alto: p?.mag >= 5,
+        d: f ? `El mayor: M ${num(p.mag, 1)}, ${p.place || "sin nombre"}, ${cuandoFue(new Date(p.time).toISOString())}. USGS, magnitud 2,5 o más.` : "USGS no registra sismos de magnitud 2,5 o más en la región.", en: f && [f.geometry.coordinates[1], f.geometry.coordinates[0]] });
+    } else filas.push({ capa: "quakes", t: "Sismos", v: "sin dato", d: "El USGS no respondió." });
+    // Ciclones: los activos a menos de 1500 km del centro de la región
+    if (Array.isArray(nhc?.activeStorms)) {
+      const centro = [(BBOX.s + BBOX.n) / 2, (BBOX.w + BBOX.e) / 2];
+      const cerca = nhc.activeStorms.filter((s) => s.latitudeNumeric != null && km(centro, [s.latitudeNumeric, s.longitudeNumeric]) < CICLON_CERCA_KM);
+      const s = cerca[0];
+      filas.push({ capa: "storms", t: "Ciclones", v: cerca.length ? `${s.classification} ${s.name}${cerca.length > 1 ? ` y ${cerca.length - 1} más` : ""}` : "ninguno cerca", alto: cerca.length > 0,
+        d: `${cerca.length ? `A ${num(km(centro, [s.latitudeNumeric, s.longitudeNumeric]))} km del centro de la región, vientos de ${s.intensity} nudos.` : `Ninguno a menos de ${num(CICLON_CERCA_KM)} km.`} ${nhc.activeStorms.length} activo(s) en total según el NHC; copia ${cuandoFue(nhc.copiado_utc)}.`, en: s && [s.latitudeNumeric, s.longitudeNumeric] });
+    } else filas.push({ capa: "storms", t: "Ciclones", v: "sin dato" });
+    return filas;
+  }
+  $("t-resumen").onclick = async () => {
+    const on = $("t-resumen").getAttribute("aria-pressed") !== "true";
+    $("t-resumen").setAttribute("aria-pressed", String(on));
+    panelResumen.classList.toggle("on", on);
+    if (!on) { panelResumen.innerHTML = ""; avisar(""); return; }
+    panelResumen.innerHTML = `<p style="margin:0">Juntando los datos de hoy…</p>`;
+    const filas = await filasResumen();
+    if ($("t-resumen").getAttribute("aria-pressed") !== "true") return;   // lo cerraron mientras cargaba
+    if (filas.every((f) => f.v === "sin dato")) { panelResumen.classList.remove("on"); $("t-resumen").setAttribute("aria-pressed", "false"); panelResumen.innerHTML = ""; sinDatos("No llegó ningún dato. Vuelve a intentarlo en unos minutos."); return; }
+    panelResumen.innerHTML = `<ul class="resumen">${filas.map((f, i) => `<li${f.alto ? ' class="alto"' : ""}><button type="button" data-i="${i}"><span>${esc(f.t)}</span><b>${esc(f.v)}</b>${f.d ? `<small>${esc(f.d)}</small>` : ""}</button></li>`).join("")}</ul>
+      <p style="margin:10px 0 0;color:var(--sobre-noche-tenue);max-width:62ch">En color, lo que pasa de un nivel de referencia del sitio (lluvia de ${LLUVIA_FUERTE_HOY_MM} mm en el día, viento de ${VIENTO_FUERTE_KMH} km/h, olas de ${num(OLA_ALTA_M, 1)} m, sismo de magnitud 5, ciclón cerca o un foco de 20 MW). No son umbrales de alerta: esos los fijan COPECO y Protección Civil.</p>`;
+    panelResumen.querySelectorAll("button[data-i]").forEach((b) => b.addEventListener("click", () => {
+      const f = filas[+b.dataset.i], chk = $("chk-" + f.capa);
+      if (chk && !chk.checked) { chk.checked = true; chk.dispatchEvent(new Event("change", { bubbles: true })); }
+      if (f.en) map.flyTo(f.en, Math.max(map.getZoom(), 8), { animate: !reducido });
+    }));
+    avisar("Toca una fila para encender su capa e ir al lugar del valor más alto.");
+  };
+
   if (!document.querySelector("#sources [data-expuestos]")) $("sources")?.insertAdjacentHTML("beforeend",
     `<tr data-expuestos><td>Personas con lluvia fuerte (herramienta)</td><td><a href="https://open-meteo.com/">Open-Meteo</a> (CC BY 4.0) × <a href="https://www.worldpop.org/">WorldPop</a> 2025 (CC BY 4.0); departamentos de <a href="https://www.geoboundaries.org/">geoBoundaries</a> 6.0</td><td>Pronóstico × modelo</td><td>Archivo del sitio</td><td>Datos abiertos</td><td>Un punto por municipio: en municipios grandes la lluvia varía mucho. No es una alerta.</td></tr>`);
 
@@ -1252,12 +1361,15 @@
     { b: "t-expuestos", t: "Del satélite a la decisión", x: "Cruzando el pronóstico de lluvia de los próximos días con dónde vive la gente, se ve en segundos cuántas personas hay bajo lluvia fuerte en cada departamento. Mueve el umbral: qué cuenta como «fuerte» lo decide COPECO, no el mapa." },
   ];
   const EN_VIVO = [
+    { b: "t-resumen", t: "Los riesgos de hoy, de un vistazo", x: "Focos de calor, lluvia, viento, oleaje, sismos y ciclones, cada uno con su fuente y su hora. Lo que pasa de un nivel de referencia sale en color; los umbrales de alerta los fija COPECO." },
+    { capas: ["clouds"], vista: [14.8, -86.8, 6], t: "Las nubes de las últimas horas", x: "Imágenes del satélite GOES-Este cada 20 minutos, en bucle: se ve cómo se mueven y crecen las tormentas. NASA las publica con cerca de 1 hora de retraso." },
     { b: "t-apagon", t: "Cuando se va la luz", x: "Ejemplo con la tormenta Eta (2020): el satélite midió cuánta luz perdió cada municipio de noche. Rojo, varias noches por debajo de lo normal. Tras un desastre nuevo, el reporte se genera en unos días." },
     { capas: ["fires"], vista: [14.6, -86.6, 7], t: "El fuego de las últimas 48 horas", x: "Cada llama es un foco de calor detectado por los satélites VIIRS de la NASA. Ahora se repasa cómo apareció hora por hora.", luego: () => document.querySelector(".repaso-ctl button")?.click(), espera: ESPERA_FUEGO_MS },
     { capas: ["rivers"], vista: [15.0, -87.4, 7.5], t: "Los ríos que bajan al mar", x: "El agua corre río abajo por los cauces principales. Corre más rápido donde el pronóstico de GloFAS da más caudal que su promedio." },
     { capas: ["meteo"], vista: [14.3, -87.6, 7], t: "La lluvia de hoy", x: "Cae lluvia sobre cada municipio con 5 mm o más pronosticados para hoy; más densa donde llueve más. Es pronóstico de modelo, no medición." },
     { capas: ["wind"], vista: [14.6, -87.2, 6.5], t: "El viento ahora", x: "Cada estela sigue la dirección y la fuerza del viento a 10 m de altura, copiado cada 3 horas de Open-Meteo." },
     { capas: ["waves"], vista: [14.4, -87.2, 6.5], t: "Las olas que llegan a la costa", x: "Frentes de ola que avanzan hacia el Golfo de Fonseca y la costa del Caribe; más largos y claros donde las olas son más altas." },
+    { capas: ["quakes"], vista: [13.4, -88.6, 7], t: "La tierra que tiembla", x: "Sismos de magnitud 2,5 o más del último mes según el USGS. Los de la última semana laten: más grande la onda con más magnitud, más viva si fue en las últimas 24 horas." },
   ];
   let pasos = SATELITE, pasoR = -1, autoR = false, relojR = 0, encendidas = [];
   const apagar = (id) => { const b = $(id); if (b?.getAttribute("aria-pressed") === "true") b.click(); };

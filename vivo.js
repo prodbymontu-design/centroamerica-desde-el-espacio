@@ -430,6 +430,43 @@
     return sis;
   }
 
+  // ---------- Sismos: ondas que salen del epicentro de cada sismo reciente
+  // lista: [{ lat, lon, mag, horas }] (horas desde el sismo). Más grande la onda con más magnitud;
+  // más viva y más seguida cuanto más reciente. Los de más de SISMO_VIVO_H horas no laten.
+  const SISMO_VIVO_H = 168, SISMO_ONDAS = 2;
+  const COLOR_SISMO = (m) => (m >= 5 ? "255,77,77" : m >= 4 ? "255,138,69" : "245,208,107");
+  function sismos(map, lista) {
+    if (RM) return { quitar() {} };
+    montar(map);
+    const vivos = lista.filter((s) => s.horas < SISMO_VIVO_H).map((s) => ({
+      ...s,
+      // Último día: cada 1,6 s y fuerte; última semana: cada 3,2 s y tenue.
+      periodo: s.horas < 24 ? 1.6 : s.horas < 72 ? 2.4 : 3.2,
+      brillo: s.horas < 24 ? 0.9 : s.horas < 72 ? 0.6 : 0.35,
+      fase: Math.random(),
+    }));
+    let t = 0;
+    const sis = {
+      proyectar() { vivos.forEach((s) => { s.p = map.latLngToLayerPoint([s.lat, s.lon]); }); },
+      paso(dt, v) {
+        t += dt;
+        ctx.lineWidth = 1.6;
+        for (const s of vivos) {
+          if (!dentro(s.p, v)) continue;
+          const radio = 10 + s.mag * 7;
+          for (let k = 0; k < SISMO_ONDAS; k++) {
+            const f = (t / s.periodo + s.fase + k / SISMO_ONDAS) % 1;
+            ctx.strokeStyle = `rgba(${COLOR_SISMO(s.mag)},${(s.brillo * (1 - f) * 0.5).toFixed(3)})`;
+            ctx.beginPath(); ctx.arc(s.p.x, s.p.y, 4 + radio * f, 0, 6.283); ctx.stroke();
+          }
+        }
+      },
+      quitar() { sacar(sis); },
+    };
+    sumar(sis);
+    return sis;
+  }
+
   // ---------- Lluvia: gotas en diagonal sobre los municipios con lluvia pronosticada
   // zonas: [{ anillo: [[lat, lon], ...], mm }] (el polígono más grande de cada municipio).
   const MAX_GOTAS = 900, CAIDA_S = 0.35, SALPICA_S = 0.25;
@@ -527,5 +564,5 @@
   }
 
   // calidad y costoMs: solo lectura, para comprobar el ajuste automático desde la consola.
-  window.VIVO = { agua, fuego, viento, olas, lluvia, entrada, reducido: RM, get calidad() { return calidad; }, get costoMs() { return costoMedio; } };
+  window.VIVO = { agua, fuego, viento, olas, sismos, lluvia, entrada, reducido: RM, get calidad() { return calidad; }, get costoMs() { return costoMedio; } };
 })();
