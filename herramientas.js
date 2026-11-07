@@ -188,6 +188,10 @@
     .resumen b{color:var(--sobre-noche);font-weight:700}
     .resumen small{grid-column:2;color:var(--sobre-noche-tenue)}
     .resumen .alto b{color:var(--sodio)}
+    body.proyector header.sitio{display:none}
+    body.proyector .visor{height:100svh}
+    .qr-vista{background:#fff;color:#04060A;padding:8px 8px 6px;border-radius:var(--r-sm);text-align:center;font:600 12px/1.3 var(--familia);box-shadow:0 0 0 1px #262D36}
+    .qr-vista svg{display:block;width:132px;height:132px}
     .rec-barra{height:3px;margin-top:10px;background:#262D36;border-radius:2px;overflow:hidden}
     .rec-barra i{display:block;height:100%;width:0;background:var(--sodio)}
     .calor-panel ul{list-style:none;display:flex;flex-wrap:wrap;gap:4px 16px;padding:0;margin:6px 0 0;color:var(--sobre-noche-tenue)}
@@ -235,8 +239,8 @@
     ["Bosque y clima", [["t-bosque", "Pérdida de bosque", 1], ["t-altura", "Altura del bosque", 1], ["t-seco", "Corredor Seco", 1], ["t-calor", "Islas de calor", 1]]],
     ["Luz y cambios", [["t-noche", "La noche año por año", 1], ["t-apagon", "Apagones tras un desastre", 1], ["t-antes", "Antes y después", 1]]],
     ["Tierra", [["t-sismos", "Sismos fuertes desde 1900", 1], ["t-fallas", "Fallas y volcanes", 1]]],
-    ["Emergencias", [["t-resumen", "Riesgos de hoy", 1], ["t-expuestos", "Personas con lluvia fuerte", 1], ["t-cercana", "Ayuda más cercana", 1]]],
-    ["Herramientas", [["t-aqui", "¿Qué hay aquí?", 1], ["t-medir", "Medir distancia y área", 1], ["t-preguntas", "Preguntas al mapa", 1],
+    ["Emergencias", [["t-resumen", "Riesgos de hoy", 1], ["t-expuestos", "Personas con lluvia fuerte", 1], ["t-laderas", "Deslizamientos con lluvia de hoy", 1], ["t-cercana", "Ayuda más cercana", 1]]],
+    ["Herramientas", [["t-proyector", "Modo proyector con QR", 1], ["t-aqui", "¿Qué hay aquí?", 1], ["t-medir", "Medir distancia y área", 1], ["t-preguntas", "Preguntas al mapa", 1],
       ["t-compartir", "Copiar enlace de esta vista"], ["t-bajar", "Descargar capas visibles"], ["t-imprimir", "Imprimir mapa"], ["t-offline", "Guardar para usar sin internet"]]],
   ];
   // Cada grupo se muestra solo en el cajón, cuando se toca su ícono del riel.
@@ -270,6 +274,8 @@
   panelExpuestos.className = "noche-panel calor-panel";
   const panelCercana = document.createElement("div");
   panelCercana.className = "calor-panel";
+  const panelLaderas = document.createElement("div");
+  panelLaderas.className = "noche-panel calor-panel";
   const panelResumen = document.createElement("div");
   panelResumen.className = "calor-panel";
   panelResumen.setAttribute("aria-live", "polite");
@@ -307,7 +313,7 @@
   hoja.className = "hoja"; hoja.hidden = true;
   hoja.setAttribute("aria-label", "Resultado de la herramienta");
   hoja.innerHTML = `<div class="hoja-cab"><b>Resultado</b><button type="button" class="cerrar" id="hoja-min" aria-expanded="true">Ocultar</button></div><div class="hoja-cuerpo"></div>`;
-  hoja.querySelector(".hoja-cuerpo").append(panelRecorrido, panelResumen, msg, panelPreguntas, panelAntes, panelNoche, panelSismos, panelBosque, panelCalor, panelCasas, panelAltura, panelSeco, panelFonseca, panelExpuestos, panelCercana);
+  hoja.querySelector(".hoja-cuerpo").append(panelRecorrido, panelResumen, panelLaderas, msg, panelPreguntas, panelAntes, panelNoche, panelSismos, panelBosque, panelCalor, panelCasas, panelAltura, panelSeco, panelFonseca, panelExpuestos, panelCercana);
   visor.append(riel, cajon, hoja);
   const enCelular = () => matchMedia("(max-width: 700px)").matches;
   let abierto = null;
@@ -339,7 +345,7 @@
   $("cajon-cerrar").onclick = () => cerrarCajon(true);
   document.addEventListener("keydown", (e) => { if (e.key === "Escape" && abierto) cerrarCajon(true); });
   // Una herramienta de datos a la vez (DESIGN.md, anexo 2): encender una apaga la anterior.
-  const EXCLUSIVAS = ["t-resumen", "t-inunda", "t-casas", "t-lagos", "t-fonseca", "t-fondo", "t-bosque", "t-altura", "t-seco", "t-calor", "t-noche", "t-apagon", "t-antes", "t-fallas", "t-preguntas", "t-expuestos"];
+  const EXCLUSIVAS = ["t-resumen", "t-laderas", "t-inunda", "t-casas", "t-lagos", "t-fonseca", "t-fondo", "t-bosque", "t-altura", "t-seco", "t-calor", "t-noche", "t-apagon", "t-antes", "t-fallas", "t-preguntas", "t-expuestos"];
   barra.addEventListener("click", (e) => {
     const b = e.target.closest(".btn"); if (!b) return;
     if (EXCLUSIVAS.includes(b.id) && b.getAttribute("aria-pressed") !== "true")
@@ -1044,12 +1050,20 @@
       filas.push({ capa: "storms", t: "Ciclones", v: cerca.length ? `${s.classification} ${s.name}${cerca.length > 1 ? ` y ${cerca.length - 1} más` : ""}` : "ninguno cerca", alto: cerca.length > 0,
         d: `${cerca.length ? `A ${num(km(centro, [s.latitudeNumeric, s.longitudeNumeric]))} km del centro de la región, vientos de ${s.intensity} nudos.` : `Ninguno a menos de ${num(CICLON_CERCA_KM)} km.`} ${nhc.activeStorms.length} activo(s) en total según el NHC; copia ${cuandoFue(nhc.copiado_utc)}.`, en: s && [s.latitudeNumeric, s.longitudeNumeric] });
     } else filas.push({ capa: "storms", t: "Ciclones", v: "sin dato" });
+    // Alertas automáticas de GDACS que tocan la región; se ordenan de roja a verde.
+    const NIVEL = { Red: 3, Orange: 2, Green: 1 };
+    const gd = await P.eventosGDACS().catch(() => null);
+    if (gd) {
+      const e = [...gd].sort((a_, b_) => (NIVEL[b_.properties.alertlevel] || 0) - (NIVEL[a_.properties.alertlevel] || 0))[0], p = e?.properties;
+      filas.push({ capa: "gdacs", t: "Alertas GDACS", v: gd.length ? `${gd.length} activa(s), la mayor ${P.GDACS_NIVEL[p.alertlevel] || p.alertlevel}` : "ninguna", alto: gd.some((x) => x.properties.alertlevel !== "Green"),
+        d: e ? `${P.GDACS_TIPO[p.eventtype]?.[0] || p.eventtype}: ${p.name}. Alerta automática de la ONU y la UE, no oficial del país.` : "GDACS no tiene eventos activos que toquen la región.", en: e && [e.geometry.coordinates[1], e.geometry.coordinates[0]] });
+    } else filas.push({ capa: "gdacs", t: "Alertas GDACS", v: "sin dato", d: "GDACS no respondió." });
     return filas;
   }
   // Reporte del día: una página aparte, blanca y para papel, con un mapa esquemático (sin mosaicos: imprime
   // nítido y no depende de servicios externos), las filas de «Riesgos de hoy», sus fuentes y la hora.
   const FUENTE_RESUMEN = { fires: "NASA FIRMS, VIIRS 375 m (medido)", meteo: "Open-Meteo, modelo de pronóstico; población WorldPop 2025 (modelo)",
-    wind: "Open-Meteo, modelo de pronóstico (cuadrícula de 0,5°)", waves: "Open-Meteo Marine, modelo (cuadrícula de 0,5°)", quakes: "USGS ComCat (medido)", storms: "NOAA NHC (medido y pronóstico)" };
+    wind: "Open-Meteo, modelo de pronóstico (cuadrícula de 0,5°)", waves: "Open-Meteo Marine, modelo (cuadrícula de 0,5°)", quakes: "USGS ComCat (medido)", storms: "NOAA NHC (medido y pronóstico)", gdacs: "GDACS, Naciones Unidas y Comisión Europea (alerta automática)" };
   const REPORTE_ANCHO = 640;
   const ROTULOS_REPORTE = [["Honduras", 14.75, -86.9], ["El Salvador", 13.72, -88.95], ["Guatemala", 15.4, -90.6], ["Belice", 17.2, -88.75],
     ["Nicaragua", 12.9, -85.6], ["Mar Caribe", 17.0, -84.6], ["Océano Pacífico", 12.2, -89.6]];
@@ -1076,7 +1090,7 @@ ${mapaReporte(filas)}
 <table><thead><tr><th>#</th><th>Tema</th><th>Hoy</th><th>Detalle y fuente</th></tr></thead><tbody>
 ${filas.map((f, i) => `<tr><td class="n">${i + 1}</td><td>${esc(f.t)}</td><td${f.alto ? ' class="alto"' : ""}>${esc(f.v)}${f.alto ? "<br><small>Pasa el nivel de referencia</small>" : ""}</td><td>${esc(f.d || "")}<br><small>Fuente: ${esc(FUENTE_RESUMEN[f.capa] || "")}</small></td></tr>`).join("")}
 </tbody></table>
-<p><small>Niveles de referencia del sitio: lluvia de ${LLUVIA_FUERTE_HOY_MM} mm en el día, viento de ${VIENTO_FUERTE_KMH} km/h, olas de ${num(OLA_ALTA_M, 1)} m, sismo de magnitud 5, ciclón a menos de ${num(CICLON_CERCA_KM)} km o un foco de calor de 20 MW. Los puntos del mapa marcan el lugar del valor más alto de cada tema; los que quedan fuera del recuadro no se dibujan.</small></p>
+<p><small>Niveles de referencia del sitio: lluvia de ${LLUVIA_FUERTE_HOY_MM} mm en el día, viento de ${VIENTO_FUERTE_KMH} km/h, olas de ${num(OLA_ALTA_M, 1)} m, sismo de magnitud 5, ciclón a menos de ${num(CICLON_CERCA_KM)} km, un foco de calor de 20 MW o una alerta GDACS naranja o roja. Los puntos del mapa marcan el lugar del valor más alto de cada tema; los que quedan fuera del recuadro no se dibujan.</small></p>
 <p class="aviso"><b>No es un sistema oficial de alerta.</b> Son datos abiertos con retraso, modelos y estimaciones por satélite. Las alertas y decisiones corresponden a COPECO (Honduras) y a Protección Civil (El Salvador).</p>
 <p><small>Vista en vivo: ${esc(location.href)}</small></p></main></body></html>`;
     const url = URL.createObjectURL(new Blob([html], { type: "text/html;charset=utf-8" }));
@@ -1097,7 +1111,7 @@ ${filas.map((f, i) => `<tr><td class="n">${i + 1}</td><td>${esc(f.t)}</td><td${f
     if ($("t-resumen").getAttribute("aria-pressed") !== "true") return;   // lo cerraron mientras cargaba
     if (filas.every((f) => f.v === "sin dato")) { panelResumen.classList.remove("on"); $("t-resumen").setAttribute("aria-pressed", "false"); panelResumen.innerHTML = ""; sinDatos("No llegó ningún dato. Vuelve a intentarlo en unos minutos."); return; }
     panelResumen.innerHTML = `<ul class="resumen">${filas.map((f, i) => `<li${f.alto ? ' class="alto"' : ""}><button type="button" data-i="${i}"><span>${esc(f.t)}</span><b>${esc(f.v)}</b>${f.d ? `<small>${esc(f.d)}</small>` : ""}</button></li>`).join("")}</ul>
-      <p style="margin:10px 0 0;color:var(--sobre-noche-tenue);max-width:62ch">En color, lo que pasa de un nivel de referencia del sitio (lluvia de ${LLUVIA_FUERTE_HOY_MM} mm en el día, viento de ${VIENTO_FUERTE_KMH} km/h, olas de ${num(OLA_ALTA_M, 1)} m, sismo de magnitud 5, ciclón cerca o un foco de 20 MW). No son umbrales de alerta: esos los fijan COPECO y Protección Civil.</p>`;
+      <p style="margin:10px 0 0;color:var(--sobre-noche-tenue);max-width:62ch">En color, lo que pasa de un nivel de referencia del sitio (lluvia de ${LLUVIA_FUERTE_HOY_MM} mm en el día, viento de ${VIENTO_FUERTE_KMH} km/h, olas de ${num(OLA_ALTA_M, 1)} m, sismo de magnitud 5, ciclón cerca, un foco de 20 MW o una alerta GDACS naranja o roja). No son umbrales de alerta: esos los fijan COPECO y Protección Civil.</p>`;
     panelResumen.insertAdjacentHTML("beforeend", `<p style="margin:10px 0 0"><button type="button" class="btn" id="t-reporte">Abrir el reporte del día para imprimir o guardar en PDF</button></p>`);
     $("t-reporte").addEventListener("click", () => reporteDia(filas));
     panelResumen.querySelectorAll("button[data-i]").forEach((b) => b.addEventListener("click", () => {
@@ -1107,6 +1121,100 @@ ${filas.map((f, i) => `<tr><td class="n">${i + 1}</td><td>${esc(f.t)}</td><td${f
     }));
     avisar("Toca una fila para encender su capa e ir al lugar del valor más alto.");
   };
+
+  // ================= Deslizamientos con lluvia de hoy =================
+  // Cruza la lluvia pronosticada para hoy en cada municipio con la amenaza de deslizamientos de SEDAC (2000).
+  // La amenaza se lee del color de las imágenes de GIBS (permiten leerlas desde el navegador): se toman hasta
+  // 36 puntos dentro de cada municipio y se guarda la clase más alta y la parte del municipio en clase alta.
+  const LADERA_URL = (z, y, x) => `https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/NDH_Landslide_Hazard_Distribution_2000/default/default/GoogleMapsCompatible_Level7/${z}/${y}/${x}.png`;
+  const LADERA_Z = 7, LADERA_MUESTRAS = 6, LADERA_MEDIA_ALTA = 7, LADERA_ALTA = 8;
+  const LADERA_CLASE = { "254,254,254": 2, "255,254,204": 3, "255,237,160": 4, "254,217,118": 5, "254,178,76": 6, "253,141,60": 7, "252,78,32": 8, "177,0,38": 9 };
+  const LADERA_PALETA = Object.entries(LADERA_CLASE).map(([k, c]) => [k.split(",").map(Number), c]), LADERA_TOLERANCIA = 30;
+  const LADERA_NOMBRE = { 2: "muy baja", 3: "baja", 4: "baja a moderada", 5: "moderada", 6: "media", 7: "media a alta", 8: "alta", 9: "muy alta" };
+  const LADERA_COLOR = { 7: "#FD8D3C", 8: "#FC4E20", 9: "#E0303F" };
+  const UMBRAL_LADERA = [25, 150, 25];
+  let amenazaMuni = null, capaLaderas = null, umbralLadera = 50, laderaEncendida = false;
+  const mosaicos = new Map();
+  function mosaico(x, y) {
+    const k = `${x}/${y}`;
+    if (!mosaicos.has(k)) mosaicos.set(k, new Promise((ok) => {
+      const img = new Image(); img.crossOrigin = "anonymous";
+      img.onload = () => { const c = document.createElement("canvas"); c.width = c.height = 256; const g = c.getContext("2d", { willReadFrequently: true }); g.drawImage(img, 0, 0); ok(g.getImageData(0, 0, 256, 256).data); };
+      img.onerror = () => ok(null);
+      img.src = LADERA_URL(LADERA_Z, y, x);
+    }));
+    return mosaicos.get(k);
+  }
+  async function claseEn(lat, lon) {
+    const n = 2 ** LADERA_Z * 256, r = (lat * Math.PI) / 180;
+    const px = ((lon + 180) / 360) * n, py = ((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2) * n;
+    const datos = await mosaico(Math.floor(px / 256), Math.floor(py / 256));
+    if (!datos) return null;
+    const i = ((Math.floor(py) % 256) * 256 + (Math.floor(px) % 256)) * 4;
+    if (!datos[i + 3]) return null;
+    // El color más parecido de la paleta: el navegador puede correr un poco los colores al dibujar la imagen.
+    let clase = null, mejor = LADERA_TOLERANCIA;
+    for (const [[r, g, b], c] of LADERA_PALETA) { const d = Math.abs(datos[i] - r) + Math.abs(datos[i + 1] - g) + Math.abs(datos[i + 2] - b); if (d < mejor) { mejor = d; clase = c; } }
+    return clase;
+  }
+  async function calcularAmenaza(geo) {
+    const res = {};
+    await Promise.all(geo.features.map(async (f) => {
+      const pols = f.geometry.type === "Polygon" ? [f.geometry.coordinates] : f.geometry.coordinates;
+      const xs = pols.flatMap((p) => p[0].map((c) => c[0])), ys = pols.flatMap((p) => p[0].map((c) => c[1]));
+      const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)], puntos = [];
+      for (let i = 0; i < LADERA_MUESTRAS; i++) for (let j = 0; j < LADERA_MUESTRAS; j++) {
+        const x = x0 + ((i + 0.5) / LADERA_MUESTRAS) * (x1 - x0), y = y0 + ((j + 0.5) / LADERA_MUESTRAS) * (y1 - y0);
+        if (dentro(x, y, pols)) puntos.push([y, x]);
+      }
+      if (!puntos.length) { const c = L.geoJSON(f).getBounds().getCenter(); puntos.push([c.lat, c.lng]); }
+      const clases = (await Promise.all(puntos.map(([la, lo]) => claseEn(la, lo)))).filter((c) => c != null);
+      if (clases.length) res[f.id] = { max: Math.max(...clases), alta: clases.filter((c) => c >= LADERA_ALTA).length / clases.length };
+    }));
+    return res;
+  }
+  function dibujarLaderas() {
+    capaLaderas?.remove();
+    const d = datos, k = d.lluvia.fechas.indexOf(new Date().toLocaleDateString("en-CA", { timeZone: "America/Tegucigalpa" }));
+    const filas = d.geo.features.map((f) => ({ f, mm: d.lluvia.municipios[f.id]?.[k]?.[0], a: amenazaMuni[f.id], pob: d.mun[f.id]?.pob, dep: deptos?.municipios?.[f.id] }))
+      .filter((x) => x.mm >= umbralLadera && x.a?.max >= LADERA_MEDIA_ALTA)
+      .sort((p, q) => q.a.max - p.a.max || q.mm - p.mm);
+    capaLaderas = L.geoJSON({ type: "FeatureCollection", features: filas.map((x) => x.f) }, {
+      style: (f) => { const c = LADERA_COLOR[amenazaMuni[f.id].max]; return { color: c, weight: 2, opacity: 1, fillColor: c, fillOpacity: 0.3 }; },
+      onEachFeature: (f, l) => { const x = filas.find((y) => y.f === f); l.bindTooltip(`${esc(f.properties.n)}: ${num(x.mm)} mm hoy, amenaza ${LADERA_NOMBRE[x.a.max]} (${num(x.a.alta * 100)} % del municipio en alta o muy alta)`); },
+    }).addTo(map);
+    $("t-umbral-l-v").value = `${umbralLadera} mm`;
+    const total = filas.reduce((s_, x) => s_ + (x.pob || 0), 0);
+    $("t-laderas-res").innerHTML = filas.length
+      ? `<p style="margin:10px 0 0;color:var(--sobre-noche)"><b>${filas.length}</b> municipio(s) con ${umbralLadera} mm o más hoy y laderas de amenaza media a alta o mayor; viven unas <b>${num(redondeo(total, 1000))}</b> personas en ellos.</p>
+        <table aria-label="Municipios con lluvia y amenaza de deslizamiento"><thead><tr><th scope="col">Municipio</th><th scope="col">Lluvia hoy</th><th scope="col">Amenaza más alta</th><th scope="col">Parte alta</th></tr></thead>
+        <tbody>${filas.slice(0, 25).map((x) => `<tr><td>${esc(x.f.properties.n)}${x.dep ? ` (${esc(x.dep[0])})` : ""}</td><td class="n">${num(x.mm)} mm</td><td>${LADERA_NOMBRE[x.a.max]}</td><td class="n">${num(x.a.alta * 100)} %</td></tr>`).join("")}</tbody></table>${filas.length > 25 ? `<p style="margin:6px 0 0">Y ${filas.length - 25} más en el mapa.</p>` : ""}`
+      : `<p style="margin:10px 0 0;color:var(--sobre-noche)">Hoy ningún municipio con amenaza media a alta llega a ${umbralLadera} mm de lluvia pronosticada. Baja el umbral para ver los más cercanos.</p>`;
+  }
+  $("t-laderas").onclick = async () => {
+    const on = $("t-laderas").getAttribute("aria-pressed") !== "true";
+    $("t-laderas").setAttribute("aria-pressed", String(on));
+    panelLaderas.classList.toggle("on", on);
+    const chk = $("chk-landslide");
+    if (!on) { capaLaderas?.remove(); capaLaderas = null; panelLaderas.innerHTML = ""; avisar(""); if (laderaEncendida && chk?.checked) { chk.checked = false; chk.dispatchEvent(new Event("change", { bubbles: true })); } laderaEncendida = false; return; }
+    panelLaderas.innerHTML = `<p style="margin:0">Leyendo la amenaza de deslizamientos de cada municipio…</p>`;
+    const d = await datosPunto();
+    deptos = deptos || (await cargar("data/departamentos.json"));
+    if (!d.geo || !d.lluvia?.municipios) { panelLaderas.classList.remove("on"); panelLaderas.innerHTML = ""; $("t-laderas").setAttribute("aria-pressed", "false"); sinDatos("Todavía no hay pronóstico de lluvia por municipio en el sitio."); return; }
+    amenazaMuni = amenazaMuni || (await calcularAmenaza(d.geo));
+    if ($("t-laderas").getAttribute("aria-pressed") !== "true") return;   // lo cerraron mientras leía
+    if (!Object.keys(amenazaMuni).length) { panelLaderas.innerHTML = ""; panelLaderas.classList.remove("on"); $("t-laderas").setAttribute("aria-pressed", "false"); sinDatos("No se pudo leer el mapa de amenaza de la NASA. Prueba en unos minutos."); return; }
+    if (chk && !chk.checked) { chk.checked = true; chk.dispatchEvent(new Event("change", { bubbles: true })); laderaEncendida = true; }
+    const [m, M, paso] = UMBRAL_LADERA;
+    panelLaderas.innerHTML = `<div class="fila"><label for="t-umbral-l">Lluvia de hoy desde</label><input type="range" id="t-umbral-l" min="${m}" max="${M}" step="${paso}" value="${umbralLadera}"><output id="t-umbral-l-v" for="t-umbral-l"></output></div>
+      <div id="t-laderas-res" aria-live="polite"></div>
+      <p style="margin:12px 0 0;color:var(--sobre-noche-tenue);max-width:62ch">Lluvia de hoy según el modelo de Open-Meteo en un punto de cada municipio, cruzada con la amenaza de deslizamientos de SEDAC (modelo del año 2000, celda de unos 5 km). «Parte alta» es la parte del municipio en amenaza alta o muy alta. Sirve para priorizar dónde mirar, no para predecir un deslizamiento: la lluvia acumulada de días anteriores también pesa.</p>`;
+    $("t-umbral-l").addEventListener("input", (e) => { umbralLadera = +e.target.value; dibujarLaderas(); });
+    dibujarLaderas();
+    avisar("Mueve el umbral de lluvia. Naranja: amenaza media a alta; rojo: alta o muy alta. Las alertas oficiales son de COPECO y Protección Civil.");
+  };
+  if (!document.querySelector("#sources [data-laderas]")) $("sources")?.insertAdjacentHTML("beforeend",
+    `<tr data-laderas><td>Deslizamientos con lluvia de hoy (herramienta)</td><td><a href="https://open-meteo.com/">Open-Meteo</a> (CC BY 4.0) × SEDAC Natural Disaster Hotspots, amenaza de deslizamientos (vía NASA GIBS)</td><td>Pronóstico × modelo histórico</td><td>Archivo del sitio y GIBS</td><td>Datos abiertos</td><td>Amenaza de 2000 a ~5 km leída del color de la imagen; lluvia en un punto por municipio. No predice deslizamientos.</td></tr>`);
 
   if (!document.querySelector("#sources [data-expuestos]")) $("sources")?.insertAdjacentHTML("beforeend",
     `<tr data-expuestos><td>Personas con lluvia fuerte (herramienta)</td><td><a href="https://open-meteo.com/">Open-Meteo</a> (CC BY 4.0) × <a href="https://www.worldpop.org/">WorldPop</a> 2025 (CC BY 4.0); departamentos de <a href="https://www.geoboundaries.org/">geoBoundaries</a> 6.0</td><td>Pronóstico × modelo</td><td>Archivo del sitio</td><td>Datos abiertos</td><td>Un punto por municipio: en municipios grandes la lluvia varía mucho. No es una alerta.</td></tr>`);
@@ -1413,6 +1521,8 @@ ${filas.map((f, i) => `<tr><td class="n">${i + 1}</td><td>${esc(f.t)}</td><td${f
     { capas: ["meteo"], vista: [14.3, -87.6, 7], t: "La lluvia de hoy", x: "Cae lluvia sobre cada municipio con 5 mm o más pronosticados para hoy; más densa donde llueve más. Es pronóstico de modelo, no medición." },
     { capas: ["wind"], vista: [14.6, -87.2, 6.5], t: "El viento ahora", x: "Cada estela sigue la dirección y la fuerza del viento a 10 m de altura, copiado cada 3 horas de Open-Meteo." },
     { capas: ["waves"], vista: [14.4, -87.2, 6.5], t: "Las olas que llegan a la costa", x: "Frentes de ola que avanzan hacia el Golfo de Fonseca y la costa del Caribe; más largos y claros donde las olas son más altas." },
+    { capas: ["floods"], vista: [15.3, -86.5, 7], t: "El agua fuera de su cauce", x: "Agua donde normalmente no hay, detectada por los satélites MODIS de la NASA en los últimos 3 días. Las nubes de una tormenta la tapan: si no hay color, puede ser que no se vio." },
+    { b: "t-laderas", t: "Laderas que hoy reciben mucha lluvia", x: "Cruzando la lluvia pronosticada para hoy con el mapa de amenaza de deslizamientos de la NASA, se ven los municipios donde conviene mirar las laderas. Prioriza; no predice." },
     { capas: ["quakes"], vista: [13.4, -88.6, 7], t: "La tierra que tiembla", x: "Sismos de magnitud 2,5 o más del último mes según el USGS. Los de la última semana laten: más grande la onda con más magnitud, más viva si fue en las últimas 24 horas." },
   ];
   let pasos = SATELITE, pasoR = -1, autoR = false, relojR = 0, encendidas = [];
@@ -1526,6 +1636,47 @@ ${filas.map((f, i) => `<tr><td class="n">${i + 1}</td><td>${esc(f.t)}</td><td${f
   const pie = document.createElement("p");
   pie.className = "print-only";
   visor.after(pie); // debajo del mapa impreso
+  // ================= Modo proyector con QR =================
+  // Pantalla completa sin la barra del sitio y un código QR con el enlace de esta vista (centro, zoom y capas),
+  // para que el público la abra en su celular. El QR se rehace cuando cambia la vista.
+  const QR_JS = "https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js";
+  const QR_SRI = "sha384-mZT2gIty7ZDdOGkxfP6joZcYdMW1Jvj9dRlfpTmaJAKKXTqzygtB22k7FLe+KZC1";
+  const QR_CELDA = 3, QR_ESPERA_MS = 400;
+  let qrCarga = null, ctlQR = null, relojQR = 0;
+  const cargarQR = () => qrCarga ??= new Promise((ok, mal) => {
+    const sc = Object.assign(document.createElement("script"), { src: QR_JS, integrity: QR_SRI, crossOrigin: "anonymous" });
+    sc.onload = ok; sc.onerror = () => { qrCarga = null; mal(new Error("no cargó el generador de QR")); };
+    document.head.appendChild(sc);
+  });
+  function pintarQR() {
+    const caja = ctlQR?.getContainer()?.querySelector(".qr-svg"); if (!caja || typeof qrcode === "undefined") return;
+    const q = qrcode(0, "M"); q.addData(location.href); q.make();
+    caja.innerHTML = q.createSvgTag({ cellSize: QR_CELDA, margin: 2, scalable: true, alt: "Código QR con el enlace de esta vista del mapa" });
+  }
+  const rehacerQR = () => { clearTimeout(relojQR); relojQR = setTimeout(pintarQR, QR_ESPERA_MS); };
+  function salirProyector() {
+    document.body.classList.remove("proyector");
+    ctlQR?.remove(); ctlQR = null;
+    map.off("moveend", rehacerQR); $("menu").removeEventListener("change", rehacerQR);
+    $("t-proyector").setAttribute("aria-pressed", "false");
+    setTimeout(() => map.invalidateSize(), 0);
+  }
+  $("t-proyector").onclick = async () => {
+    if ($("t-proyector").getAttribute("aria-pressed") === "true") { if (document.fullscreenElement) document.exitFullscreen(); salirProyector(); return; }
+    $("t-proyector").setAttribute("aria-pressed", "true");
+    document.body.classList.add("proyector");
+    try { await document.documentElement.requestFullscreen?.(); } catch { /* sin pantalla completa: igual se oculta la barra */ }
+    setTimeout(() => map.invalidateSize(), 0);
+    ctlQR = L.control({ position: "topright" });
+    ctlQR.onAdd = () => { const d = L.DomUtil.create("div", "qr-vista"); L.DomEvent.disableClickPropagation(d);
+      d.innerHTML = `<div class="qr-svg" role="img" aria-label="Código QR con el enlace de esta vista"></div>Abre esta vista<br>en tu celular`; return d; };
+    ctlQR.addTo(map);
+    try { await cargarQR(); pintarQR(); } catch (e) { ctlQR.getContainer().querySelector(".qr-svg").textContent = "No se pudo crear el QR."; }
+    map.on("moveend", rehacerQR); $("menu").addEventListener("change", rehacerQR);
+    avisar("Modo proyector: pulsa Esc o el mismo botón para salir. El QR lleva al centro, el zoom y las capas de la pantalla.");
+  };
+  document.addEventListener("fullscreenchange", () => { if (!document.fullscreenElement && $("t-proyector").getAttribute("aria-pressed") === "true") salirProyector(); });
+
   $("t-imprimir").onclick = () => {
     pie.textContent = `Impreso el ${new Date().toLocaleString("es")} desde ${location.href}. Capas: ${capasActivas().map((id) => REG[id].name).join(", ") || "ninguna"}. No es un sistema oficial de alerta: siga a COPECO o a Protección Civil.`;
     map.invalidateSize();

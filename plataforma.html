@@ -156,6 +156,7 @@ th{font-weight:700;color:var(--tenue);font-size:.8125rem}
 .search-msg{margin:4px 2px 0;font-size:12px;max-width:300px}
 .search-msg:empty{display:none}
 .pop-list{margin:6px 0 4px;padding-left:16px}
+.gdacs-icono{width:28px;height:28px;margin:8px;border-radius:50%;background:var(--v);color:var(--t);font:800 14px/28px var(--familia);text-align:center;box-shadow:0 0 0 2px #04060A,0 0 0 3px rgba(255,255,255,.7)}
 </style>
 </head>
 <body>
@@ -455,6 +456,28 @@ function spark(vals){
   return `<svg class="spark" viewBox="0 0 ${W} ${H}" role="img" aria-label="Tendencia del caudal"><polyline fill="none" stroke="#F5A623" stroke-width="2" points="${vals.map((val,i)=>val==null?"":`${x(i).toFixed(1)},${y(val).toFixed(1)}`).join(" ")}"/></svg>`;
 }
 
+// GDACS: copia de data/gdacs.json (actualizar_datos.py gdacs) o, si falta, la API: eventos en curso (EVENTS4APP) más los que nombran a Honduras o El Salvador (las sequías largas no
+// salen en la lista de en curso). Se quedan los que caen en la región o nombran a uno de los dos países.
+const GDACS_API="https://www.gdacs.org/gdacsapi/api/events/geteventlist/";
+const GDACS_COLOR={Green:"#3FA34D",Orange:"#F28C28",Red:"#D7263D"}, GDACS_NIVEL={Green:"verde",Orange:"naranja",Red:"roja"};
+const GDACS_TIPO={EQ:["Sismo","S"],TC:["Ciclón tropical","C"],FL:["Inundación","I"],VO:["Volcán","V"],DR:["Sequía","Q"],WF:["Incendio forestal","F"]};
+const GDACS_ZONA={s:9.5,n:19.5,w:-93,e:-80.5};
+const GDACS_MAX_H=12;  // la copia en data/ se renueva cada hora (o cada 6 h si no cambia)
+async function eventosGDACS(){
+  // Primero la copia del sitio (GDACS tiene una protección antibots que corta algunas lecturas desde el navegador).
+  try{ const d=await fetchJSON("data/gdacs.json",{cache:"no-cache"});
+    if(Array.isArray(d?.features)&&(Date.now()-Date.parse(d.copiado_utc))/36e5<GDACS_MAX_H) return d.features; }catch{}
+  const pedir=u=>fetchJSON(u).then(d=>d?.features||[]).catch(()=>null);
+  const listas=await Promise.all([GDACS_API+"EVENTS4APP",...["Honduras","El Salvador"].map(p=>`${GDACS_API}SEARCH?eventlist=EQ;TC;FL;VO;DR;WF&country=${encodeURIComponent(p)}`)].map(pedir));
+  if(listas.every(l=>l===null)) throw new Error("GDACS no respondió; prueba en unos minutos");
+  const vistos=new Set(), Z=GDACS_ZONA;
+  return listas.flat().filter(Boolean).filter(e=>{ const p=e.properties, k=p.eventtype+p.eventid; if(vistos.has(k)) return false; vistos.add(k);
+    if(e.geometry?.type!=="Point") return false;
+    const b=e.bbox||[...e.geometry.coordinates,...e.geometry.coordinates];
+    const toca=!(b[3]<Z.s||b[1]>Z.n||b[2]<Z.w||b[0]>Z.e), nombra=/Honduras|El Salvador/.test(p.country||"");
+    return (toca||nombra)&&(p.iscurrent==="true"||nombra&&(!p.todate||Date.now()-Date.parse(p.todate)<30*864e5)); });
+}
+
 // ================= Definición de capas =================
 const OM_TZ="America/Tegucigalpa";
 const meteoVars={
@@ -634,6 +657,34 @@ const LAYERS=[
   make:id=>bucleGIBS(id,{capa:"IMERG_Precipitation_Rate_30min",matriz:"GoogleMapsCompatible_Level6",cuadros:12,pasoMin:30,huecoMin:30,zoomMax:6,opacidad:.8,panel:"lluviasat",
     atrib:"Lluvia: NASA GPM IMERG vía "+GIBS_ATTR,quien:"Lluvia medida (IMERG)",retraso:"NASA la publica con unas 5–6 h de retraso: es lo que ya llovió, no lo que viene.",
     pausar:"Pausar la lluvia",animarTxt:"Animar las últimas 6 horas"})},
+ {id:"floods",group:"Riesgos",name:"Inundaciones vistas por satélite",kind:"Medido",
+  src:'NASA LANCE MODIS NRT Global Flood Product (combinado de 3 días) vía <a href="https://earthdata.nasa.gov/gibs">GIBS</a>',lic:"Datos abiertos de NASA",lim:"Agua fuera de su cauce normal detectada por MODIS (Terra y Aqua) en los últimos 3 días, celda ~250 m. Las nubes la tapan (no se ve agua bajo una tormenta) y las sombras de nubes o montañas pueden dar falsos positivos. No ve agua bajo los árboles ni entre casas.",
+  note:"Agua donde normalmente no hay, vista desde el espacio en los últimos 3 días.",
+  legend:{img:"https://gibs.earthdata.nasa.gov/legends/MODIS_Flood_H.svg"},
+  async make(id){
+    const capa="MODIS_Combined_Flood_3-Day", matriz="GoogleMapsCompatible_Level9", ult=await gibsHay(capa,matriz,"default");
+    const dia=ult?new Date(ult).toLocaleDateString("es-HN",{day:"numeric",month:"long",timeZone:"UTC"}):"último día disponible";
+    return watchTiles(id,L.tileLayer(`${GIBS}${capa}/default/default/${matriz}/{z}/{y}/{x}.png`,{maxNativeZoom:9,maxZoom:17,opacity:.9,pane:"raster",attribution:"Inundación: NASA LANCE MODIS vía "+GIBS_ATTR}),
+      `Agua de inundación detectada en los 3 días hasta el ${dia}. Si no ves color, no hubo detección (o las nubes la taparon).`);
+  }},
+ {id:"landslide",group:"Riesgos",name:"Amenaza de deslizamientos",kind:"Histórico (modelo 2000)",
+  src:'SEDAC Natural Disaster Hotspots (CIESIN, Banco Mundial y NGI) vía <a href="https://earthdata.nasa.gov/gibs">GIBS</a>',lic:"Datos abiertos de NASA SEDAC (citar CIESIN)",lim:"Modelo de 2000 que combina pendiente, suelo, sismos y lluvia extrema; celda ~5 km. Dice dónde es más probable un deslizamiento, no dónde va a ocurrir hoy. Para hoy, cruzarlo con la lluvia en «Deslizamientos con lluvia de hoy» (Riesgo).",
+  note:"Laderas donde un deslizamiento es más probable. No es el riesgo de hoy.",
+  legend:{img:"https://gibs.earthdata.nasa.gov/legends/NDH_Landslide_Hazard_Distribution_2000_H.svg"},
+  make:id=>gibs(id,"NDH_Landslide_Hazard_Distribution_2000","GoogleMapsCompatible_Level7",7,.6,"Amenaza de deslizamientos (modelo de 2000). No indica deslizamientos de hoy.")},
+ {id:"gdacs",group:"Riesgos",name:"Alertas internacionales (GDACS)",kind:"Alerta automática",
+  src:'<a href="https://www.gdacs.org/">GDACS</a> (Naciones Unidas y Comisión Europea)',lic:"Uso libre citando a GDACS",lim:"Alertas automáticas calculadas por modelos según el tamaño del evento y la gente expuesta. Verde: impacto bajo; naranja: medio; rojo: alto. No reemplazan a COPECO ni a Protección Civil.",
+  note:"Sismos, ciclones, inundaciones, volcanes, sequías e incendios activos que tocan la región.",
+  legend:{html:`<div class="lg-steps"><span><i style="background:#3FA34D"></i>Verde</span><span><i style="background:#F28C28"></i>Naranja</span><span><i style="background:#D7263D"></i>Rojo</span></div><small>Nivel de alerta de GDACS para cada evento.</small>`},
+  async make(id){
+    const eventos=await eventosGDACS(), g=L.layerGroup();
+    eventos.forEach(e=>{ const [lon,lat]=e.geometry.coordinates, p=e.properties, c=GDACS_COLOR[p.alertlevel]||GDACS_COLOR.Green;
+      L.marker([lat,lon],{icon:L.divIcon({className:"",iconSize:[44,44],html:`<div class="gdacs-icono" style="--v:${c};--t:${p.alertlevel==="Red"?"#fff":"#04060A"}">${esc(GDACS_TIPO[p.eventtype]?.[1]||"!")}</div>`}),title:`${GDACS_TIPO[p.eventtype]?.[0]||"Evento"}, alerta ${GDACS_NIVEL[p.alertlevel]||p.alertlevel}`})
+        .bindPopup(`<b>${esc(GDACS_TIPO[p.eventtype]?.[0]||p.eventtype)}: alerta ${esc(GDACS_NIVEL[p.alertlevel]||p.alertlevel)}</b><br>${esc(p.name)}<br>Desde el ${esc(p.fromdate.slice(0,10))}${p.todate?` hasta el ${esc(p.todate.slice(0,10))}`:""}<br><a href="${esc(p.url?.report||"https://www.gdacs.org/")}" target="_blank" rel="noopener">Reporte de GDACS</a><br><small>Alerta automática de GDACS, no oficial del país.</small>`).addTo(g); });
+    const nar=eventos.filter(e=>e.properties.alertlevel!=="Green").length;
+    setStatus(id,"ok",eventos.length?`${eventos.length} evento(s) que tocan la región${nar?`, ${nar} en naranja o rojo`:""}. Los de muchos países (como una sequía) se marcan en el punto que da GDACS, que puede caer fuera de la región.`:"GDACS no tiene eventos activos que toquen la región.");
+    return g;
+  }},
  {id:"soil",group:"Riesgos",name:"Humedad del suelo (experimental)",kind:"Calculado con satélite",
   src:'NASA SMAP L4 (zona de raíces) vía <a href="https://earthdata.nasa.gov/gibs">GIBS</a>',lic:"Datos abiertos de NASA",lim:"Resolución ~9 km; dato más reciente disponible (unos días de retraso). Experimental para deslizamientos: no es un índice de amenaza.",
   note:"Suelo saturado: más riesgo de deslizamiento con lluvia.",
@@ -1059,7 +1110,7 @@ buildMenu(); buildSources();
 LAYERS.filter(l=>l.on).forEach(l=>toggle(l.id,true));
 renderMoon(); renderMeteors(); renderPasses();
 // Lo que usa herramientas.js (compartir vista, ficha de un punto, imprimir, descargar, sismos desde 1900).
-window.PLATAFORMA={map,REG,toggle:(id,on)=>toggle(id,on),esc,BBOX,SHAPES};
+window.PLATAFORMA={map,REG,toggle:(id,on)=>toggle(id,on),esc,BBOX,SHAPES,eventosGDACS,GDACS_TIPO,GDACS_NIVEL};
 </script>
 <script src="herramientas.js"></script>
 </body>

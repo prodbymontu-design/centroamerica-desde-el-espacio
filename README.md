@@ -310,6 +310,18 @@ El recorrido «En vivo ahora» suma dos escenas al inicio (riesgos de hoy y nube
 
 El recorrido «En vivo ahora» suma la escena de la lluvia medida: 10 escenas.
 
+## 30. Inundaciones, deslizamientos, alertas GDACS y modo proyector (7 nov 2026)
+
+**Inundaciones vistas por satélite.** Capa con el producto de inundación casi en tiempo real de NASA LANCE MODIS (`MODIS_Combined_Flood_3-Day` en GIBS, ~250 m, 3 días). Las nubes tapan el agua y las sombras pueden dar falsos positivos.
+
+**Deslizamientos.** Capa «Amenaza de deslizamientos» (SEDAC, modelo de 2000, ~5 km) y herramienta «Deslizamientos con lluvia de hoy» (Riesgo): lee el color de las imágenes de GIBS en hasta 36 puntos por municipio (color más parecido de la paleta), y cruza la clase más alta con la lluvia de hoy de `data/lluvia_municipios.json`. Umbral de lluvia ajustable (25–150 mm); muestra municipios con amenaza media a alta o mayor y la gente que vive en ellos. Prioriza; no predice.
+
+**Alertas GDACS.** `python3 actualizar_datos.py gdacs` guarda en `data/gdacs.json` los eventos de GDACS en curso que tocan la región, más los que nombran a Honduras o El Salvador y terminaron hace menos de 30 días (sequías). Corre cada hora con el NHC. Se copia porque la protección antibots de GDACS corta algunas lecturas desde el navegador; si la copia falta o tiene más de 12 h, la página prueba la API directa. Aparece como capa y como fila de «Riesgos de hoy» y del reporte.
+
+**Modo proyector con QR.** En «Más»: pantalla completa sin la barra del sitio y un QR (qrcode-generator 1.4.4, MIT, cdnjs con SRI) con el enlace de la vista; se rehace al mover el mapa o cambiar capas. Esc o el mismo botón para salir.
+
+El recorrido «En vivo ahora» suma inundaciones y deslizamientos: 12 escenas.
+
 ## Verificar antes de presentar
 
 - Las capas de NASA GIBS (`VIIRS_Black_Marble`, `VIIRS_CityLights_2012`, `VIIRS_SNPP_DayNightBand_ENCC`) y los IDs de Earth Engine pueden cambiar. Si una imagen no aparece, revisa el nombre de la capa en https://nasa-gibs.github.io/gibs-api-docs/

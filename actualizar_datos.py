@@ -8,11 +8,13 @@ Guarda en `data/` lo que plataforma.html prefiere leer del propio sitio:
   tle  → data/iss_tle.txt       Elementos orbitales de la Estación Espacial (CelesTrak).
   visibles → data/visual_tle.txt  Satélites más brillantes (grupo "visual" de CelesTrak).
   focos → data/focos.json       Focos de calor de las últimas 48 h (NASA FIRMS, VIIRS), uno por punto.
+  gdacs → data/gdacs.json       Alertas de GDACS que tocan la región (su protección antibots corta
+                                algunas lecturas desde el navegador).
 
 Lo ejecuta la tarea de GitHub Actions (.github/workflows/actualizar-datos.yml), pero
 también funciona a mano, sin claves ni dependencias:
   python actualizar_datos.py          # ambas
-  python actualizar_datos.py nhc      # solo una (nhc, tle, visibles o focos)
+  python actualizar_datos.py nhc      # solo una (nhc, tle, visibles, focos o gdacs)
 
 Nunca escribe datos dudosos: si la respuesta no tiene la forma esperada, deja el
 archivo anterior como estaba y termina con error, para que la tarea lo muestre.
@@ -26,6 +28,7 @@ import pathlib
 import sys
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 
 NHC_URL = "https://www.nhc.noaa.gov/CurrentStorms.json"
@@ -41,6 +44,11 @@ FIRMS_URL = "https://firms.modaps.eosdis.nasa.gov/data/active_fire/{}/csv/{}_Cen
 FIRMS_SATELITES = {"NOAA-20": ("noaa-20-viirs-c2", "J1_VIIRS_C2"), "NOAA-21": ("noaa-21-viirs-c2", "J2_VIIRS_C2"),
                    "Suomi NPP": ("suomi-npp-viirs-c2", "SUOMI_VIIRS_C2")}
 FIRMS_COLUMNAS = {"latitude", "longitude", "frp", "acq_date", "acq_time", "confidence", "daynight"}
+GDACS_API = "https://www.gdacs.org/gdacsapi/api/events/geteventlist/"
+GDACS_TIPOS = "EQ;TC;FL;VO;DR;WF"
+GDACS_ZONA = (-93.0, 9.5, -80.5, 19.5)   # oeste, sur, este, norte: la región con margen para ciclones y sismos
+GDACS_PAISES = ("Honduras", "El Salvador")
+GDACS_VIGENCIA_S = 30 * 86400            # un evento que nombra a uno de los países y terminó hace menos de 30 días
 CAJA = (-90.2, 12.9, -83.1, 17.5)  # Honduras y El Salvador con sus vecinos inmediatos
 SALIDA = pathlib.Path(__file__).parent / "data"
 AGENTE = {"User-Agent": "centroamerica-desde-el-espacio (UNAH)"}
@@ -158,7 +166,49 @@ def focos() -> str:
     return f"{len(filas)} focos de {len(usados)} satélite(s) → {ruta.name}"
 
 
-TAREAS = {"nhc": nhc, "tle": tle, "visibles": visibles, "focos": focos}
+def gdacs() -> str:
+    """Eventos en curso (EVENTS4APP) más los que nombran a Honduras o El Salvador: las sequías largas no salen
+    en la lista de en curso. Se quedan los que caen en la región o nombran a uno de los dos países."""
+    def lista(url: str) -> list:
+        texto = bajar(url)
+        if not texto.strip():
+            return []   # GDACS responde 204 sin cuerpo cuando no hay eventos
+        datos = json.loads(texto)
+        if not isinstance(datos, dict) or not isinstance(datos.get("features"), list):
+            raise DatoInvalido("GDACS no devolvió una colección de eventos")
+        return datos["features"]
+    urls = [GDACS_API + "EVENTS4APP"] + [f"{GDACS_API}SEARCH?eventlist={GDACS_TIPOS}&country={urllib.parse.quote(p)}" for p in GDACS_PAISES]
+    eventos, vistos = [], set()
+    oeste, sur, este, norte = GDACS_ZONA
+    for e in (e for u in urls for e in lista(u)):
+        p, g = e.get("properties") or {}, e.get("geometry") or {}
+        clave = f"{p.get('eventtype')}{p.get('eventid')}"
+        if clave in vistos or g.get("type") != "Point":
+            continue
+        vistos.add(clave)
+        b = e.get("bbox") or [*g["coordinates"][:2], *g["coordinates"][:2]]
+        toca = not (b[3] < sur or b[1] > norte or b[2] < oeste or b[0] > este)
+        nombra = any(pais in (p.get("country") or "") for pais in GDACS_PAISES)
+        hasta = p.get("todate") or ""
+        reciente = bool(hasta) and time.time() - calendar.timegm(time.strptime(hasta[:19], "%Y-%m-%dT%H:%M:%S")) < GDACS_VIGENCIA_S
+        if (toca or nombra) and (p.get("iscurrent") == "true" or (nombra and reciente)):
+            eventos.append({"type": "Feature", "bbox": b, "geometry": {"type": "Point", "coordinates": g["coordinates"][:2]},
+                            "properties": {k: p.get(k) for k in ("eventtype", "eventid", "name", "alertlevel", "iscurrent", "country", "fromdate", "todate", "url")}})
+    ruta = SALIDA / "gdacs.json"
+    try:
+        previo = json.loads(ruta.read_text(encoding="utf-8"))
+        edad = time.time() - calendar.timegm(time.strptime(previo["copiado_utc"], "%Y-%m-%dT%H:%M:%SZ"))
+        if previo.get("features") == eventos and edad < NHC_REFRESCO_S:
+            return f"sin cambios ({len(eventos)} evento(s)); copia de hace {edad / 3600:.1f} h"
+    except (OSError, ValueError, KeyError, TypeError):
+        pass
+    salida = {"fuente": "GDACS (Naciones Unidas y Comisión Europea), alertas automáticas", "copiado_utc": ahora_utc(),
+              "type": "FeatureCollection", "features": eventos}
+    ruta.write_text(json.dumps(salida, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    return f"{len(eventos)} evento(s) en la región → {ruta.name}"
+
+
+TAREAS = {"nhc": nhc, "tle": tle, "visibles": visibles, "focos": focos, "gdacs": gdacs}
 
 
 def main() -> int:

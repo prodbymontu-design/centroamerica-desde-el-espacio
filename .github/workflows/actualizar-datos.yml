@@ -10,7 +10,7 @@ name: Actualizar datos
 
 on:
   schedule:
-    - cron: "17 * * * *"    # NHC
+    - cron: "17 * * * *"    # NHC y GDACS
     - cron: "41 */6 * * *"  # TLE de la EEI y oleaje
     - cron: "52 */3 * * *"  # Focos de calor FIRMS y viento
     - cron: "23 7 * * 1"    # OSM (lunes 07:23 UTC)
@@ -19,7 +19,7 @@ on:
       que:
         description: "Qué actualizar"
         type: choice
-        options: [todo, nhc, tle, focos, viento, olas, osm]
+        options: [todo, nhc, gdacs, tle, focos, viento, olas, osm]
         default: todo
 
 permissions:
@@ -53,6 +53,11 @@ jobs:
         if: steps.plan.outputs.que == 'nhc' || steps.plan.outputs.que == 'todo'
         continue-on-error: true
         run: python3 actualizar_datos.py nhc
+
+      - name: Alertas de GDACS
+        if: steps.plan.outputs.que == 'nhc' || steps.plan.outputs.que == 'gdacs' || steps.plan.outputs.que == 'todo'
+        continue-on-error: true
+        run: python3 actualizar_datos.py gdacs
 
       - name: Elementos orbitales (EEI y satélites visibles)
         if: steps.plan.outputs.que == 'tle' || steps.plan.outputs.que == 'todo'
