@@ -1,12 +1,13 @@
 // Centroamérica desde el espacio: funciona sin internet (service worker).
 // Con conexión, siempre pide a la red lo más nuevo y guarda una copia; sin conexión, sirve la copia.
 // No guarda mosaicos de mapas base de terceros (Esri no permite usarlos sin conexión).
-const VERSION = "cde-v3";
+const VERSION = "cde-v4";
 const PAGINAS = ["./", "plataforma", "honduras", "el_salvador", "valle-sula", "municipios", "cielo", "atlas.css", "herramientas.js",
   "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css",
   "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js",
   "https://cdnjs.cloudflare.com/ajax/libs/satellite.js/5.0.0/satellite.min.js",
-  "data/municipios.geojson", "data/municipios.json", "data/lluvia_municipios.json", "data/osm_schools.json", "data/osm_health.json"];
+  "https://cdnjs.cloudflare.com/ajax/libs/leaflet.markercluster/1.5.3/leaflet.markercluster.js",
+  "data/focos.json", "data/municipios.geojson", "data/municipios.json", "data/lluvia_municipios.json", "data/osm_schools.json", "data/osm_health.json"];
 // Lo que se baja al pulsar «Guardar para usar sin internet» (capas más pesadas).
 const CAPAS = ["data/inundacion_sula.json", "data/inundacion_sula.png", "data/casas_inundables.json", "data/fallas_volcanes.json",
   "data/swot_lagos.json", "data/swot_rios.json", "data/bosque_mosquitia.json", "data/corredor_seco.json", "data/corredor_seco.png",

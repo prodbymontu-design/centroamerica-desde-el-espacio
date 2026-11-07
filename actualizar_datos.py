@@ -7,17 +7,20 @@ Guarda en `data/` lo que plataforma.html prefiere leer del propio sitio:
   nhc  → data/nhc_current.json  Ciclones activos del NHC (su servidor no permite CORS).
   tle  → data/iss_tle.txt       Elementos orbitales de la Estación Espacial (CelesTrak).
   visibles → data/visual_tle.txt  Satélites más brillantes (grupo "visual" de CelesTrak).
+  focos → data/focos.json       Focos de calor de las últimas 48 h (NASA FIRMS, VIIRS), uno por punto.
 
 Lo ejecuta la tarea de GitHub Actions (.github/workflows/actualizar-datos.yml), pero
 también funciona a mano, sin claves ni dependencias:
   python actualizar_datos.py          # ambas
-  python actualizar_datos.py nhc      # solo una (nhc, tle o visibles)
+  python actualizar_datos.py nhc      # solo una (nhc, tle, visibles o focos)
 
 Nunca escribe datos dudosos: si la respuesta no tiene la forma esperada, deja el
 archivo anterior como estaba y termina con error, para que la tarea lo muestre.
 """
 
 import calendar
+import csv
+import io
 import json
 import pathlib
 import sys
@@ -33,6 +36,12 @@ VISUAL_MIN = 20  # menos que esto es una respuesta rota, no un grupo real
 # Si los ciclones no cambian, solo se reescribe la copia cada tanto, para que la
 # página pueda distinguir "sin ciclones" de "la copia dejó de actualizarse".
 NHC_REFRESCO_S = 6 * 3600
+# Archivos regionales de FIRMS (sin clave): los tres satélites VIIRS, últimas 48 h.
+FIRMS_URL = "https://firms.modaps.eosdis.nasa.gov/data/active_fire/{}/csv/{}_Central_America_48h.csv"
+FIRMS_SATELITES = {"NOAA-20": ("noaa-20-viirs-c2", "J1_VIIRS_C2"), "NOAA-21": ("noaa-21-viirs-c2", "J2_VIIRS_C2"),
+                   "Suomi NPP": ("suomi-npp-viirs-c2", "SUOMI_VIIRS_C2")}
+FIRMS_COLUMNAS = {"latitude", "longitude", "frp", "acq_date", "acq_time", "confidence", "daynight"}
+CAJA = (-90.2, 12.9, -83.1, 17.5)  # Honduras y El Salvador con sus vecinos inmediatos
 SALIDA = pathlib.Path(__file__).parent / "data"
 AGENTE = {"User-Agent": "centroamerica-desde-el-espacio (UNAH)"}
 
@@ -118,7 +127,38 @@ def visibles() -> str:
     return f"{len(sats)} satélites → {ruta.name}"
 
 
-TAREAS = {"nhc": nhc, "tle": tle, "visibles": visibles}
+def focos() -> str:
+    filas, usados = set(), []
+    for nombre, (carpeta, archivo) in FIRMS_SATELITES.items():
+        try:
+            texto = bajar(FIRMS_URL.format(carpeta, archivo))
+        except (urllib.error.URLError, TimeoutError, OSError):
+            continue  # un satélite caído no debe borrar los otros dos
+        lector = csv.DictReader(io.StringIO(texto))
+        if not FIRMS_COLUMNAS <= set(lector.fieldnames or []):
+            raise DatoInvalido(f"el CSV de {nombre} no trae las columnas esperadas")
+        usados.append(nombre)
+        for f in lector:
+            lat, lon = float(f["latitude"]), float(f["longitude"])
+            if not (CAJA[1] <= lat <= CAJA[3] and CAJA[0] <= lon <= CAJA[2]):
+                continue
+            hora = f["acq_time"].zfill(4)
+            filas.add((round(lat, 4), round(lon, 4), round(float(f["frp"]), 1), f"{f['acq_date']}T{hora[:2]}:{hora[2:]}Z",
+                       nombre, f["confidence"][:1].lower(), f["daynight"]))
+    if not usados:
+        raise DatoInvalido("ningún satélite respondió")
+    salida = {
+        "fuente": f"NASA FIRMS, VIIRS 375 m ({', '.join(usados)}), últimas 48 h",
+        "copiado_utc": ahora_utc(),
+        "campos": ["lat", "lon", "frp_mw", "hora_utc", "satelite", "confianza", "dia_noche"],
+        "focos": sorted(filas, key=lambda f: f[3]),
+    }
+    ruta = SALIDA / "focos.json"
+    ruta.write_text(json.dumps(salida, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    return f"{len(filas)} focos de {len(usados)} satélite(s) → {ruta.name}"
+
+
+TAREAS = {"nhc": nhc, "tle": tle, "visibles": visibles, "focos": focos}
 
 
 def main() -> int:

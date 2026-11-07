@@ -62,7 +62,7 @@
   function entrar(id, capas) {
     const fam = FAMILIA[id];
     const puntos = capas.filter((c) => c instanceof L.CircleMarker);
-    const numeros = capas.filter((c) => c instanceof L.Marker && c.getElement()?.querySelector(".val-icon"));
+    const numeros = capas.filter((c) => c instanceof L.Marker && c.getElement()?.querySelector(".val-icon, .vivo"));
     const imagenes = capas.filter((c) => c instanceof L.TileLayer || c instanceof L.ImageOverlay);
     if (fam) puntos.forEach((c) => c.setStyle(ESTILO[fam]) && ESTILO[fam].radius && c.setRadius(ESTILO[fam].radius));
     else puntos.forEach((c) => c.setStyle({ color: NOCHE, weight: 1, opacity: 0.5 })); // sin borde blanco
@@ -203,7 +203,7 @@
     .ficha-punto dt{color:#55627A}.ficha-punto dd{margin:0;font-weight:600;text-align:right}
     .print-only{display:none}
     @media print{
-      header.top .btn,#nav,.riel,.cajon,.hoja-cab,.aviso-mapa,.sections,#lists,.leaflet-control-zoom{display:none!important}
+      .top .btn,#nav,.riel,.cajon,.hoja-cab,.aviso-mapa,.sections,#lists,.leaflet-control-zoom{display:none!important}
       .visor{height:640px!important;break-inside:avoid}
       .hoja{position:static!important;width:auto!important;max-height:none!important;background:#fff!important;color:#000!important;border:0!important;box-shadow:none!important}
       .print-only{display:block;font-size:.85rem;margin:8px 0}

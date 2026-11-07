@@ -265,6 +265,12 @@ La plataforma es un mapa a pantalla completa al estilo Google Earth (DESIGN.md, 
 
 geoBoundaries trae los nombres sin tildes y con erratas («Roatan», «Ahuachpan», «San Francsico Chinameca»). `nombres_municipios.py` guarda las correcciones, cotejadas con los anexos de municipios de Wikipedia en español, y las aplican `exportar_municipios.py`, `reporte_apagon.py` y `exportar_casas_inundables.py`. `exportar_cielo.py` y `exportar_corredor_seco.py` toman los nombres de `municipios.geojson`, ya corregidos. Para corregir los datos ya exportados sin volver a Earth Engine: `python nombres_municipios.py`. Los buscadores ignoran tildes, así que «roatan» sigue encontrando Roatán.
 
+## 26. Mapa vivo: íconos animados y focos de calor punto por punto
+
+- **Focos de calor**: `python actualizar_datos.py focos` copia a `data/focos.json` los archivos regionales de NASA FIRMS (VIIRS de NOAA-20, NOAA-21 y Suomi NPP, últimas 48 h, sin clave), recortados a HN/SV y sus vecinos. La tarea «Actualizar datos» lo corre cada 3 h. Cada foco es una llama que titila y crece con la potencia (FRP); al alejar se agrupan en círculos con número (Leaflet.markercluster 1.5.3, se baja solo al encender la capa) y solo late el grupo con un fuego de 20 MW o más. Si la copia tiene más de 12 h, la capa vuelve a la imagen de GIBS.
+- **Ríos**: una ola que corre más rápido cuanto más agua lleva el río respecto de su promedio de 14 días. **Calor**: termómetro cuyo mercurio sube hasta el valor. **Lluvia**: gota que se balancea. **UV**: sol con rayos que giran.
+- **Zoom**: el dibujo vectorial cubre una pantalla extra por lado (`L.svg({padding:1})`), así al alejar no se ven los bordes de la máscara oscura; las animaciones se pausan durante el zoom y se apagan con «reducir movimiento».
+
 ## Verificar antes de presentar
 
 - Las capas de NASA GIBS (`VIIRS_Black_Marble`, `VIIRS_CityLights_2012`, `VIIRS_SNPP_DayNightBand_ENCC`) y los IDs de Earth Engine pueden cambiar. Si una imagen no aparece, revisa el nombre de la capa en https://nasa-gibs.github.io/gibs-api-docs/

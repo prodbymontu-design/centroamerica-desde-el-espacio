@@ -25,8 +25,8 @@
 }
 .sitio .nav a{color:var(--sobre-noche-tenue)} .sitio .nav a:hover,.sitio .nav .marca{color:var(--sobre-noche)}
 .wrap{max-width:1440px;margin:0 auto;padding:0 clamp(16px,4vw,48px) 40px}
-header.top{display:flex;gap:12px 32px;align-items:flex-end;justify-content:space-between;flex-wrap:wrap;padding-top:clamp(32px,5vw,56px);margin-bottom:20px}
-header.top > div{max-width:var(--medida)}
+.top{display:flex;gap:12px 32px;align-items:flex-end;justify-content:space-between;flex-wrap:wrap;padding-top:clamp(32px,5vw,56px);margin-bottom:20px}
+.top > div{max-width:var(--medida)}
 h1{font-size:clamp(2.6rem,7vw,5.2rem);font-weight:800;letter-spacing:-.03em;line-height:.98;margin:0 0 .35em}
 h2{font-weight:700;font-size:1.5rem;line-height:1.15;margin:0 0 10px;letter-spacing:-.02em}
 .lede{margin:0;color:var(--tenue);font-size:1.1875rem}
@@ -96,6 +96,33 @@ th{font-weight:700;color:var(--tenue);font-size:.8125rem}
 .val-icon{position:relative;height:30px;text-align:center}
 .val-icon b{display:block;font:800 15px/18px var(--familia);color:var(--v);text-shadow:0 0 3px #04060A,0 0 6px #04060A,0 0 1px #04060A}
 .val-icon::after{content:"";position:absolute;left:50%;bottom:4px;width:4px;height:4px;margin-left:-2px;border-radius:50%;background:var(--v);box-shadow:0 0 0 1px #04060A}
+.vivo{display:flex;align-items:center;gap:4px;height:24px}
+.vivo svg{width:22px;height:22px;flex:none;overflow:visible;transition:transform .2s ease-out}
+.vivo b{font:800 15px/18px var(--familia);color:var(--v);white-space:nowrap;text-shadow:0 0 3px #04060A,0 0 6px #04060A,0 0 1px #04060A}
+.leaflet-marker-icon:hover .vivo svg,.leaflet-marker-icon:focus-visible .vivo svg,.leaflet-marker-icon:hover .llama{transform:scale(1.25)}
+/* Íconos vivos: movimiento lento y continuo; se detiene durante el zoom (y con «reducir movimiento», atlas.css) */
+.leaflet-zoom-anim .vivo *,.leaflet-zoom-anim .llama *,.leaflet-zoom-anim .grupo-focos::before{animation-play-state:paused}
+.ola{clip-path:circle(50%)}
+.ola path{animation:ola var(--vel,2s) linear infinite}
+@keyframes ola{to{transform:translateX(-10px)}}
+.termo .nivel{transform-box:fill-box;transform-origin:50% 100%;animation:mercurio 1.4s cubic-bezier(.2,.7,.3,1) both}
+@keyframes mercurio{from{transform:scaleY(0)}}
+.termo .bulbo{animation:brilla 2.6s ease-in-out infinite}
+@keyframes brilla{50%{opacity:.6}}
+.gota .cae{transform-box:fill-box;transform-origin:50% 100%;animation:cae var(--vel,1.6s) ease-in-out infinite}
+@keyframes cae{0%,100%{transform:translateY(-1.5px)}50%{transform:translateY(1.5px) scale(1.06,.94)}}
+.sol .rayos{transform-box:fill-box;transform-origin:center;animation:gira 20s linear infinite}
+@keyframes gira{to{transform:rotate(360deg)}}
+.foco{display:grid;place-items:center}
+.llama{display:block;overflow:visible;transition:transform .2s ease-out;filter:drop-shadow(0 0 3px var(--v)) drop-shadow(0 0 1px #04060A)}
+.llama path{transform-box:fill-box;transform-origin:50% 100%;animation:titila var(--vel,1.4s) ease-in-out infinite;animation-delay:var(--retraso,0s)}
+@keyframes titila{0%,100%{transform:none}25%{transform:scale(.93,1.07) skewX(-3deg)}50%{transform:scale(1.04,.95) skewX(2deg)}75%{transform:scale(.97,1.04) skewX(-1deg)}}
+.grupo-focos{position:relative;display:grid;place-items:center;width:100%;height:100%;border-radius:50%;background:var(--v);color:#04060A;font:800 13px/1 var(--familia);box-shadow:0 0 0 2px #04060A,0 0 10px 1px var(--v);opacity:.92}
+.grupo-focos.fuerte::before{content:"";position:absolute;inset:-4px;border-radius:50%;border:2px solid var(--v);animation:aura 2.6s ease-out infinite}
+@keyframes aura{from{transform:scale(.85);opacity:.9}to{transform:scale(1.6);opacity:0}}
+/* Agrupador (Leaflet.markercluster): transición al separar y juntar */
+.leaflet-cluster-anim .leaflet-marker-icon{transition:transform .35s ease-out,opacity .35s ease-in}
+.leaflet-cluster-spider-leg{transition:stroke-dashoffset .35s ease-out,stroke-opacity .35s ease-in}
 .iss-icon{width:14px;height:14px;border-radius:50%;background:#fff;box-shadow:0 0 0 2px #04060A,0 0 10px 3px rgba(207,239,255,.85)}
 .spark{display:block;width:100%;height:46px}
 .legal{margin:clamp(56px,8vw,96px) 0 0;padding-top:32px;border-top:1px solid var(--linea);color:var(--tenue);font-size:.875rem;max-width:var(--medida)}
@@ -138,15 +165,15 @@ th{font-weight:700;color:var(--tenue);font-size:.8125rem}
   <aside class="panel" aria-label="Capas del mapa" id="menu"></aside>
   <a class="aviso-mapa" href="#aviso">No es un sistema oficial de alerta</a>
 </main>
-<div class="wrap">
-<header class="top">
+<section class="wrap" aria-labelledby="h-plataforma">
+<div class="top">
   <div>
-    <h1>Plataforma en vivo</h1>
+    <h1 id="h-plataforma">Plataforma en vivo</h1>
     <p class="lede">Riesgos, ambiente, infraestructura y cielo de Honduras y El Salvador con datos abiertos que se consultan en el momento. Cada capa dice de dónde viene, si es observación o modelo, y qué hacer si falla.</p>
     <nav class="links" id="nav" aria-label="Otras páginas"></nav>
   </div>
   <button class="btn" id="theme" type="button" aria-pressed="false">Cambiar a modo claro</button>
-</header>
+</div>
 
 <p class="banner warn" role="note" id="aviso" tabindex="-1"><strong>Esta plataforma no es un sistema oficial de alerta.</strong> Los datos pueden tener retraso, errores o venir de modelos. En una emergencia, sigue las indicaciones de <a href="https://copeco.gob.hn/" rel="noopener">COPECO</a> (Honduras) o de <a href="https://www.proteccioncivil.gob.sv/" rel="noopener">Protección Civil</a> (El Salvador).</p>
 
@@ -171,7 +198,7 @@ th{font-weight:700;color:var(--tenue);font-size:.8125rem}
   <div><h3>Uso justo</h3><p>Hospitales y escuelas vienen de OpenStreetMap a través de Overpass, un servicio voluntario. Solo se consulta con zoom 10 o más y con pausa entre consultas. La lista puede estar incompleta.</p></div>
 </section>
 <p class="legal">© 2026 Iso Corporations. Todos los derechos reservados. Prohibida la copia o reutilización del código y el diseño sin autorización escrita. Los datos pertenecen a sus fuentes, citadas en cada página.</p>
-</div>
+</section>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/satellite.js/5.0.0/satellite.min.js"></script>
@@ -217,14 +244,17 @@ async function fetchJSON(url, opts={}){
   }finally{clearTimeout(t);}
 }
 // Lee primero el archivo propio en data/ (lo dejará la tarea de GitHub Actions) y si no existe, la fuente directa.
-const NHC_MAX_H=12; // horas antes de considerar vieja la copia del NHC
+const NHC_MAX_H=12;
+const FOCOS_MAX_H=12; // la tarea copia los focos cada 3 h; más vieja que esto, se usa la imagen de GIBS // horas antes de considerar vieja la copia del NHC
 async function fetchOwnFirst(local, remote, opts={}){
   try{ return {data:await fetchJSON(local,{...opts,cache:"no-cache"}),origin:"archivo del sitio"}; }
   catch{ return {data:await fetchJSON(remote,opts),origin:"fuente directa"}; }
 }
 
 // ================= Mapa =================
-const map=L.map("map",{zoomSnap:0.5,minZoom:5,maxZoom:17,worldCopyJump:true}).setView([14.3,-87.6],7);
+// padding 1: el dibujo vectorial cubre una pantalla extra por lado, así al alejar el zoom no se ven sus bordes.
+const map=L.map("map",{zoomSnap:0.5,minZoom:5,maxZoom:17,worldCopyJump:true,renderer:L.svg({padding:1})}).setView([14.3,-87.6],7);
+const RM=matchMedia("(prefers-reduced-motion: reduce)").matches;
 map.attributionControl.setPrefix(false);
 map.createPane("labels"); map.getPane("labels").style.zIndex=450; map.getPane("labels").style.pointerEvents="none";
 map.createPane("raster"); map.getPane("raster").style.zIndex=250;
@@ -261,7 +291,44 @@ function gibs(id, layer, matrix, nativeZoom, opacity, okMsg, ext="png"){
     {maxNativeZoom:nativeZoom,maxZoom:17,opacity,pane:"raster",attribution:GIBS_ATTR}), okMsg);
 }
 // Modelo por lugar = número sin caja sobre un punto de 3 px; el color del número es la escala (DESIGN.md).
-function valIcon(text,bg){return L.divIcon({className:"",html:`<div class="val-icon" style="--v:${bg}"><b>${esc(text)}</b></div>`,iconSize:[44,30],iconAnchor:[22,24]});}
+function valIcon(text,bg,glifo){
+  if(!glifo) return L.divIcon({className:"",html:`<div class="val-icon" style="--v:${bg}"><b>${esc(text)}</b></div>`,iconSize:[44,30],iconAnchor:[22,24]});
+  return L.divIcon({className:"",html:`<div class="vivo" style="--v:${bg}">${glifo}<b>${esc(text)}</b></div>`,iconSize:[72,24],iconAnchor:[11,12]});
+}
+// Glifos animados (SVG de 20×20). El punto exacto del dato es el centro del glifo.
+const GLIFO={
+  // Ola: corre más rápido cuanto más agua lleva el río respecto de su propio promedio.
+  ola:vel=>`<svg class="ola" viewBox="0 0 20 20" aria-hidden="true" style="--vel:${vel.toFixed(2)}s"><circle cx="10" cy="10" r="10" fill="#0B1E3A"/><path d="M-10 8q2.5-3 5 0t5 0t5 0t5 0t5 0t5 0t5 0t5 0" fill="none" stroke="var(--v)" stroke-width="2" stroke-linecap="round"/><path d="M-10 13q2.5-3 5 0t5 0t5 0t5 0t5 0t5 0t5 0t5 0" fill="none" stroke="var(--v)" stroke-width="1.6" stroke-linecap="round" opacity=".6" style="animation-delay:-.6s"/></svg>`,
+  // Termómetro: el mercurio sube hasta su nivel (20 °C vacío, 45 °C lleno).
+  termo:t=>{ const h=11*Math.min(1,Math.max(.12,(t-20)/25)); return `<svg class="termo" viewBox="0 0 20 20" aria-hidden="true"><rect x="7.5" y="1" width="5" height="13" rx="2.5" fill="#04060A" stroke="var(--v)" stroke-width="1.4"/><rect class="nivel" x="9" y="${(13-h).toFixed(1)}" width="2" height="${h.toFixed(1)}" rx="1" fill="var(--v)"/><circle class="bulbo" cx="10" cy="15.5" r="3.6" fill="var(--v)" stroke="#04060A" stroke-width="1"/></svg>`; },
+  // Gota: cae más rápido con más lluvia.
+  gota:mm=>`<svg class="gota" viewBox="0 0 20 20" aria-hidden="true" style="--vel:${Math.max(.7,2.2-mm/30).toFixed(2)}s"><path class="cae" d="M10 2c0 0-5 6.5-5 10a5 5 0 0 0 10 0c0-3.5-5-10-5-10z" fill="var(--v)" stroke="#04060A" stroke-width="1"/></svg>`,
+  // Sol: los rayos giran despacio.
+  sol:()=>`<svg class="sol" viewBox="0 0 20 20" aria-hidden="true"><g class="rayos" stroke="var(--v)" stroke-width="1.6" stroke-linecap="round">${[0,45,90,135,180,225,270,315].map(a=>`<line x1="10" y1="1.5" x2="10" y2="4" transform="rotate(${a} 10 10)"/>`).join("")}</g><circle cx="10" cy="10" r="4.2" fill="var(--v)" stroke="#04060A" stroke-width="1"/></svg>`,
+};
+// Foco de calor: llama que titila; el tamaño crece con la potencia radiada (FRP).
+const FOCO_COLOR=frp=>frp<5?"#F5D06B":frp<20?"#FF8A45":"#FF4D4D";
+let nLlama=0;
+function iconoLlama(frp){
+  // La zona de toque mide al menos 36 px aunque la llama dibujada sea más chica.
+  const lado=Math.round(16+Math.min(frp,60)/60*14), toque=Math.max(36,lado+8), i=nLlama++;
+  return L.divIcon({className:"foco",iconSize:[toque,toque],iconAnchor:[toque/2,toque/2+lado*.35],
+    html:`<svg class="llama" viewBox="0 0 20 20" aria-hidden="true" style="width:${lado}px;height:${lado}px;--v:${FOCO_COLOR(frp)};--vel:${(1.1+(i%5)*.13).toFixed(2)}s;--retraso:-${((i*.37)%1.5).toFixed(2)}s"><path d="M10 1c2 4 6 6 6 11a6 6 0 0 1-12 0c0-3 2-5 3-7 .5 3 2 4 2.5 4-.5-3-.5-6 .5-8z" fill="var(--v)" stroke="#04060A" stroke-width=".8"/><path d="M10 9c1 2 3 3 3 5a3 3 0 0 1-6 0c0-2 2-3 3-5z" fill="#FFF1C2" style="animation-delay:-.4s"/></svg>`});
+}
+function grupoFocos(c){
+  const n=c.getChildCount(), mx=Math.max(...c.getAllChildMarkers().map(m=>m.options.frp||0)), lado=n<10?26:n<50?32:40;
+  // Solo late el grupo que tiene un fuego fuerte: el pulso marca dónde mirar.
+  return L.divIcon({className:"",iconSize:[lado,lado],html:`<div class="grupo-focos${mx>=20?" fuerte":""}" style="--v:${FOCO_COLOR(mx)}">${n}</div>`});
+}
+// El agrupador se baja solo cuando se enciende una capa que lo usa.
+const MC_JS="https://cdnjs.cloudflare.com/ajax/libs/leaflet.markercluster/1.5.3/leaflet.markercluster.js";
+const MC_SRI="sha384-eXVCORTRlv4FUUgS/xmOyr66XBVraen8ATNLMESp92FKXLAMiKkerixTiBvXriZr";
+let mcCarga=null;
+const cargarAgrupador=()=>mcCarga??=new Promise((ok,mal)=>{
+  const s=Object.assign(document.createElement("script"),{src:MC_JS,integrity:MC_SRI,crossOrigin:"anonymous"});
+  s.onload=ok; s.onerror=()=>{ mcCarga=null; mal(new Error("no se pudo cargar el agrupador de puntos")); };
+  document.head.appendChild(s);
+});
 function listCard(id,title,sub,itemsHTML){
   let c=$("list-"+id);
   if(!c){ c=document.createElement("section"); c.className="card"; c.id="list-"+id; $("lists").appendChild(c); }
@@ -290,7 +357,20 @@ const LAYERS=[
  {id:"fires",group:"Riesgos",name:"Incendios y focos de calor",kind:"Medido",
   src:'NASA FIRMS (VIIRS 375 m) vía <a href="https://earthdata.nasa.gov/gibs">GIBS</a>',lic:"Datos abiertos de NASA; citar FIRMS",lim:"Hoy y ayer (UTC). Una detección no siempre es un incendio forestal: también quemas agrícolas o industria.",
   note:"Puntos de calor detectados por satélite en las últimas ~48 h.",
-  make:id=>{
+  async make(id){
+    let d=null; try{ d=await fetchJSON("data/focos.json",{cache:"no-cache"}); }catch{ /* sin copia: imagen de GIBS */ }
+    const edadH=d?.copiado_utc?(Date.now()-Date.parse(d.copiado_utc))/36e5:Infinity;
+    if(!Array.isArray(d?.focos)||edadH>FOCOS_MAX_H) return LAYERS.find(l=>l.id===id).imagen(id);
+    await cargarAgrupador();
+    const g=L.markerClusterGroup({maxClusterRadius:z=>z<=7?72:z<=9?56:40,disableClusteringAtZoom:11,showCoverageOnHover:false,spiderfyOnMaxZoom:false,
+      animate:!RM,chunkedLoading:true,iconCreateFunction:grupoFocos});
+    const CONF={l:"baja",n:"nominal",h:"alta"};
+    d.focos.forEach(([lat,lon,frp,hora,sat,conf,dn])=>g.addLayer(L.marker([lat,lon],{icon:iconoLlama(frp),frp,keyboard:false,title:`Foco de calor, ${frp} MW`})
+      .bindPopup(`<b>Foco de calor</b><br>${esc(fmtDate(new Date(hora)))}<br>Potencia radiada: ${frp.toLocaleString("es")} MW<br>Satélite ${esc(sat)}, ${dn==="D"?"de día":"de noche"}, confianza ${CONF[conf]||"s/d"}<br><small>NASA FIRMS (VIIRS 375 m). No siempre es un incendio forestal: también quemas agrícolas o industria.</small>`)));
+    setStatus(id,"ok",d.focos.length?`${d.focos.length.toLocaleString("es")} focos en las últimas 48 h (copia de ${fmtDate(new Date(d.copiado_utc))}). Los círculos agrupan focos cercanos: acércate o tócalos para separarlos.`:`Sin focos detectados en las últimas 48 h (copia de ${fmtDate(new Date(d.copiado_utc))}).`);
+    return g;
+  },
+  imagen:id=>{  // respaldo: la imagen de GIBS si no hay copia reciente de los puntos
     const g=L.layerGroup(); let ok=0,bad=0,pending=0;
     ["VIIRS_NOAA20_Thermal_Anomalies_375m_All","VIIRS_SNPP_Thermal_Anomalies_375m_All"].forEach(lyr=>[daysAgo(1),daysAgo(0)].forEach(t=>{
       const w=L.tileLayer.wms(GIBS_WMS,{layers:lyr,format:"image/png",transparent:true,version:"1.3.0",TIME:t,pane:"raster",maxZoom:17,attribution:GIBS_ATTR+" / FIRMS"});
@@ -331,7 +411,7 @@ const LAYERS=[
     const v=meteoVars[meteoVar], g=L.layerGroup(), rows=[];
     CITIES.forEach((c,i)=>{const val=meteoCache[i]?.daily?.[v.key]?.[0]; if(val==null) return;
       rows.push({c,val}); if((meteoVar==="rain"&&val<1)||(meteoVar==="uv"&&val<3)) return;
-      L.marker([c.lat,c.lon],{icon:valIcon(v.fmt(val),v.color(val)),keyboard:false}).bindTooltip(`${c.name}: ${v.fmt(val)}, ${v.label} (modelo)`).addTo(g);});
+      L.marker([c.lat,c.lon],{icon:valIcon(v.fmt(val),v.color(val),{rain:GLIFO.gota,heat:GLIFO.termo,uv:GLIFO.sol}[meteoVar](val)),keyboard:false}).bindTooltip(`${c.name}: ${v.fmt(val)}, ${v.label} (modelo)`).addTo(g);});
     if(!rows.length) throw new Error("Open-Meteo respondió sin valores");
     rows.sort((a,b)=>b.val-a.val);
     setStatus(id,"ok",`${v.label}. Pronóstico de modelo, no medición.`);
@@ -349,9 +429,10 @@ const LAYERS=[
     RIOS.forEach((r,i)=>{const day=d[i]?.daily; if(!day) return; const k=day.time.indexOf(today), vals=day.river_discharge;
       const now=vals[k>=0?k:7], fut=vals.slice((k>=0?k:7)+1).filter(x=>x!=null), mx=fut.length?Math.max(...fut):null;
       rows.push({r,now,mx,vals});
+      const serie=vals.filter(x=>x!=null), media=serie.reduce((a,b)=>a+b,0)/(serie.length||1), rel=now!=null&&media>0?now/media:1;
       // Modelo por lugar = número (DESIGN.md): caudal de hoy en m³/s, en azul agua.
-      L.marker([r.lat,r.lon],{icon:valIcon(now!=null?Math.round(now).toLocaleString("es"):"s/d","#7FB0F0"),keyboard:false,title:`Río ${r.name}`})
-        .bindPopup(`<b>Río ${esc(r.name)}</b> (punto aproximado)<br>Hoy: ${now!=null?now.toFixed(0)+" m³/s":"sin dato"}<br>Máximo próximos 7 días: ${mx!=null?mx.toFixed(0)+" m³/s":"sin dato"}${spark(vals)}<small>Modelo GloFAS. ${r.check?"Punto por verificar. ":""}Celda usada: ${d[i].latitude.toFixed(3)}, ${d[i].longitude.toFixed(3)}</small>`).addTo(g);});
+      L.marker([r.lat,r.lon],{icon:valIcon(now!=null?Math.round(now).toLocaleString("es"):"s/d","#7FB0F0",GLIFO.ola(Math.min(4,Math.max(.6,2.2/Math.sqrt(rel))))),keyboard:false,title:`Río ${r.name}`})
+        .bindPopup(`<b>Río ${esc(r.name)}</b> (punto aproximado)<br>Hoy: ${now!=null?now.toFixed(0)+" m³/s":"sin dato"}<br>Máximo próximos 7 días: ${mx!=null?mx.toFixed(0)+" m³/s":"sin dato"}<br>${now!=null&&media>0?`Hoy lleva el ${Math.round(rel*100)} % de su promedio de estas dos semanas (la ola corre más rápido cuanto más alto).`:""}${spark(vals)}<small>Modelo GloFAS. ${r.check?"Punto por verificar. ":""}Celda usada: ${d[i].latitude.toFixed(3)}, ${d[i].longitude.toFixed(3)}</small>`).addTo(g);});
     if(!rows.length) throw new Error("Open-Meteo respondió sin valores");
     setStatus(id,"ok","Caudal simulado: 7 días atrás y 7 de pronóstico. No reemplaza las estaciones hidrométricas.");
     listCard(id,"Caudal de ríos (modelo GloFAS)","m³/s hoy y máximo pronosticado en 7 días. Puntos aproximados; sin umbrales oficiales.",`<ul class="list">${rows.map(x=>`<li><button data-lat="${x.r.lat}" data-lon="${x.r.lon}"><span>${esc(x.r.name)} (${x.r.pais})${x.r.check?", por verificar":""}</span><span class="v">${x.now!=null?x.now.toFixed(0):"—"} → ${x.mx!=null?x.mx.toFixed(0):"—"}</span>${spark(x.vals)}</button></li>`).join("")}</ul>`);
@@ -412,10 +493,10 @@ const LAYERS=[
  {id:"roads",group:"Infraestructura",name:"Carreteras y límites",kind:"Mapa",on:true,
   src:'<a href="https://www.arcgis.com/home/item.html?id=358ec1e175ea41c3bf5c68f0da11ae2b">Esri Dark Gray Canvas</a> (Esri, HERE, Garmin, © OpenStreetMap)',lic:"Términos de uso de Esri; datos OSM bajo ODbL (verificar para uso institucional)",lim:"Mapa base; no indica estado de las vías.",
   note:"Mapa base oscuro.",
-  make:id=>watchTiles(id,L.tileLayer("https://services.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}",{maxNativeZoom:16,maxZoom:17,pane:"tilePane",attribution:'Mapa base: Esri, HERE, Garmin, &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'}),"Mapa base Esri.")},
+  make:id=>watchTiles(id,L.tileLayer("https://services.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}",{maxNativeZoom:16,maxZoom:17,updateWhenZooming:false,keepBuffer:4,pane:"tilePane",attribution:'Mapa base: Esri, HERE, Garmin, &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'}),"Mapa base Esri.")},
  {id:"names",group:"Infraestructura",name:"Nombres de lugares",kind:"Mapa",on:true,
   src:"Esri Dark Gray Reference",lic:"Términos de uso de Esri",lim:"—",note:"Nombres encima de todas las capas.",
-  make:id=>watchTiles(id,L.tileLayer("https://services.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}",{maxNativeZoom:16,maxZoom:17,pane:"labels"}),"Nombres Esri.")},
+  make:id=>watchTiles(id,L.tileLayer("https://services.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}",{maxNativeZoom:16,maxZoom:17,updateWhenZooming:false,keepBuffer:4,pane:"labels"}),"Nombres Esri.")},
  {id:"health",group:"Infraestructura",name:"Hospitales y salud",kind:"Mapa colaborativo",minZoom:10,
   src:'© OpenStreetMap vía <a href="https://overpass-api.de/">Overpass API</a>',lic:"ODbL (citar OpenStreetMap)",lim:"Solo con zoom 10+. OSM puede estar incompleto o desactualizado; no es el registro de la Secretaría de Salud.",
   note:"Hospitales, clínicas y consultorios en OpenStreetMap, el mapa colaborativo: puede faltar alguno.",make:id=>osmLayer(id)},
@@ -577,12 +658,12 @@ async function toggle(id,on){
 let airLast=null, quakesLast=null;
 const steps=a=>`<div class="lg-steps">${a.map(([c,t])=>`<span><i style="background:${c}"></i>${t}</span>`).join("")}</div>`;
 const LEGENDS={
-  fires:{html:steps([["#FF3B30","Foco de calor detectado (VIIRS)"]])},
+  fires:{html:steps([["#F5D06B","Menos de 5 MW"],["#FF8A45","5–19 MW"],["#FF4D4D","20 MW o más"]])+`<small>Cada llama es un foco; crece con la potencia del fuego. Los círculos con número agrupan focos cercanos.</small>`},
   quakes:{html:steps([["#F5D06B","M 2,5–3,9"],["#FF8A45","M 4–4,9"],["#FF4D4D","M 5 o más"]])+`<small>El tamaño crece con la magnitud.</small>`},
   meteo:{dyn:()=>({rain:steps([["#9FD3FF","< 5 mm"],["#4FA3FF","5–19"],["#2E6BFF","20–49"],["#B84DFF","50 o más"]]),
                    heat:steps([["#FFE08A","< 30 °C"],["#F5A623","30–34"],["#FF7A45","35–39"],["#FF4D4D","40 o más"]]),
                    uv:steps([["#7BD88F","0–2 bajo"],["#F5E35A","3–5"],["#F5A623","6–7"],["#FF5A4D","8–10"],["#C27BFF","11+ extremo"]])}[meteoVar])},
-  rivers:{html:steps([["#4FA3FF","Punto del modelo (aproximado). Tocá para ver el caudal"]])},
+  rivers:{html:steps([["#7FB0F0","Caudal de hoy en m³/s. Toca para ver la tendencia"]])+`<small>La ola corre más rápido cuando el río lleva más agua que su promedio.</small>`},
   storms:{html:steps([["#FF4D4D","Ciclón activo según el NHC"]])},
   soil:{img:"https://gibs.earthdata.nasa.gov/legends/SMAP_Analyzed_Soil_Moisture_H.svg"},
   sst:{img:"https://gibs.earthdata.nasa.gov/legends/GHRSST_Sea_Surface_Temperature_H.svg"},
@@ -624,9 +705,9 @@ toggle=async function(id,on){
 // Oculta etiquetas que se pisan (las ciudades van en orden de importancia); la lista conserva todos los valores.
 function declutter(){
   hiddenNums=0;
-  NUM_LAYERS.forEach(id=>{ const lyr=REG[id].layer; if(!lyr||!map.hasLayer(lyr)) return; const kept=[];
+  [...NUM_LAYERS,"rivers"].forEach(id=>{ const lyr=REG[id].layer; if(!lyr||!map.hasLayer(lyr)) return; const kept=[];
     lyr.eachLayer(m=>{ const el=m.getElement?.(); if(!el) return; const p=map.latLngToContainerPoint(m.getLatLng());
-      const choca=kept.some(q=>Math.abs(q.x-p.x)<38&&Math.abs(q.y-p.y)<24);
+      const choca=kept.some(q=>Math.abs(q.x-p.x)<58&&Math.abs(q.y-p.y)<24);
       el.style.display=choca?"none":""; if(choca) hiddenNums++; else kept.push(p); });
   });
   renderLegend();
