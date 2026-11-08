@@ -348,6 +348,16 @@ El recorrido «En vivo ahora» suma inundaciones y deslizamientos: 12 escenas.
 
 **CSV.** Historial diario, «Riesgos de hoy» y la ficha del municipio se descargan en CSV con BOM (Excel lee las tildes) y una línea «#» con fuente y aviso.
 
+## 34. Lluvia de 48 horas, huracanes históricos, ranking de municipios y portada en inglés (7 nov 2026)
+
+**Lluvia de las próximas 48 horas.** `actualizar_lluvia_horaria.py` copia cada 3 h (con focos y viento) la lluvia por hora de Open-Meteo en la cuadrícula de 0,5° del viento: `data/lluvia_horas.json`, 273 puntos × 48 h, ~53 KB. Unas 2200 consultas al día: el total de Open-Meteo sube a ~7800 de las 10 000 gratuitas. La capa pinta cada hora en un canvas (interpolación bilineal, colores en escalones), con barra de tiempo, «Animar» y «Total de 48 h». El estado nombra la ciudad más cercana a la hora más lluviosa sobre tierra.
+
+**Huracanes históricos.** `exportar_huracanes.py` (a mano, una vez al año) baja IBTrACS v04r01 del Atlántico Norte y el Pacífico este (~105 MB) y guarda en `data/huracanes.json` (234 KB) los 201 ciclones que entraron al recuadro de Honduras y El Salvador desde 1852, cada 6 h, con viento y categoría de EE. UU. La capa colorea cada tramo por categoría y tiene un filtro por época, «solo huracanes en la región» y tormentas destacadas (Mitch, Fifi, Eta, Iota, Félix, Julia).
+
+**Ranking de municipios.** En municipios.html, «Todos los municipios hoy»: lluvia de hoy y de 3 días, laderas (clase más alta, rejilla de 6×6), focos de 48 h dentro y población; filtro por país, departamento y nombre; orden por columna; CSV.
+
+**Inglés.** `en.html` es la portada traducida, con `hreflang` en las dos portadas y enlace «English»/«Español». Las demás páginas siguen en español (la portada lo dice). Traducir la plataforma completa (~320 KB de texto en HTML y JS) queda para una ronda propia.
+
 ## Verificar antes de presentar
 
 - Las capas de NASA GIBS (`VIIRS_Black_Marble`, `VIIRS_CityLights_2012`, `VIIRS_SNPP_DayNightBand_ENCC`) y los IDs de Earth Engine pueden cambiar. Si una imagen no aparece, revisa el nombre de la capa en https://nasa-gibs.github.io/gibs-api-docs/

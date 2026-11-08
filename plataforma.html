@@ -75,6 +75,11 @@ legend{font-weight:800;font-size:1.0625rem;padding:0;margin-bottom:4px}
 .tag.err{color:var(--perdida)}
 .kind{font-size:.75rem;font-weight:400;color:var(--tenue);margin-left:4px}
 select{font:inherit;font-size:.875rem;background:transparent;color:var(--tinta);border:1px solid var(--linea);border-radius:var(--r-sm);padding:6px 8px;min-height:44px}
+.repaso-ctl select{min-height:44px;background:#04060A;color:#EEF1F5;border:1px solid #3A424D;border-radius:var(--r-sm);font:13px var(--familia);max-width:60vw}
+.repaso-ctl label{font-weight:700}
+.ll48{flex-wrap:wrap;max-width:min(560px,calc(100vw - 90px))}
+.ll48-barra{display:flex;align-items:center;flex:1;min-width:140px}
+.ll48-barra input{width:100%;min-height:44px;accent-color:var(--sodio)}
 .filtro-capas{display:grid;gap:4px;margin:0 0 8px}
 .filtro-capas label{font-weight:700;font-size:.9375rem}
 .filtro-capas input{min-height:44px;font:inherit;font-size:.9375rem;background:transparent;color:var(--tinta);border:1px solid var(--linea);border-radius:var(--r-sm);padding:0 10px}
@@ -465,6 +470,49 @@ async function bucleGIBS(id,c){
   g.ultima=ult;
   return g;
 }
+// Lluvia hora por hora de las próximas 48 h (data/lluvia_horas.json, actualizar_lluvia_horaria.py). Cada hora se
+// pinta en un <canvas> interpolando entre los puntos de la cuadrícula y se pone como imagen sobre el mapa.
+// Los colores son escalones (no degradado), los mismos de «Lluvia de hoy», para que se lean como cantidades.
+const LL48_PX=14, LL48_CUADRO_MS=650, LL48_PAUSA_MS=1500, LL48_MAX_H=9;
+const LL48_ESCALA=[[.5,[159,211,255,90]],[2,[79,163,255,140]],[5,[46,107,255,175]],[10,[184,77,255,200]],[25,[255,77,166,225]]];
+const LL48_ESCALA_TOTAL=[[5,[159,211,255,90]],[20,[79,163,255,140]],[50,[46,107,255,175]],[100,[184,77,255,200]],[200,[255,77,166,225]]];
+function pintarRejilla(d,vals,escala){
+  const W=(d.columnas-1)*LL48_PX, H=(d.filas-1)*LL48_PX, c=document.createElement("canvas"); c.width=W; c.height=H;
+  const g=c.getContext("2d"), img=g.createImageData(W,H), v=(f,k)=>vals[f*d.columnas+k]??0;
+  for(let y=0;y<H;y++){ const fy=y/LL48_PX, f=Math.min(d.filas-2,Math.floor(fy)), ty=fy-f;
+    for(let x=0;x<W;x++){ const fx=x/LL48_PX, k=Math.min(d.columnas-2,Math.floor(fx)), tx=fx-k;
+      const mm=(v(f,k)*(1-tx)+v(f,k+1)*tx)*(1-ty)+(v(f+1,k)*(1-tx)+v(f+1,k+1)*tx)*ty;
+      let col=null; for(const [m,c_] of escala) if(mm>=m) col=c_;
+      if(col){ const i=(y*W+x)*4; img.data[i]=col[0]; img.data[i+1]=col[1]; img.data[i+2]=col[2]; img.data[i+3]=col[3]; } } }
+  g.putImageData(img,0,0); return c.toDataURL();
+}
+function controlLluvia48(d,alCambiar){
+  const c=L.control({position:"bottomleft"}); let caja;
+  c.onAdd=()=>{ caja=L.DomUtil.create("div","repaso-ctl ll48"); L.DomEvent.disableClickPropagation(caja); L.DomEvent.disableScrollPropagation(caja);
+    caja.innerHTML=`<button type="button" aria-pressed="false" data-a="play">Animar las 48 horas</button><label class="ll48-barra"><span class="sr">Hora del pronóstico</span><input type="range" min="0" max="${d.horas-1}" value="0"></label><button type="button" aria-pressed="false" data-a="total">Total de 48 h</button><span class="hora" aria-live="polite"></span>`;
+    caja.addEventListener("click",e=>{ const b=e.target.closest("button"); if(b) alCambiar({accion:b.dataset.a}); });
+    caja.querySelector("input").addEventListener("input",e=>alCambiar({hora:+e.target.value}));
+    return caja; };
+  c.mostrar=({hora,animando,total,texto})=>{ if(!caja) return; caja.querySelector("input").value=hora; caja.querySelector("input").disabled=total;
+    const p=caja.querySelector('[data-a="play"]'); p.setAttribute("aria-pressed",animando); p.textContent=animando?"Pausar":"Animar las 48 horas"; p.disabled=total;
+    caja.querySelector('[data-a="total"]').setAttribute("aria-pressed",total); caja.querySelector(".hora").textContent=texto; };
+  return c;
+}
+// Huracanes históricos (data/huracanes.json, exportar_huracanes.py): trayectorias de IBTrACS coloreadas por la
+// categoría Saffir-Simpson de cada tramo. Un filtro elige época o tormenta; la fuerza «en la región» es la mayor
+// dentro del recuadro de Honduras y El Salvador, no la de toda su vida.
+const HUR_COLOR=c=>c==null||c<0?"#8FB8E8":c===0?"#F5E35A":["#F5A623","#FF7A45","#FF4D4D","#E0303F","#C27BFF"][c-1];
+const HUR_NOMBRE=c=>c==null||c<0?"depresión tropical":c===0?"tormenta tropical":`huracán categoría ${c}`;
+const HUR_DESTACADOS=["Mitch 1998","Fifi 1974","Eta 2020","Iota 2020","Felix 2007","Julia 2022"];
+const HUR_FILTROS=[["todos","Todos (1852 a hoy)"],["huracanes","Solo los que fueron huracán en la región"],["1852-1949","1852–1949"],["1950-1999","1950–1999"],["2000-2100","2000 a hoy"],
+  ...HUR_DESTACADOS.map(n=>[n,n.replace(" "," (")+")"])];
+function controlHuracanes(alCambiar){
+  const c=L.control({position:"bottomleft"});
+  c.onAdd=()=>{ const d=L.DomUtil.create("div","repaso-ctl"); L.DomEvent.disableClickPropagation(d);
+    d.innerHTML=`<label for="hur-filtro">Ver</label><select id="hur-filtro">${HUR_FILTROS.map(([v,t])=>`<option value="${v}">${esc(t)}</option>`).join("")}</select>`;
+    d.querySelector("select").addEventListener("change",e=>alCambiar(e.target.value)); return d; };
+  return c;
+}
 // El agrupador se baja solo cuando se enciende una capa que lo usa.
 const MC_JS="https://cdnjs.cloudflare.com/ajax/libs/leaflet.markercluster/1.5.3/leaflet.markercluster.js";
 const MC_SRI="sha384-eXVCORTRlv4FUUgS/xmOyr66XBVraen8ATNLMESp92FKXLAMiKkerixTiBvXriZr";
@@ -593,6 +641,67 @@ const LAYERS=[
     setStatus(id,"ok",`${v.label}. Pronóstico de modelo, no medición.`);
     listCard(id,v.label,"Pronóstico de Open-Meteo para hoy. Es modelo, no medición de estaciones.",`<ul class="list">${rows.map(r=>`<li><button data-lat="${r.c.lat}" data-lon="${r.c.lon}"><span>${esc(r.c.name)} (${r.c.pais})</span><span class="v">${v.fmt(r.val)}</span></button></li>`).join("")}</ul>`);
     g.on("remove",()=>dropCard(id));
+    return g;
+  }},
+ {id:"rain48",group:"Riesgos",name:"Lluvia de las próximas 48 horas",kind:"Pronóstico",
+  src:'<a href="https://open-meteo.com/">Open-Meteo</a>, lluvia por hora en una cuadrícula de 0,5° copiada cada 3 h',lic:"CC BY 4.0; API gratuita solo para uso no comercial",lim:"Modelo de pronóstico en puntos cada 0,5° (unos 55 km), interpolado entre ellos: no ve aguaceros locales ni la lluvia de una montaña en particular. Es pronóstico, no medición.",
+  note:"Cuánta lluvia viene, hora por hora, con una barra para mover el tiempo.",
+  legend:{dyn:()=>steps([["rgba(159,211,255,.6)","0,5–2 mm/h"],["rgb(79,163,255)","2–5"],["rgb(46,107,255)","5–10"],["rgb(184,77,255)","10–25"],["rgb(255,77,166)","25 o más"]])+`<small>Lluvia de cada hora. Con «Total de 48 h», la suma: 5, 20, 50, 100 y 200 mm.</small>`},
+  async make(id){
+    const d=await fetchJSON("data/lluvia_horas.json",{cache:"no-cache"});
+    if(!Array.isArray(d?.mm)||d.mm.length!==d.horas||d.mm.some(h=>h.length!==d.columnas*d.filas)) throw new Error("la copia de la lluvia por hora no tiene la forma esperada");
+    const edadH=(Date.now()-Date.parse(d.copiado_utc))/36e5, inicio=Date.parse(d.inicio_utc+"Z");
+    const limites=[[d.norte-(d.filas-1)*d.paso,d.oeste],[d.norte,d.oeste+(d.columnas-1)*d.paso]];
+    const imgs={}, imagen=k=>imgs[k]??=pintarRejilla(d,k==="total"?d.mm[0].map((_,i)=>d.mm.reduce((s_,h)=>s_+(h[i]||0),0)):d.mm[k],k==="total"?LL48_ESCALA_TOTAL:LL48_ESCALA);
+    const g=L.layerGroup(), capa=L.imageOverlay(imagen(0),limites,{pane:"raster",opacity:1,interactive:false,attribution:"Lluvia: Open-Meteo (CC BY 4.0)"}).addTo(g);
+    let hora=0, animando=false, total=false, reloj=0;
+    const cuando=k=>new Date(inicio+k*36e5).toLocaleString("es-HN",{weekday:"short",hour:"numeric",timeZone:OM_TZ});
+    const ver=()=>{ capa.setUrl(imagen(total?"total":hora));
+      ctl.mostrar({hora,animando,total,texto:total?`Total del ${cuando(0)} al ${cuando(d.horas-1)}`:`${cuando(hora)} (hora de Honduras)`}); };
+    const avanzar=()=>{ hora=(hora+1)%d.horas; ver(); reloj=setTimeout(avanzar,hora===d.horas-1?LL48_PAUSA_MS:LL48_CUADRO_MS); };
+    const parar=()=>{ animando=false; clearTimeout(reloj); };
+    const ctl=controlLluvia48(d,({accion,hora:h})=>{
+      if(h!=null){ parar(); hora=h; }
+      else if(accion==="play"){ if(animando) parar(); else { animando=true; avanzar(); return; } }
+      else if(accion==="total"){ parar(); total=!total; }
+      ver(); });
+    g.on("add",()=>{ ctl.addTo(map); ver(); if(!VIVO.reducido){ animando=true; reloj=setTimeout(avanzar,LL48_CUADRO_MS); } });
+    g.on("remove",()=>{ parar(); ctl.remove(); });
+    // La hora y el punto con más lluvia de las 48 h sobre Honduras o El Salvador (no en el mar), para el estado.
+    const pols=SHAPES.map(f=>f.geometry.coordinates), enTierra=i=>{ const la=d.norte-Math.floor(i/d.columnas)*d.paso, lo=d.oeste+(i%d.columnas)*d.paso; return pols.some(p=>MUESTRAS.dentro(lo,la,p)); };
+    const tierra=new Set(d.mm[0].map((_,i)=>i).filter(enTierra));
+    let mx={v:0,h:0,i:0}; d.mm.forEach((h,k)=>h.forEach((v,i)=>{ if(v>mx.v&&tierra.has(i)) mx={v,h:k,i}; }));
+    const lat=d.norte-Math.floor(mx.i/d.columnas)*d.paso, lon=d.oeste+(mx.i%d.columnas)*d.paso;
+    const ciudad=CITIES.reduce((m,c)=>{ const k=Math.hypot(c.lat-lat,c.lon-lon); return k<m.k?{k,c}:m; },{k:Infinity}).c;
+    setStatus(id,edadH>LL48_MAX_H?"warn":"ok",`${mx.v?`La hora más lluviosa en tierra: ${mx.v.toLocaleString("es")} mm el ${cuando(mx.h)}, cerca de ${ciudad.name}.`:"Sin lluvia sobre Honduras y El Salvador en las próximas 48 h según el modelo."} (Copia del ${fmtDate(new Date(d.copiado_utc))})${edadH>LL48_MAX_H?" La copia tiene más de 9 h.":""}`);
+    return g;
+  }},
+ {id:"hurricanes",group:"Amenaza histórica",name:"Huracanes históricos (1852 a hoy)",kind:"Histórico",
+  src:'NOAA NCEI <a href="https://www.ncei.noaa.gov/products/international-best-track-archive">IBTrACS</a> v04r01',lic:"Dominio público (Gobierno de EE. UU.)",lim:"Trayectorias cada 6 h de los ciclones del Atlántico y del Pacífico este que entraron al recuadro de Honduras y El Salvador. Antes de 1950 el viento es una estimación y muchas tormentas débiles no se registraron. Se actualiza una vez al año.",
+  note:"Por dónde pasaron Fifi, Mitch, Eta, Iota y otros 197 ciclones, con su fuerza en cada tramo.",
+  legend:{dyn:()=>steps([["#8FB8E8","Depresión"],["#F5E35A","Tormenta tropical"],["#F5A623","Cat. 1"],["#FF7A45","Cat. 2"],["#FF4D4D","Cat. 3"],["#E0303F","Cat. 4"],["#C27BFF","Cat. 5"]])+`<small>Escala Saffir-Simpson en cada tramo. Toca una trayectoria para ver la tormenta.</small>`},
+  async make(id){
+    const d=await fetchJSON("data/huracanes.json");
+    if(!Array.isArray(d?.tormentas)) throw new Error("la copia de huracanes no tiene la forma esperada");
+    const [S,N,O,E]=d.recuadro, enRegion=p=>p[0]>=S&&p[0]<=N&&p[1]>=O&&p[1]<=E;
+    const ts=d.tormentas.map(t=>({...t,nombreVer:t.nombre?t.nombre.replace(":"," / "):"Sin nombre",region:Math.max(-5,...t.puntos.filter(enRegion).map(p=>p[3]??-5))}));
+    const g=L.layerGroup(), trazos=L.layerGroup().addTo(g), lienzo=L.canvas({padding:.5});
+    function dibujar(filtro){
+      trazos.clearLayers();
+      const [a0,a1]=/^\d{4}-\d{4}$/.test(filtro)?filtro.split("-").map(Number):[0,9999];
+      const uno=HUR_DESTACADOS.includes(filtro)?filtro:null;
+      const sel=ts.filter(t=>uno?`${t.nombreVer.split(" / ")[0]} ${t.anio}`===uno:filtro==="huracanes"?t.region>=1:t.anio>=a0&&t.anio<=a1);
+      const grueso=uno||sel.length<25?3:1.6, op=uno||sel.length<25?.95:.55;
+      sel.forEach(t=>{ for(let i=1;i<t.puntos.length;i++){ const p=t.puntos[i-1], q=t.puntos[i]; if(Math.abs(q[1]-p[1])>20) continue;
+          L.polyline([[p[0],p[1]],[q[0],q[1]]],{renderer:lienzo,color:HUR_COLOR(p[3]),weight:grueso,opacity:op})
+            .bindPopup(`<b>${esc(t.nombreVer)} (${t.anio})</b><br>En la región: ${HUR_NOMBRE(t.region)}<br>Lo más fuerte de su vida: ${HUR_NOMBRE(t.cat_max)}${t.viento_max_kt?`, ${Math.round(t.viento_max_kt*1.852)} km/h`:""}<br>En este tramo (${esc(p[4].replace("T"," "))} UTC): ${HUR_NOMBRE(p[3])}${p[2]?`, ${Math.round(p[2]*1.852)} km/h`:""}<br><small>NOAA IBTrACS. Viento sostenido de 1 min de la agencia de EE. UU.</small>`).addTo(trazos); } });
+      if(uno&&sel.length) map.fitBounds(L.latLngBounds(sel.flatMap(t=>t.puntos.map(p=>[p[0],p[1]]))),{maxZoom:7,animate:!VIVO.reducido});
+      const hur=sel.filter(t=>t.region>=1).length;
+      setStatus(id,"ok",sel.length?`${sel.length} ciclón(es) en el mapa; ${hur} con fuerza de huracán dentro de la región.`:"Ningún ciclón con ese filtro.");
+    }
+    const ctl=controlHuracanes(dibujar);
+    g.on("add",()=>{ ctl.addTo(map); dibujar("todos"); });
+    g.on("remove",()=>ctl.remove());
     return g;
   }},
  {id:"wind",group:"Riesgos",name:"Viento",kind:"Pronóstico",

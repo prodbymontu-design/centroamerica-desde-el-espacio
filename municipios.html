@@ -71,6 +71,16 @@ dl.ficha dd{margin:0;font-weight:700;text-align:right}
 .avisos{margin:12px 0 0;padding:10px 14px;border-left:3px solid var(--sodio-texto);font-size:.9375rem}
 .avisos:empty{display:none}
 .avisos li{margin:2px 0}
+.tabla-rk{overflow-x:auto;margin-top:8px}
+#rk{border-collapse:collapse;width:100%;min-width:720px;font-size:.9375rem}
+#rk th,#rk td{text-align:left;padding:8px 10px 8px 0;border-top:1px solid var(--linea);vertical-align:top}
+#rk td.n,#rk th.n{text-align:right;font-variant-numeric:tabular-nums}
+#rk th button{all:unset;cursor:pointer;font-weight:700;min-height:44px;display:inline-flex;align-items:center}
+#rk th button:focus-visible,#rk td button:focus-visible{outline:3px solid var(--sodio-texto);outline-offset:2px}
+#rk th[aria-sort] button::after{content:" ↓";color:var(--tenue)}
+#rk th[aria-sort="ascending"] button::after{content:" ↑"}
+#rk td button{all:unset;cursor:pointer;min-height:44px;display:inline-flex;align-items:center;text-decoration:underline;text-underline-offset:.2em}
+#rk .alto{color:var(--sodio-texto);font-weight:700}
 .metodo{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:24px}
 .metodo h3{font-size:1rem;margin-bottom:.4em}
 .metodo p{font-size:.9375rem;color:var(--tenue)}
@@ -117,6 +127,19 @@ dl.ficha dd{margin:0;font-weight:700;text-align:right}
     <ol class="rank" id="lista"></ol>
   </div>
 </div>
+
+<section class="ancho" aria-labelledby="h-ranking">
+  <h2 id="h-ranking">Todos los municipios hoy</h2>
+  <p class="muted">Para ver dónde mirar primero. Toca un encabezado para ordenar y un nombre para ver su ficha.</p>
+  <div class="controles">
+    <label>País<select class="campo" id="rk-pais"><option value="">Los dos</option><option value="HN">Honduras</option><option value="SV">El Salvador</option></select></label>
+    <label>Departamento<select class="campo" id="rk-depto"><option value="">Todos</option></select></label>
+    <label>Buscar<input class="campo" id="rk-buscar" type="search" placeholder="Nombre del municipio" autocomplete="off"></label>
+  </div>
+  <p class="nota" id="rk-estado" aria-live="polite"></p>
+  <div class="tabla-rk"><table id="rk"><thead></thead><tbody></tbody></table></div>
+  <p style="display:flex;flex-wrap:wrap;gap:8px"><button type="button" class="btn" id="rk-mas" hidden>Ver más</button><button type="button" class="btn" id="rk-csv">Descargar la tabla (CSV)</button></p>
+</section>
 
 <section class="col" aria-labelledby="h-fuentes">
   <h2 id="h-fuentes">Fuentes y límites</h2>
@@ -206,6 +229,57 @@ function mostrar(id){
   document.getElementById("fav").addEventListener("click",()=>{ guardarFavorito(favorito()===id?null:id); mostrar(id); });
   hoyEn(id,f);
 }
+// ================= Todos los municipios hoy =================
+// Una fila por municipio con lo de hoy. La amenaza de laderas se lee de la imagen de la NASA (muestras.js,
+// rejilla de 6×6 puntos) después de pintar la tabla, porque tarda unos segundos.
+const RK_PAGINA=50, RK_LADERA_MUESTRAS=6, RK_LLUVIA_FUERTE=50;
+const RK_COLS=[["n","Municipio",0],["dep","Departamento",0],["ll0","Lluvia hoy (mm)",1],["ll3","Lluvia 3 días (mm)",1],["lad","Laderas (más alta)",1],["focos","Focos 48 h",1],["pob","Población",1]];
+let RK=[], rkOrden=["ll0",-1], rkMostrar=RK_PAGINA, rkDeptos=null;
+async function armarRanking(){
+  const [dep,fo]=await Promise.all([json("data/departamentos.json").catch(()=>null),json("data/focos.json").catch(()=>null)]);
+  rkDeptos=dep?.municipios||{};
+  const focos=fo?.focos||[], k0=LLUVIA&&!lluviaVieja?0:null;
+  RK=Object.entries(capas).map(([id,l])=>{ const f=l.feature, pols=f.geometry.type==="Polygon"?[f.geometry.coordinates]:f.geometry.coordinates, ll=k0==null?null:LLUVIA.municipios[id];
+    return {id,n:f.properties.n,p:f.properties.p,dep:rkDeptos[id]?.[0]||"",ll0:ll?.[0]?.[0]??null,ll3:ll?ll.reduce((s_,x)=>s_+(x?.[0]||0),0):null,lad:undefined,
+      focos:focos.filter(([la,lo])=>MUESTRAS.dentro(lo,la,pols)).length,pob:MUN[id]?.pob??null}; });
+  const sel=document.getElementById("rk-depto");
+  sel.innerHTML=`<option value="">Todos</option>`+[...new Set(RK.map(r=>r.dep).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"es")).map(d=>`<option>${esc(d)}</option>`).join("");
+  ["rk-pais","rk-depto"].forEach(i=>document.getElementById(i).addEventListener("change",()=>{ rkMostrar=RK_PAGINA; pintarRanking(); }));
+  document.getElementById("rk-buscar").addEventListener("input",()=>{ rkMostrar=RK_PAGINA; pintarRanking(); });
+  document.getElementById("rk-mas").onclick=()=>{ rkMostrar+=RK_PAGINA; pintarRanking(); };
+  document.getElementById("rk-csv").onclick=bajarRanking;
+  pintarRanking();
+  // Laderas: en tandas, para no congelar la página.
+  for(let i=0;i<RK.length;i+=40){ await Promise.all(RK.slice(i,i+40).map(async r=>{ const cl=await MUESTRAS.clases(MUESTRAS.LADERAS,capas[r.id].feature,RK_LADERA_MUESTRAS).catch(()=>[]); r.lad=cl.length?Math.max(...cl):null; })); }
+  pintarRanking();
+}
+function filasRanking(){
+  const pais=document.getElementById("rk-pais").value, dep=document.getElementById("rk-depto").value, q=sinTilde(document.getElementById("rk-buscar").value.trim());
+  const [col,dir]=rkOrden, val=r=>r[col]??(typeof r[col]==="string"?"":-Infinity);
+  return RK.filter(r=>(!pais||r.p===pais)&&(!dep||r.dep===dep)&&(!q||sinTilde(r.n).includes(q)))
+    .sort((a,b)=>typeof val(a)==="string"?dir*val(a).localeCompare(val(b),"es"):dir*(val(a)-val(b)));
+}
+function pintarRanking(){
+  const filas=filasRanking(), t=document.getElementById("rk"), [col,dir]=rkOrden;
+  t.tHead.innerHTML=`<tr>${RK_COLS.map(([k,txt,n])=>`<th scope="col"${n?' class="n"':""}${k===col?` aria-sort="${dir>0?"ascending":"descending"}"`:""}><button type="button" data-k="${k}">${txt}</button></th>`).join("")}</tr>`;
+  t.tHead.querySelectorAll("button").forEach(b=>b.onclick=()=>{ const k=b.dataset.k; rkOrden=[k,rkOrden[0]===k?-rkOrden[1]:(k==="n"||k==="dep"?1:-1)]; pintarRanking(); });
+  const lad=r=>r.lad===undefined?"calculando…":r.lad==null?"sin dato":MUESTRAS.LADERAS.nombre[r.lad];
+  t.tBodies[0].innerHTML=filas.slice(0,rkMostrar).map(r=>`<tr><td><button type="button" data-id="${esc(r.id)}">${esc(r.n)}</button> <span class="muted small">${r.p}</span></td><td>${esc(r.dep)}</td>
+    <td class="n${r.ll0>=RK_LLUVIA_FUERTE?" alto":""}">${r.ll0==null?"sin dato":num(r.ll0,1)}</td><td class="n">${r.ll3==null?"sin dato":num(r.ll3)}</td>
+    <td class="n${r.lad>=8?" alto":""}">${lad(r)}</td><td class="n${r.focos?" alto":""}">${num(r.focos)}</td><td class="n">${num(r.pob)}</td></tr>`).join("");
+  t.tBodies[0].querySelectorAll("button[data-id]").forEach(b=>b.onclick=()=>{ ir(b.dataset.id); document.getElementById("map").scrollIntoView({behavior:reducido?"auto":"smooth"}); });
+  document.getElementById("rk-mas").hidden=filas.length<=rkMostrar;
+  document.getElementById("rk-estado").textContent=`${filas.length} municipio(s)${filas.length>rkMostrar?`; se muestran ${rkMostrar}`:""}. Lluvia: pronóstico de Open-Meteo. Laderas: modelo de 2000 (SEDAC). Focos: NASA FIRMS. Población: WorldPop 2025.`;
+}
+function bajarRanking(){
+  const q=v=>v==null?"":/[",\n]/.test(String(v))?`"${String(v).replace(/"/g,'""')}"`:String(v);
+  const texto="\ufeff"+[`# Municipios de Honduras y distritos de El Salvador, ${new Date().toLocaleString("es-HN",{timeZone:"America/Tegucigalpa"})} (hora de Honduras). Lluvia: Open-Meteo (pronóstico, CC BY 4.0); laderas: SEDAC 2000; focos: NASA FIRMS; población: WorldPop 2025. No es información oficial.`,
+    "municipio,pais,departamento,lluvia_hoy_mm,lluvia_3_dias_mm,laderas_clase_max,focos_48h,poblacion",
+    ...filasRanking().map(r=>[r.n,r.p,r.dep,r.ll0,r.ll3==null?null:Math.round(r.ll3),r.lad==null?null:MUESTRAS.LADERAS.nombre[r.lad],r.focos,r.pob].map(q).join(","))].join("\n");
+  const a=Object.assign(document.createElement("a"),{href:URL.createObjectURL(new Blob([texto],{type:"text/csv;charset=utf-8"})),download:`municipios-hoy-${new Date().toISOString().slice(0,10)}.csv`});
+  a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+}
+
 // ================= Mi municipio guardado y avisos =================
 // Se guarda solo en este navegador (localStorage). Los avisos se revisan cada 30 min mientras la página está
 // abierta: el sitio no tiene servidor, así que con la página cerrada no puede avisar.
@@ -345,6 +419,7 @@ buscar.addEventListener("change",()=>{
     if(!LLUVIA||lluviaVieja){ sel.value="pob"; [...sel.options].slice(0,2).forEach(o=>o.disabled=true); }
     pintar(); lista();
     barraFavorito(); if(favorito()&&capas[favorito()]) ir(favorito());
+    armarRanking();
     const hn=geo.features.filter(f=>f.properties.p==="HN").length, sv=geo.features.length-hn;
     if(!LLUVIA){ estado.className="nota estado alerta"; estado.textContent=`${hn} municipios de Honduras y ${sv} distritos de El Salvador. El pronóstico de lluvia no está disponible ahora; el resto de los datos sí.`; }
     else if(lluviaVieja){ estado.className="nota estado alerta"; estado.textContent=`El pronóstico guardado tiene más de ${LLUVIA_MAX_H} horas y puede haber cambiado, así que no se muestra. Población, escuelas, salud y luz sí están disponibles.`; }

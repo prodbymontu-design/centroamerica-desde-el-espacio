@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Central America from Space</title>
+<meta name="description" content="Honduras and El Salvador measured night after night with NASA satellites: night lights, floods, lakes and hazards, with open data and every source cited.">
+<link rel="canonical" href="https://centroamerica-desde-el-espacio.prodbymontu.workers.dev/en">
+<link rel="alternate" hreflang="es" href="https://centroamerica-desde-el-espacio.prodbymontu.workers.dev/"><link rel="alternate" hreflang="en" href="https://centroamerica-desde-el-espacio.prodbymontu.workers.dev/en"><link rel="alternate" hreflang="x-default" href="https://centroamerica-desde-el-espacio.prodbymontu.workers.dev/">
+<meta property="og:title" content="Central America from Space">
+<meta property="og:description" content="Honduras and El Salvador measured night after night with NASA satellites.">
+<meta property="og:url" content="https://centroamerica-desde-el-espacio.prodbymontu.workers.dev/en">
+<meta property="og:locale" content="en_US"><meta property="og:locale:alternate" content="es_HN">
+<meta property="og:site_name" content="Central America from Space">
+<meta name="twitter:card" content="summary_large_image">
+<meta property="og:image:width" content="1200"><meta property="og:image:height" content="625"><meta property="og:image:alt" content="Honduras and El Salvador at night seen from space">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite","name":"Central America from Space","url":"https://centroamerica-desde-el-espacio.prodbymontu.workers.dev/en","inLanguage":"en","description":"Honduras and El Salvador measured night after night with NASA satellites: night lights, floods, lakes and hazards, with open data and every source cited."}</script>
+<meta property="og:image" content="https://centroamerica-desde-el-espacio.prodbymontu.workers.dev/img/noche-hn-sv-1200.jpg">
+<meta property="og:type" content="website">
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="img/icono-180.png"><meta name="apple-mobile-web-app-title" content="From Space">
+<meta name="theme-color" content="#04060A">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%2304060A'/><circle cx='12' cy='13' r='3' fill='%23F2B045'/><circle cx='20' cy='20' r='2' fill='%23F2B045'/></svg>">
+<link rel="preload" as="image" href="img/noche-hn-sv-2400.jpg" imagesrcset="img/noche-hn-sv-1200.jpg 1200w, img/noche-hn-sv-2400.jpg 2400w" imagesizes="(max-width:719px) 250vw, 100vw" fetchpriority="high">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="atlas.css">
+<style>
+/* Home: the night image full-bleed; the headline sits in the darkness of La Mosquitia. */
+.hero .nav{position:relative;z-index:2}
+.hero .nav a{color:var(--sobre-noche-tenue)} .hero .nav a:hover,.hero .nav .marca{color:var(--sobre-noche)}
+.marco{position:relative}
+.vista{position:relative;aspect-ratio:48/25;overflow:hidden}
+/* The canvas keeps the image proportions exactly: labels in % land on their city. */
+.lienzo{position:absolute;inset:0}
+.lienzo img{width:100%;height:100%}
+.ciudad{position:absolute;transform:translate(-5px,-50%);display:flex;gap:8px;align-items:center;font-size:clamp(.75rem,1.1vw,.9rem);color:var(--sobre-noche);white-space:nowrap;text-shadow:0 1px 3px #000}
+.ciudad::before{content:"";width:6px;height:6px;border-radius:50%;border:1.5px solid var(--sobre-noche);flex:none}
+.portada{position:absolute;left:61%;top:30%;width:36%;max-width:34rem}
+/* The headline has to fit in 36 % of the width: it scales with the image, not the screen */
+.portada .titular{font-size:clamp(2.4rem,4.3vw,5.2rem)}
+.portada p{color:var(--sobre-noche-tenue);font-size:clamp(1rem,1.4vw,1.25rem);margin-top:.8em;max-width:30ch}
+.credito{position:absolute;left:clamp(16px,4vw,48px);bottom:14px;font-size:.75rem;color:var(--sobre-noche-tenue)}
+@media (max-width:719px){
+  .vista{aspect-ratio:4/5}
+  .lienzo{left:50%;right:auto;width:auto;aspect-ratio:48/25;transform:translateX(-40%)}
+  .ciudad.ss{display:none}
+  .portada{position:static;width:auto;padding:24px clamp(16px,4vw,48px) 40px}
+  .portada .titular{font-size:clamp(2.4rem,11vw,3.4rem)}
+}
+section{margin-top:clamp(56px,8vw,96px)}
+.explorar{margin:0;padding:0;list-style:none;display:grid;gap:22px}
+.explorar a{font-weight:700;font-size:1.125rem}
+.explorar p{margin:2px 0 0;color:var(--tenue);font-size:.9375rem}
+</style>
+</head>
+<body>
+<header class="placa hero">
+  <nav class="nav ancho" aria-label="Sitio">
+    <a class="marca" href="en" aria-current="page">Central America from Space</a>
+    <a href="valle-sula.html" hreflang="es">Eta and Iota</a>
+    <a href="plataforma.html" hreflang="es">Live platform</a>
+    <a href="municipios.html" hreflang="es">My municipality</a>
+    <a href="./" hreflang="es" lang="es">Español</a>
+  </nav>
+  <div class="marco">
+    <div class="vista">
+    <div class="lienzo">
+      <img src="img/noche-hn-sv-2400.jpg" srcset="img/noche-hn-sv-1200.jpg 1200w, img/noche-hn-sv-2400.jpg 2400w" sizes="(max-width:719px) 250vw, 100vw"
+           width="2400" height="1250" fetchpriority="high"
+           alt="Honduras and El Salvador at night seen from space: San Pedro Sula, Tegucigalpa and San Salvador glow; La Mosquitia, to the east, is almost dark.">
+      <span class="ciudad" style="left:31.1%;top:28.9%">San Pedro Sula</span>
+      <span class="ciudad" style="left:42.3%;top:66.3%">Tegucigalpa</span>
+      <span class="ciudad ss" style="left:15.1%;top:76.3%">San Salvador</span>
+    </div>
+    <p class="credito">Night lights in 2016. NASA Black Marble (VIIRS), via NASA GIBS.</p>
+    </div>
+    <div class="portada">
+      <h1 class="titular">Central America from Space</h1>
+      <p>Honduras and El Salvador, measured night after night with NASA satellites.</p>
+    </div>
+  </div>
+</header>
+
+<main class="col">
+  <section aria-labelledby="h-hallazgos">
+    <h2 id="h-hallazgos">What we found</h2>
+    <ul class="hallazgos">
+      <li class="hallazgo">
+        <span class="cifra perdida">37&nbsp;%</span>
+        <p>of its usual light was all La Lima had on the first night the satellite could see it after Hurricane Eta, 8 November 2020. <a href="valle-sula.html" hreflang="es">Eta and Iota: how much light went out in the Sula Valley (in Spanish)</a></p>
+        <p class="nota">NASA Black Marble (VNP46A2). That night had some clouds; on normal nights La Lima ranges from 71 to 145 % of its typical light.</p>
+      </li>
+      <li class="hallazgo">
+        <span class="cifra agua">2.8&nbsp;m</span>
+        <p>is how much Lake Yojoa dropped between November 2023 and July 2024, during the El Niño drought. <a href="plataforma.html#v=14.87,-87.99,11&amp;c=roads,names" hreflang="es">Lake levels on the platform (in Spanish)</a></p>
+        <p class="nota">SWOT satellite (NASA and CNES), data still under review.</p>
+      </li>
+      <li class="hallazgo">
+        <span class="cifra luz">+12&nbsp;%</span>
+        <p>is how much night light grew in Honduras' 16 main cities between 2014 and 2025. <a href="honduras.html" hreflang="es">Honduras at night (in Spanish)</a></p>
+        <p class="nota">NOAA VIIRS, typical light of each year, via Google Earth Engine.</p>
+      </li>
+    </ul>
+  </section>
+
+  <section aria-labelledby="h-explorar">
+    <h2 id="h-explorar">Explore</h2>
+    <p class="nota">The pages below are in Spanish; your browser can translate them.</p>
+    <ul class="explorar" id="explorar">
+      <li><a href="plataforma.html" hreflang="es">Live platform</a><p>Fires, earthquakes, rain, rivers, floods, lakes, volcanoes, hurricanes and sky, with the source of every dataset.</p></li>
+      <li><a href="municipios.html" hreflang="es">My municipality today</a><p>Rain, landslide hazard, fires, earthquakes, air and heat today for every municipality of Honduras and district of El Salvador.</p></li>
+      <li><a href="honduras.html" hreflang="es">Honduras at night</a><p>Light of 16 cities, 73 protected areas and 6 stargazing sites, 2014 to 2025.</p></li>
+      <li><a href="cielo.html" hreflang="es">The sky we lost</a><p>How many stars can be seen from each municipality in 2014 and 2025, estimated from satellite light.</p></li>
+      <li><a href="el_salvador.html" hreflang="es">El Salvador at night</a><p>Light of 18 cities, 39 protected areas and 7 stargazing sites, 2014 to 2025.</p></li>
+    </ul>
+  </section>
+
+  <section>
+    <p class="aviso">This is not an official warning system. In an emergency, follow <a href="https://copeco.gob.hn/" rel="noopener">COPECO</a> in Honduras or <a href="https://www.proteccioncivil.gob.sv/" rel="noopener">Protección Civil</a> in El Salvador.</p>
+  </section>
+</main>
+
+<footer class="pie">
+  <div class="col">
+    <p>A project for the National Autonomous University of Honduras (UNAH). Imagery: NASA GIBS (VIIRS Black Marble). Maps: Esri, HERE, Garmin, © OpenStreetMap. Data: NASA (Black Marble, SWOT, OPERA, FIRMS), NOAA, USGS, Open-Meteo, Copernicus, GDACS, Smithsonian, WorldPop, geoBoundaries, CelesTrak. Light figures: NOAA VIIRS via Google Earth Engine.</p>
+    <p>© 2026 Iso Corporations. All rights reserved. Copying or reusing the code or design without written permission is prohibited. Data belong to their sources, cited on each page.</p>
+  </div>
+</footer>
+<script>
+// Link to the star map (another project); left empty, it does not appear.
+const ASTRO_URL = "https://astromap-green.vercel.app";
+if (ASTRO_URL) document.getElementById("explorar").insertAdjacentHTML("beforeend",
+  `<li><a href="${ASTRO_URL}">Star map</a><p>The sky that can still be seen from each place.</p></li>`);
+</script>
+</body>
+</html>

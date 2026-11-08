@@ -8,7 +8,7 @@ import CleanCSS from "clean-css";
 import { cp, mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 
 const SALIDA = "dist";
-const PAGINAS = ["index.html", "honduras.html", "el_salvador.html", "plataforma.html", "valle-sula.html", "municipios.html", "cielo.html"];
+const PAGINAS = ["index.html", "en.html", "honduras.html", "el_salvador.html", "plataforma.html", "valle-sula.html", "municipios.html", "cielo.html"];
 // Hojas de estilo y scripts compartidos por varias páginas (se publican comprimidos).
 const RECURSOS = ["atlas.css", "herramientas.js", "vivo.js", "muestras.js", "sw.js"];
 // Imágenes propias del sitio (ya optimizadas): se copian tal cual.
@@ -17,7 +17,7 @@ const SOLO_DATOS = /\.(json|geojson|txt|png)$/;
 const NO_PUBLICAR = new Set(["LEEME.txt"]);
 // Datos que solo cambian cuando se vuelve a correr un script a mano (límites, cauces, imágenes anuales):
 // el navegador puede guardarlos un día. Los que copia la tarea de GitHub no van aquí.
-const FIJOS = ["municipios.geojson", "municipios.json", "departamentos.json", "cauces.json", "fallas_volcanes.json", "noche_anual.json",
+const FIJOS = ["municipios.geojson", "municipios.json", "departamentos.json", "cauces.json", "fallas_volcanes.json", "noche_anual.json", "huracanes.json",
   ...Array.from({ length: 13 }, (_, i) => `noche_${2014 + i}.png`)];
 
 const OPCIONES = {

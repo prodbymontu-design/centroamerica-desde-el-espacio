@@ -13,7 +13,7 @@ on:
   schedule:
     - cron: "17 * * * *"    # NHC y GDACS
     - cron: "41 */6 * * *"  # TLE de la EEI, oleaje y volcanes
-    - cron: "52 */3 * * *"  # Focos de calor FIRMS y viento
+    - cron: "52 */3 * * *"  # Focos de calor FIRMS, viento y lluvia de 48 h
     - cron: "23 7 * * 1"    # OSM (lunes 07:23 UTC)
     - cron: "33 18 * * *"   # Historial diario (mediodía de Honduras)
   workflow_dispatch:
@@ -21,7 +21,7 @@ on:
       que:
         description: "Qué actualizar"
         type: choice
-        options: [todo, nhc, gdacs, volcanes, historial, tle, focos, viento, olas, osm]
+        options: [todo, nhc, gdacs, volcanes, historial, tle, focos, viento, lluvia48, olas, osm]
         default: todo
 
 permissions:
@@ -81,6 +81,11 @@ jobs:
         if: steps.plan.outputs.que == 'focos' || steps.plan.outputs.que == 'viento' || steps.plan.outputs.que == 'todo'
         continue-on-error: true
         run: python3 actualizar_viento.py
+
+      - name: Lluvia de las próximas 48 horas (Open-Meteo)
+        if: steps.plan.outputs.que == 'focos' || steps.plan.outputs.que == 'lluvia48' || steps.plan.outputs.que == 'todo'
+        continue-on-error: true
+        run: python3 actualizar_lluvia_horaria.py
 
       - name: Oleaje en cuadrícula (Open-Meteo Marine)
         if: steps.plan.outputs.que == 'tle' || steps.plan.outputs.que == 'olas' || steps.plan.outputs.que == 'todo'
