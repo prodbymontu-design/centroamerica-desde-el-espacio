@@ -712,6 +712,16 @@ const LAYERS=[
     setStatus(id,"ok","Índice US AQI estimado por el modelo CAMS. No es medición.");
     return g;
   }},
+ {id:"so2",group:"Ambiente",name:"Gas de volcanes (SO₂)",kind:"Medido",
+  src:'OMPS en el satélite NOAA-20 (NASA), SO₂ en la troposfera baja, vía <a href="https://earthdata.nasa.gov/gibs">GIBS</a>',lic:"Datos abiertos de NASA",lim:"Una pasada al día, celdas de unos 50 km. Las nubes y el ángulo de la pasada cambian la medida: un día sin color no prueba que el volcán no emita. La vigilancia oficial es la del MARN (El Salvador) y COPECO (Honduras).",
+  note:"Dióxido de azufre que sueltan volcanes como San Miguel, Santa Ana e Izalco. Para comparar días, «Antes y después».",
+  legend:{img:"https://gibs.earthdata.nasa.gov/legends/OMPS_SO2_Lower_Troposphere_H.svg"},
+  async make(id){
+    const capa="OMPS_NOAA20_SO2_Lower_Troposphere", matriz="GoogleMapsCompatible_Level6", ult=await gibsHay(capa,matriz,"default");
+    const dia=ult?new Date(ult).toLocaleDateString("es-HN",{day:"numeric",month:"long",timeZone:"UTC"}):"último día disponible";
+    return watchTiles(id,L.tileLayer(`${GIBS}${capa}/default/default/${matriz}/{z}/{y}/{x}.png`,{maxNativeZoom:6,maxZoom:17,opacity:.8,pane:"raster",attribution:"SO₂: NASA OMPS NOAA-20 vía "+GIBS_ATTR}),
+      `SO₂ medido el ${dia}. Si no ves color sobre los volcanes, no se detectó gas ese día (o hubo nubes).`);
+  }},
  {id:"ndvi",group:"Ambiente",name:"Vegetación (qué tan verde)",kind:"Medido",
   src:'MODIS Terra NDVI 8 días vía <a href="https://earthdata.nasa.gov/gibs">GIBS</a>',lic:"Datos abiertos de NASA",lim:"Compuesto de 8 días a ~250 m; nubes pueden dejar huecos.",
   note:"Verde intenso = vegetación densa.",

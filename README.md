@@ -322,6 +322,12 @@ El recorrido «En vivo ahora» suma la escena de la lluvia medida: 10 escenas.
 
 El recorrido «En vivo ahora» suma inundaciones y deslizamientos: 12 escenas.
 
+## 31. Gas de volcanes y comparar dos días (7 nov 2026)
+
+**Gas de volcanes.** Capa «Gas de volcanes (SO₂)» (Ambiente): dióxido de azufre en la troposfera baja medido por OMPS en NOAA-20 (`OMPS_NOAA20_SO2_Lower_Troposphere` en GIBS), una pasada al día, celdas de ~50 km. Un día sin color no prueba que el volcán no emita. La vigilancia oficial es la del MARN y COPECO.
+
+**Comparar dos días.** «Antes y después» ahora compara también, con fechas libres: la foto del satélite (VIIRS NOAA-20 color real, desde 2018), la lluvia medida del día (IMERG diario, desde 2000; vienen puestos Eta, 4 nov 2020, e Iota, 17 nov 2020) y el gas de volcanes (desde oct 2024). Fechas en UTC, como las publica la NASA.
+
 ## Verificar antes de presentar
 
 - Las capas de NASA GIBS (`VIIRS_Black_Marble`, `VIIRS_CityLights_2012`, `VIIRS_SNPP_DayNightBand_ENCC`) y los IDs de Earth Engine pueden cambiar. Si una imagen no aparece, revisa el nombre de la capa en https://nasa-gibs.github.io/gibs-api-docs/

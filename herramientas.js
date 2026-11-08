@@ -204,6 +204,7 @@
     .noche-panel .fila{display:flex;align-items:center;gap:12px}
     .noche-panel input{flex:1;accent-color:var(--sodio);min-height:44px}
     .noche-panel output{font-weight:800;color:var(--sodio);min-width:4.5em;font-variant-numeric:tabular-nums}
+    .noche-panel input[type="date"]{min-height:44px;background:var(--noche);color:var(--sobre-noche);border:1px solid var(--sobre-noche-tenue);border-radius:6px;padding:0 8px;color-scheme:dark}
     .noche-panel select{min-height:44px;background:var(--noche);color:var(--sobre-noche);border:1px solid var(--sobre-noche-tenue);border-radius:6px;padding:0 8px}
     .noche-diaria{filter:contrast(1.8)}   /* apaga el grano gris de nubes y deja las luces */
     .noche-panel .rampa{height:10px;max-width:320px;margin:4px 0 2px;background:linear-gradient(90deg,var(--r))}
@@ -532,10 +533,33 @@
     map.getPane("despues").style.clip = `rect(${nw.y}px,${se.x}px,${se.y}px,${x}px)`;
     barraAntes.style.left = `${t * 100}%`;
   }
+  // Comparar dos días cualesquiera con imágenes diarias de GIBS: la foto del satélite, la lluvia medida o el gas
+  // de los volcanes. Las fechas son UTC, como las publica la NASA; el día de hoy aún no está completo.
+  const POR_DIA = {
+    foto: { capa: "VIIRS_NOAA20_CorrectedReflectance_TrueColor", matriz: "GoogleMapsCompatible_Level9", z: 9, ext: "jpg", min: "2018-01-05",
+      atrib: "Foto: VIIRS NOAA-20 (NASA) vía GIBS", vista: [14.6, -87.2, 7], antes: 8, despues: 1,
+      texto: "Foto en color real del satélite NOAA-20 hacia el mediodía, a 375 m: se ven nubes, humo de incendios, ríos crecidos y lodo en el mar. Acércate hasta zoom 9 para el mejor detalle." },
+    lluvia: { capa: "IMERG_Precipitation_Rate", matriz: "GoogleMapsCompatible_Level6", z: 6, ext: "png", min: "2000-06-01",
+      atrib: "Lluvia: NASA GPM IMERG vía GIBS", vista: [14.6, -86.5, 6], fijo: ["2020-11-04", "2020-11-17"],
+      texto: "Lluvia medida por satélite (NASA IMERG) en todo el día, a unos 10 km. Vienen puestos el 4 de noviembre de 2020 (Eta) y el 17 (Iota); cambia las fechas para comparar cualquier día desde el año 2000." },
+    gas: { capa: "OMPS_NOAA20_SO2_Lower_Troposphere", matriz: "GoogleMapsCompatible_Level6", z: 6, ext: "png", min: "2024-10-31",
+      atrib: "Gas: OMPS NOAA-20 SO₂ (NASA) vía GIBS", vista: [13.6, -88.8, 7], antes: 8, despues: 1,
+      texto: "Dióxido de azufre (SO₂) en la parte baja de la atmósfera, medido una vez al día por el satélite NOAA-20, en celdas de unos 50 km. Los volcanes San Miguel, Santa Ana e Izalco lo sueltan; una nube grande puede indicar actividad, pero las nubes y la pasada del satélite cambian la medida de un día a otro. La red oficial de vigilancia es la del MARN (El Salvador)." },
+  };
+  const diaUTC = (n) => new Date(Date.now() - n * 864e5).toISOString().slice(0, 10);
+  const URL_DIA = (c, f) => `https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/${c.capa}/default/${f}/${c.matriz}/{z}/{y}/{x}.${c.ext}`;
   function capasAntes() {
     capaAntes?.remove(); capaDespues?.remove();
-    const a = $("t-antes-a").value, d = $("t-antes-d").value;
-    if ($("t-antes-m").value === "eta") {
+    const m = $("t-antes-m").value, a = $("t-antes-a").value, d = $("t-antes-d").value;
+    if (!a || !d) return;
+    if (POR_DIA[m]) {
+      const c = POR_DIA[m], capa = (f, pane) => L.tileLayer(URL_DIA(c, f), { pane, maxNativeZoom: c.z, maxZoom: 17, opacity: c.ext === "png" ? 0.85 : 1, attribution: c.atrib }).addTo(map);
+      capaAntes = capa(a, "antes"); capaDespues = capa(d, "despues");
+      recortarAntes();
+      avisar(`Izquierda: ${fechaLarga(a)}. Derecha: ${fechaLarga(d)}. ${c.texto}`);
+      return;
+    }
+    if (m === "eta") {
       const capa = (f, pane) => L.tileLayer(NOCHE_DIARIA(f), { pane, maxNativeZoom: 8, maxZoom: 12, className: "noche-diaria", attribution: "Luz de noche: NASA Black Marble (VNP46A2) vía GIBS" }).addTo(map);
       capaAntes = capa(a, "antes"); capaDespues = capa(d, "despues");
       recortarAntes();
@@ -553,24 +577,28 @@
     panelAntes.classList.toggle("on", on);
     barraAntes.style.display = on ? "block" : "none";
     if (!on) { capaAntes?.remove(); capaDespues?.remove(); capaAntes = capaDespues = null; panelAntes.innerHTML = ""; avisar(""); return; }
-    panelAntes.innerHTML = `<div class="fila"><label for="t-antes-m">Comparar</label><select id="t-antes-m"><option value="dia">Foto de día, año contra año</option><option value="eta">Luz de noche, antes y después de Eta (2020)</option></select></div>
+    panelAntes.innerHTML = `<div class="fila"><label for="t-antes-m">Comparar</label><select id="t-antes-m"><option value="dia">Foto de día, año contra año</option><option value="foto">Foto del satélite, un día contra otro</option><option value="lluvia">Lluvia medida, un día contra otro</option><option value="gas">Gas de volcanes (SO₂), un día contra otro</option><option value="eta">Luz de noche, antes y después de Eta (2020)</option></select></div>
       <div class="fila"><label for="t-antes-c">Cortina</label><input type="range" id="t-antes-c" min="0" max="100" value="50"></div>
-      <div class="fila"><label for="t-antes-a">Antes</label><select id="t-antes-a"></select>
-      <label for="t-antes-d">Después</label><select id="t-antes-d"></select></div>`;
+      <div class="fila" id="t-antes-f" style="flex-wrap:wrap"></div>`;
     $("t-antes-c").addEventListener("input", recortarAntes);
-    $("t-antes-a").addEventListener("change", capasAntes);
-    $("t-antes-d").addEventListener("change", capasAntes);
     $("t-antes-m").addEventListener("change", () => modoAntes(true));
     modoAntes(false);
   };
-  // Llena las fechas según lo que se compara y lleva el mapa a una escala donde se lea la imagen.
+  // Arma los selectores según lo que se compara (años, noches de Eta o fechas libres) y lleva el mapa a una
+  // escala donde se lea la imagen.
   function modoAntes(mover) {
-    const eta = $("t-antes-m").value === "eta";
+    const m = $("t-antes-m").value, c = POR_DIA[m];
     const opciones = (lista, sel, texto) => lista.map((a) => `<option value="${a}" ${a == sel ? "selected" : ""}>${texto(a)}</option>`).join("");
-    $("t-antes-a").innerHTML = eta ? opciones(ETA_ANTES, "2020-10-28", fechaCorta) : opciones(Object.keys(ANIOS_EOX), 2016, String);
-    $("t-antes-d").innerHTML = eta ? opciones(ETA_DESPUES, "2020-11-08", fechaCorta) : opciones(Object.keys(ANIOS_EOX), 2025, String);
-    if (eta && (mover || map.getZoom() > 11)) map.setView(ETA_VISTA.slice(0, 2), ETA_VISTA[2], { animate: !reducido });
-    else if (!eta && map.getZoom() < 12) map.setView([14.08, -87.2], 13, { animate: !reducido });
+    const campo = (id, html) => (c ? `<input type="date" id="${id}" min="${c.min}" max="${diaUTC(0)}" value="${html}">` : `<select id="${id}">${html}</select>`);
+    const [va, vd] = c ? c.fijo || [diaUTC(c.antes), diaUTC(c.despues)]
+      : m === "eta" ? [opciones(ETA_ANTES, "2020-10-28", fechaCorta), opciones(ETA_DESPUES, "2020-11-08", fechaCorta)]
+      : [opciones(Object.keys(ANIOS_EOX), 2016, String), opciones(Object.keys(ANIOS_EOX), 2025, String)];
+    $("t-antes-f").innerHTML = `<label for="t-antes-a">${c ? "Izquierda" : "Antes"}</label>${campo("t-antes-a", va)}<label for="t-antes-d">${c ? "Derecha" : "Después"}</label>${campo("t-antes-d", vd)}`;
+    $("t-antes-a").addEventListener("change", capasAntes);
+    $("t-antes-d").addEventListener("change", capasAntes);
+    if (c && mover) map.setView(c.vista.slice(0, 2), c.vista[2], { animate: !reducido });
+    else if (m === "eta" && (mover || map.getZoom() > 11)) map.setView(ETA_VISTA.slice(0, 2), ETA_VISTA[2], { animate: !reducido });
+    else if (m === "dia" && map.getZoom() < 12) map.setView([14.08, -87.2], 13, { animate: !reducido });
     capasAntes();
   }
   map.on("move zoom resize", recortarAntes);

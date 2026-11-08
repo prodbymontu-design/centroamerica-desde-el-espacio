@@ -1,7 +1,7 @@
 // Centroamérica desde el espacio: funciona sin internet (service worker).
 // Con conexión, siempre pide a la red lo más nuevo y guarda una copia; sin conexión, sirve la copia.
 // No guarda mosaicos de mapas base de terceros (Esri no permite usarlos sin conexión).
-const VERSION = "cde-v9";
+const VERSION = "cde-v10";
 const PAGINAS = ["./", "plataforma", "honduras", "el_salvador", "valle-sula", "municipios", "cielo", "atlas.css", "herramientas.js", "vivo.js",
   "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css",
   "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js",
