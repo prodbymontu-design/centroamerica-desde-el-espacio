@@ -358,6 +358,16 @@ El recorrido «En vivo ahora» suma inundaciones y deslizamientos: 12 escenas.
 
 **Inglés.** `en.html` es la portada traducida, con `hreflang` en las dos portadas y enlace «English»/«Español». Las demás páginas siguen en español (la portada lo dice). Traducir la plataforma completa (~320 KB de texto en HTML y JS) queda para una ronda propia.
 
+## 35. Plataforma en inglés (7 nov 2026)
+
+`plataforma-en` se genera en el build a partir del mismo código, sin copias que mantener a mano:
+- `i18n/textos.mjs` encuentra los textos con acorn (cadenas y plantillas JS) y en el HTML (texto y atributos que se leen), y los reemplaza **por su posición**, nunca con buscar y reemplazar, así que no toca nombres de variables ni claves de datos. Las plantillas se traducen como patrón (`Izquierda: {0}. Derecha: {1}`) y la traducción puede mover los `{n}`.
+- `i18n/en.json` es el diccionario (1143 textos; los traducidos igual son nombres propios o código).
+- `build.mjs` escribe `plataforma-en.html`, `herramientas.en.js` y `muestras.en.js`, cambia `lang`, canónica, `og:url` y el enlace de idioma, y avisa cuántos textos del código **no están en el diccionario**. Un texto nuevo sale en español hasta que se agregue a `en.json`.
+- Cuidado: una cadena que el código compara (`k === "seca"`) no se puede traducir ahí; separar la etiqueta visible de la clave, como se hizo con «Época seca».
+
+Las demás páginas (municipios, países, cielo, Eta e Iota) siguen en español; la portada en inglés lo dice.
+
 ## Verificar antes de presentar
 
 - Las capas de NASA GIBS (`VIIRS_Black_Marble`, `VIIRS_CityLights_2012`, `VIIRS_SNPP_DayNightBand_ENCC`) y los IDs de Earth Engine pueden cambiar. Si una imagen no aparece, revisa el nombre de la capa en https://nasa-gibs.github.io/gibs-api-docs/

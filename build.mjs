@@ -6,8 +6,10 @@ import { minify } from "html-minifier-terser";
 import { minify as minifyJS } from "terser";
 import CleanCSS from "clean-css";
 import { cp, mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { extraerJS, extraerPagina, traducirJS, traducirPagina } from "./i18n/textos.mjs";
 
 const SALIDA = "dist";
+const SITIO = "https://centroamerica-desde-el-espacio.prodbymontu.workers.dev/";
 const PAGINAS = ["index.html", "en.html", "honduras.html", "el_salvador.html", "plataforma.html", "valle-sula.html", "municipios.html", "cielo.html"];
 // Hojas de estilo y scripts compartidos por varias páginas (se publican comprimidos).
 const RECURSOS = ["atlas.css", "herramientas.js", "vivo.js", "muestras.js", "sw.js"];
@@ -49,6 +51,29 @@ for (const recurso of RECURSOS) {
   console.log(`${recurso}: ${texto.length} → ${comprimido.length} bytes`);
 }
 
+// ---------- Plataforma en inglés: se genera del mismo código con el diccionario i18n/en.json (i18n/textos.mjs).
+// Un texto nuevo sin traducir sale en español; al final se listan los que quedan, para sumarlos al diccionario.
+const EN = JSON.parse(await readFile("i18n/en.json", "utf8"));
+const ES_A_EN = [["herramientas.js", "herramientas.en.js"], ["muestras.js", "muestras.en.js"]];
+for (const [es, en] of ES_A_EN) {
+  const traducido = traducirJS(await readFile(es, "utf8"), EN);
+  await writeFile(`${SALIDA}/${en}`, (await minifyJS(traducido, { compress: true, mangle: true, format: { comments: false } })).code);
+}
+const plataformaEN = traducirPagina(await readFile("plataforma.html", "utf8"), EN)
+  .replace('<html lang="es">', '<html lang="en">')
+  .replace(/(rel="canonical" href="[^"]*\/plataforma)"/, '$1-en"').replace(/(property="og:url" content="[^"]*\/plataforma)"/, '$1-en"')
+  .replace('content="es_HN"', 'content="en_US"')
+  .replace('<a class="marca" href="./">', '<a class="marca" href="en">')
+  .replace(/<a href="plataforma-en" hreflang="en" lang="en">[^<]*<\/a>/, '<a href="plataforma" hreflang="es" lang="es">Español</a>')
+  .replace('aria-current="page">', 'aria-current="page" hreflang="es">')
+  .replace('src="muestras.js"', 'src="muestras.en.js"').replace('src="herramientas.js"', 'src="herramientas.en.js"');
+await writeFile(`${SALIDA}/plataforma-en.html`, await minify(plataformaEN, OPCIONES));
+// Textos del código en español que todavía no están en el diccionario (los nuevos, hasta que se traduzcan).
+const sinTraducir = [...new Set([...extraerPagina(await readFile("plataforma.html", "utf8"), "plataforma.html"),
+  ...(await Promise.all(ES_A_EN.map(async ([es]) => extraerJS(await readFile(es, "utf8"), es)))).flat()]
+  .map((x) => x.clave).filter((k) => !(k in EN)))];
+console.log(`plataforma-en.html: ${Object.keys(EN).length} traducciones; ${sinTraducir.length ? `faltan ${sinTraducir.length}, por ejemplo: ${sinTraducir.slice(0, 5).map((t) => `«${t.slice(0, 60)}»`).join(", ")}` : "no falta ninguna"}`);
+
 try {
   await cp(IMAGENES, `${SALIDA}/${IMAGENES}`, { recursive: true });
   console.log(`${IMAGENES}/: ${(await readdir(IMAGENES)).join(", ")}`);
@@ -57,8 +82,7 @@ try {
 await cp("manifest.webmanifest", `${SALIDA}/manifest.webmanifest`);
 
 // sitemap.xml con la dirección canónica de cada página (la misma de su <link rel="canonical">).
-const SITIO = "https://centroamerica-desde-el-espacio.prodbymontu.workers.dev/";
-const urls = PAGINAS.map((p) => (p === "index.html" ? SITIO : SITIO + p.replace(/\.html$/, "")));
+const urls = [...PAGINAS, "plataforma-en.html"].map((p) => (p === "index.html" ? SITIO : SITIO + p.replace(/\.html$/, "")));
 await writeFile(`${SALIDA}/sitemap.xml`, `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map((u) => `  <url><loc>${u}</loc></url>`).join("\n")}\n</urlset>\n`);
 console.log(`sitemap.xml: ${urls.length} páginas`);
 

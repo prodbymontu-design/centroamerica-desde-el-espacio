@@ -1290,7 +1290,7 @@ ${filas.map((f, i) => `<tr><td class="n">${i + 1}</td><td>${esc(f.t)}</td><td${f
     fonseca = fonseca || (await cargar("data/fonseca.json"));
     if (!fonseca?.epocas) { sinDatos("Todavía no hay datos del Golfo de Fonseca en el sitio (falta correr exportar_fonseca.py)."); $("t-fonseca").setAttribute("aria-pressed", "false"); panelFonseca.classList.remove("on"); return; }
     panelFonseca.innerHTML = `<div class="ciudades" role="group" aria-label="Qué mostrar">${Object.entries(fonseca.indices).map(([k, I]) => `<button type="button" data-i="${k}" aria-pressed="false">${esc(I.nombre)}</button>`).join("")}</div>
-      <div class="ciudades" role="group" aria-label="Época">${Object.entries(fonseca.epocas).map(([k, E]) => `<button type="button" data-e="${k}" aria-pressed="false">Época ${k === "seca" ? "seca" : "de lluvias"} (${esc(E.etiqueta)})</button>`).join("")}</div>
+      <div class="ciudades" role="group" aria-label="Época">${Object.entries(fonseca.epocas).map(([k, E]) => `<button type="button" data-e="${k}" aria-pressed="false">${k === "seca" ? "Época seca" : "Época de lluvias"} (${esc(E.etiqueta)})</button>`).join("")}</div>
       <div id="t-fonseca-rampa" aria-hidden="true" style="height:10px;max-width:320px;margin:8px 0 2px"></div><div id="t-fonseca-escala" style="display:flex;justify-content:space-between;max-width:320px;color:var(--sobre-noche-tenue)"></div>`;
     panelFonseca.querySelectorAll("[data-i]").forEach((b) => b.addEventListener("click", () => { indiceF = b.dataset.i; dibujarFonseca(); }));
     panelFonseca.querySelectorAll("[data-e]").forEach((b) => b.addEventListener("click", () => { epocaF = b.dataset.e; dibujarFonseca(); }));
