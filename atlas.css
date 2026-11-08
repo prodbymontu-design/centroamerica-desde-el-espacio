@@ -87,3 +87,55 @@ p{margin:0 0 1em}
 .leaflet-bar a,.leaflet-touch .leaflet-bar a{width:44px;height:44px;line-height:44px;font-size:22px}
 /* Casillas de verificación legibles y fáciles de tocar en todo el sitio. */
 .chk input[type="checkbox"]{width:22px;height:22px;margin:0;flex:none}
+
+/* ==========================================================================
+   Capa «Liquid» (sistema Isoprax): negro, blanco y vidrio líquido.
+   Va al final para ganarle a los temas claro y oscuro de arriba.
+   ========================================================================== */
+:root:root:root{
+  --fondo:#000;--tinta:#fff;--tenue:#A8A9AF;--linea:rgba(255,255,255,.12);
+  --noche:#000;--sobre-noche:#fff;--sobre-noche-tenue:#B6B7BD;
+  --sodio-texto:#F2B045;--agua-texto:#7FB0F0;--perdida:#FF6B5E;--normal:#3F4047;
+  --familia:"Inter",-apple-system,"SF Pro Display",system-ui,sans-serif;
+  --glass-fill:rgba(255,255,255,.055);--glass-fill-strong:rgba(255,255,255,.085);
+  --hl:rgba(255,255,255,.10);--hl-2:rgba(255,255,255,.18);--hl-3:rgba(255,255,255,.28);
+  --glass-shadow:0 1px 0 rgba(255,255,255,.08) inset,0 -1px 0 rgba(255,255,255,.04) inset,0 18px 40px -20px rgba(0,0,0,.6);
+  --r-sm:6px;--r-md:10px;--r-lg:14px;--r-xl:20px;
+  color-scheme:dark}
+body{-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;font-feature-settings:"ss01","cv11";letter-spacing:-.005em}
+:focus-visible,.placa :focus-visible{outline-color:#fff}
+
+.glass{position:relative;background:var(--glass-fill);-webkit-backdrop-filter:blur(28px) saturate(180%);backdrop-filter:blur(28px) saturate(180%);border:1px solid var(--hl-2);border-radius:var(--r-lg);box-shadow:var(--glass-shadow)}
+.glass::before,.explorar li::before{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;padding:1px;background:linear-gradient(180deg,rgba(255,255,255,.34),rgba(255,255,255,0) 35%,rgba(255,255,255,0) 80%,rgba(255,255,255,.10));-webkit-mask:linear-gradient(#000,#000) content-box,linear-gradient(#000,#000);-webkit-mask-composite:xor;mask-composite:exclude}
+
+/* Botón principal «brutalista»: blanco, mayúsculas, con un brillo que pasa */
+.btn-brut{position:relative;display:inline-flex;align-items:center;justify-content:space-between;gap:16px;min-height:60px;padding:0 24px;background:#fff;color:#000;border:1px solid #fff;border-radius:var(--r-sm);font:800 13px/1 var(--familia);letter-spacing:.24em;text-transform:uppercase;text-decoration:none;overflow:hidden;cursor:pointer;box-shadow:0 0 0 1px rgba(255,255,255,.2),0 24px 60px -20px rgba(255,255,255,.3),0 8px 20px -10px rgba(255,255,255,.18);transition:transform .15s cubic-bezier(.2,.8,.2,1),background .25s}
+.btn-brut:hover{background:#eaeaea;text-decoration:none}
+.btn-brut:active{transform:translateY(1px)}
+.btn-brut::after{content:"";position:absolute;top:0;bottom:0;left:0;width:60%;background:linear-gradient(110deg,transparent 25%,rgba(0,0,0,.08) 50%,transparent 75%);transform:translateX(-150%) skewX(-18deg);animation:brillo-brut 3.8s ease-in-out infinite;pointer-events:none}
+@keyframes brillo-brut{0%{transform:translateX(-150%) skewX(-18deg)}60%,100%{transform:translateX(250%) skewX(-18deg)}}
+/* Botón secundario de vidrio */
+.btn-vidrio{display:inline-flex;align-items:center;gap:12px;min-height:60px;padding:0 24px;color:#fff;font:700 13px/1 var(--familia);letter-spacing:.24em;text-transform:uppercase;text-decoration:none;border-radius:var(--r-sm);cursor:pointer;transition:background .25s,border-color .25s,transform .15s}
+.btn-vidrio:hover{background:var(--glass-fill-strong);border-color:#fff;text-decoration:none}
+.btn-vidrio:active{transform:translateY(1px)}
+.kicker{font:600 11px/1.4 var(--familia);letter-spacing:.22em;text-transform:uppercase;color:var(--tenue);margin:0}
+
+/* Piezas compartidas por todas las páginas */
+.nav.ancho{position:relative;z-index:5;margin-top:12px;max-width:calc(1440px - 2 * clamp(16px,4vw,48px));width:calc(100% - 2 * clamp(16px,4vw,48px));padding-inline:18px;background:var(--glass-fill);-webkit-backdrop-filter:blur(28px) saturate(180%);backdrop-filter:blur(28px) saturate(180%);border:1px solid var(--hl-2);border-radius:var(--r-lg);box-shadow:var(--glass-shadow)}
+.nav .marca{font-weight:700;letter-spacing:-.01em}
+.titular{font-weight:600;letter-spacing:-.05em}
+h2{font-weight:600;letter-spacing:-.03em}
+.cifra{font-weight:600;letter-spacing:-.05em}
+.aviso{position:relative;border:1px solid rgba(255,107,94,.45);border-radius:var(--r-lg);padding:16px 20px;background:linear-gradient(160deg,rgba(255,107,94,.14),rgba(255,107,94,.03) 60%),var(--glass-fill);-webkit-backdrop-filter:blur(28px) saturate(180%);backdrop-filter:blur(28px) saturate(180%)}
+.campo{background:var(--glass-fill);border-color:var(--hl-2);border-radius:var(--r-md)}
+.opcion[aria-pressed="true"]{text-decoration-color:#fff}
+.pie{border-top:1px solid var(--hl)}
+.leaflet-container .leaflet-control-attribution{background:rgba(0,0,0,.6);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
+.leaflet-bar,.leaflet-touch .leaflet-bar{border:1px solid var(--hl-2)!important;border-radius:var(--r-md)!important;overflow:hidden;box-shadow:var(--glass-shadow)!important}
+.leaflet-bar a,.leaflet-touch .leaflet-bar a{background:rgba(18,18,20,.72)!important;color:#fff!important;border-color:var(--hl)!important;-webkit-backdrop-filter:blur(18px) saturate(180%);backdrop-filter:blur(18px) saturate(180%)}
+
+/* Celulares sencillos y quien pide menos transparencia: menos desenfoque, fondo más sólido */
+@media (max-width:719px),(prefers-reduced-transparency:reduce){
+  .glass,.nav.ancho,.aviso,.btn-vidrio{-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+  .glass,.nav.ancho{background:rgba(22,22,26,.82)}
+}
