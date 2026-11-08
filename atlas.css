@@ -108,15 +108,62 @@ body{-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;font-f
 .glass{position:relative;background:var(--glass-fill);-webkit-backdrop-filter:blur(28px) saturate(180%);backdrop-filter:blur(28px) saturate(180%);border:1px solid var(--hl-2);border-radius:var(--r-lg);box-shadow:var(--glass-shadow)}
 .glass::before,.explorar li::before{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;padding:1px;background:linear-gradient(180deg,rgba(255,255,255,.34),rgba(255,255,255,0) 35%,rgba(255,255,255,0) 80%,rgba(255,255,255,.10));-webkit-mask:linear-gradient(#000,#000) content-box,linear-gradient(#000,#000);-webkit-mask-composite:xor;mask-composite:exclude}
 
-/* Botones líquidos: receta exacta del LiquidButton de Isoprax.
-   Una lente SVG deforma lo que hay detrás y un borde de luz hace de gota. */
-.btn-brut,.btn-vidrio{position:relative;isolation:isolate;display:inline-flex;align-items:center;justify-content:center;gap:12px;min-height:56px;padding:0 40px;border-radius:999px;background:transparent;border:0;color:#fff;font:600 15px/1 var(--familia);letter-spacing:-.005em;text-transform:none;text-decoration:none;cursor:pointer;white-space:nowrap;transition:transform .3s cubic-bezier(.2,.8,.2,1)}
-.btn-brut:hover,.btn-vidrio:hover{transform:scale(1.05);text-decoration:none}
-.btn-brut:active,.btn-vidrio:active{transform:scale(.97)}
-.btn-brut::before,.btn-vidrio::before{content:'';position:absolute;inset:0;z-index:-1;border-radius:inherit;pointer-events:none;box-shadow:0 0 8px rgba(0,0,0,.03),0 2px 6px rgba(0,0,0,.08),inset 3px 3px .5px -3.5px rgba(255,255,255,.09),inset -3px -3px .5px -3.5px rgba(255,255,255,.85),inset 1px 1px 1px -.5px rgba(255,255,255,.6),inset -1px -1px 1px -.5px rgba(255,255,255,.6),inset 0 0 6px 6px rgba(255,255,255,.12),inset 0 0 2px 2px rgba(255,255,255,.06),0 0 12px rgba(0,0,0,.15);transition:box-shadow .3s}
-.btn-brut::after,.btn-vidrio::after{content:'';position:absolute;inset:0;z-index:-2;border-radius:inherit;overflow:hidden;pointer-events:none;-webkit-backdrop-filter:blur(3px) saturate(160%);backdrop-filter:blur(3px) saturate(160%);backdrop-filter:url(#container-glass)}
-.btn-brut{background:rgba(255,255,255,.06)}
-.btn-brut:hover::before,.btn-vidrio:hover::before{box-shadow:0 0 8px rgba(0,0,0,.03),0 2px 6px rgba(0,0,0,.08),inset 3px 3px .5px -3.5px rgba(255,255,255,.12),inset -3px -3px .5px -3.5px rgba(255,255,255,.95),inset 1px 1px 1px -.5px rgba(255,255,255,.7),inset -1px -1px 1px -.5px rgba(255,255,255,.7),inset 0 0 6px 6px rgba(255,255,255,.16),inset 0 0 2px 2px rgba(255,255,255,.08),0 0 22px rgba(255,255,255,.12)}
+/* Glass Button — ported from the React "GlassButton" to plain CSS for a black site.
+   Highlights that used --background are white light here; text and rim are white;
+   drop shadows are black. rgba() instead of oklch(from …) so older iPhones work.
+   Markup:
+   <div class="glass-button-wrap">
+     <a class="glass-button" href="…"><span class="glass-button-text">Label</span></a>
+     <div class="glass-button-shadow"></div>
+   </div> */
+@property --angle-1{syntax:"<angle>";inherits:false;initial-value:-75deg}
+@property --angle-2{syntax:"<angle>";inherits:false;initial-value:-45deg}
+.glass-button-wrap{--anim-time:.4s;--anim-ease:cubic-bezier(.25,1,.5,1);--border-width:clamp(1px,.0625em,4px);
+  position:relative;z-index:2;display:inline-block;border-radius:999px;transform-style:preserve-3d;transition:transform var(--anim-time) var(--anim-ease);font-size:1rem}
+.glass-button-wrap.lg{font-size:1.125rem}
+.glass-button-wrap:has(.glass-button:active){transform:rotateX(25deg)}
+.glass-button-shadow{--shadow-cutoff-fix:2em;position:absolute;width:calc(100% + var(--shadow-cutoff-fix));height:calc(100% + var(--shadow-cutoff-fix));
+  top:calc(0% - var(--shadow-cutoff-fix)/2);left:calc(0% - var(--shadow-cutoff-fix)/2);filter:blur(clamp(2px,.125em,12px));
+  transition:filter var(--anim-time) var(--anim-ease);pointer-events:none;border-radius:999px}
+.glass-button-shadow::after{content:"";position:absolute;box-sizing:border-box;border-radius:999px;padding:.125em;opacity:1;
+  width:calc(100% - var(--shadow-cutoff-fix) - .25em);height:calc(100% - var(--shadow-cutoff-fix) - .25em);
+  top:calc(var(--shadow-cutoff-fix) - .5em);left:calc(var(--shadow-cutoff-fix) - .875em);
+  background:linear-gradient(180deg,rgba(255,255,255,.22),rgba(255,255,255,.08));transition:all var(--anim-time) var(--anim-ease);
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude}
+.glass-button{all:unset;position:relative;isolation:isolate;display:inline-block;box-sizing:border-box;cursor:pointer;border-radius:999px;
+  font:500 1em/1 var(--familia,Inter,system-ui,sans-serif);-webkit-tap-highlight-color:transparent;
+  -webkit-backdrop-filter:blur(clamp(1px,.125em,4px));backdrop-filter:blur(clamp(1px,.125em,4px));transition:all var(--anim-time) var(--anim-ease);
+  background:linear-gradient(-75deg,rgba(255,255,255,.05),rgba(255,255,255,.2),rgba(255,255,255,.05));
+  box-shadow:inset 0 .125em .125em rgba(0,0,0,.05),inset 0 -.125em .125em rgba(255,255,255,.5),0 .25em .125em -.125em rgba(0,0,0,.2),0 0 .1em .25em inset rgba(255,255,255,.2),0 0 0 rgba(255,255,255,1)}
+.glass-button:hover{-webkit-backdrop-filter:blur(.01em);backdrop-filter:blur(.01em);transform:scale(.975);
+  box-shadow:inset 0 .125em .125em rgba(0,0,0,.05),inset 0 -.125em .125em rgba(255,255,255,.5),0 .15em .05em -.1em rgba(0,0,0,.25),0 0 .05em .1em inset rgba(255,255,255,.5),0 0 0 rgba(255,255,255,1)}
+.glass-button:focus-visible{outline:2px solid #fff;outline-offset:4px}
+.glass-button-text{position:relative;display:flex;align-items:center;gap:.5em;padding:1.05em 1.75em;user-select:none;letter-spacing:-.02em;white-space:nowrap;
+  color:rgba(255,255,255,.95);text-shadow:0 .25em .05em rgba(0,0,0,.25);transition:all var(--anim-time) var(--anim-ease)}
+.glass-button-wrap.lg .glass-button-text{padding:1.1em 2em}
+.glass-button:hover .glass-button-text{text-shadow:.025em .025em .025em rgba(0,0,0,.3)}
+.glass-button-text::after{content:"";position:absolute;display:block;box-sizing:border-box;z-index:3;border-radius:999px;overflow:clip;pointer-events:none;mix-blend-mode:screen;
+  width:calc(100% - var(--border-width));height:calc(100% - var(--border-width));top:calc(0% + var(--border-width)/2);left:calc(0% + var(--border-width)/2);
+  background:linear-gradient(var(--angle-2),transparent 0%,rgba(255,255,255,.5) 40% 50%,transparent 55%);background-size:200% 200%;background-position:0%;
+  transition:background-position calc(var(--anim-time)*1.25) var(--anim-ease),--angle-2 calc(var(--anim-time)*1.25) var(--anim-ease)}
+.glass-button:hover .glass-button-text::after{background-position:25%}
+.glass-button:active .glass-button-text::after{--angle-2:-15deg;background-position:50% 15%}
+.glass-button::after{content:"";position:absolute;z-index:1;box-sizing:border-box;border-radius:999px;padding:var(--border-width);
+  width:calc(100% + var(--border-width));height:calc(100% + var(--border-width));top:calc(0% - var(--border-width)/2);left:calc(0% - var(--border-width)/2);
+  background:conic-gradient(from var(--angle-1) at 50% 50%,rgba(255,255,255,.6) 0%,transparent 5% 40%,rgba(255,255,255,.6) 50%,transparent 60% 95%,rgba(255,255,255,.6) 100%),linear-gradient(180deg,rgba(255,255,255,.25),rgba(255,255,255,.25));
+  box-shadow:inset 0 0 0 calc(var(--border-width)/2) rgba(255,255,255,.5);transition:all var(--anim-time) var(--anim-ease),--angle-1 .5s ease;
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude}
+.glass-button:hover::after{--angle-1:-125deg}
+.glass-button:active::after{--angle-1:-75deg}
+.glass-button-wrap:has(.glass-button:hover) .glass-button-shadow{filter:blur(clamp(2px,.0625em,6px))}
+.glass-button-wrap:has(.glass-button:hover) .glass-button-shadow::after{top:calc(var(--shadow-cutoff-fix) - .875em);opacity:1}
+.glass-button-wrap:has(.glass-button:active) .glass-button-shadow{filter:blur(clamp(2px,.125em,12px))}
+.glass-button-wrap:has(.glass-button:active) .glass-button-shadow::after{top:calc(var(--shadow-cutoff-fix) - .5em);opacity:.75}
+.glass-button-wrap:has(.glass-button:active) .glass-button-text{text-shadow:.025em .25em .05em rgba(0,0,0,.3)}
+.glass-button-wrap:has(.glass-button:active) .glass-button{box-shadow:inset 0 .125em .125em rgba(0,0,0,.05),inset 0 -.125em .125em rgba(255,255,255,.5),0 .125em .125em -.125em rgba(0,0,0,.2),0 0 .1em .25em inset rgba(255,255,255,.2),0 .225em .05em rgba(0,0,0,.05),0 .25em 0 rgba(255,255,255,.12),inset 0 .25em .05em rgba(0,0,0,.15)}
+@media (hover:none) and (pointer:coarse){.glass-button::after,.glass-button:hover::after,.glass-button:active::after{--angle-1:-75deg}.glass-button .glass-button-text::after,.glass-button:active .glass-button-text::after{--angle-2:-45deg}}
+@media (prefers-reduced-motion:reduce){.glass-button-wrap,.glass-button,.glass-button::after,.glass-button-text,.glass-button-text::after,.glass-button-shadow,.glass-button-shadow::after{transition:none}}
+
 .kicker{font:600 11px/1.4 var(--familia);letter-spacing:.22em;text-transform:uppercase;color:var(--tenue);margin:0}
 
 /* Piezas compartidas por todas las páginas */
@@ -138,3 +185,18 @@ h2{font-weight:600;letter-spacing:-.03em}
   .glass,.nav.ancho,.aviso{-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
   .glass,.nav.ancho{background:rgba(22,22,26,.82)}
 }
+
+/* Mapa en vidrio (Leaflet): ventanas, etiquetas, capas y zoom */
+.leaflet-container{background:#000}
+.leaflet-popup-content-wrapper,.leaflet-tooltip,.leaflet-control-layers{color:#fff;background:linear-gradient(180deg,rgba(255,255,255,.11),rgba(255,255,255,.035)),rgba(14,14,16,.72);-webkit-backdrop-filter:blur(28px) saturate(180%);backdrop-filter:blur(28px) saturate(180%);border:1px solid rgba(255,255,255,.18);box-shadow:inset 0 1px 1px rgba(255,255,255,.45),0 18px 40px -20px rgba(0,0,0,.8)}
+.leaflet-popup-content-wrapper{border-radius:18px}
+.leaflet-popup-content{font:400 14px/1.5 var(--familia);margin:16px 18px}
+.leaflet-popup-content a{color:#fff;text-decoration:underline}
+.leaflet-popup-tip{background:rgba(30,30,34,.85);box-shadow:none}
+.leaflet-container a.leaflet-popup-close-button{color:#fff;width:32px;height:32px;font-size:20px;line-height:30px}
+.leaflet-tooltip{border-radius:999px;padding:6px 12px;font:500 12px/1.2 var(--familia)}
+.leaflet-tooltip-top:before,.leaflet-tooltip-bottom:before,.leaflet-tooltip-left:before,.leaflet-tooltip-right:before{border-color:transparent}
+.leaflet-control-layers{border-radius:16px!important}
+.leaflet-control-layers-expanded{padding:12px 16px}
+.leaflet-control-layers label{min-height:32px;display:flex;align-items:center}
+.leaflet-bar a:hover{background:rgba(255,255,255,.14)!important}

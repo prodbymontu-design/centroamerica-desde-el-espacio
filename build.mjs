@@ -102,3 +102,6 @@ ${FIJOS.map((f) => `/data/${f}\n  Cache-Control: public, max-age=86400, stale-wh
 const datos = (await readdir("data")).filter((f) => SOLO_DATOS.test(f) && !NO_PUBLICAR.has(f));
 for (const archivo of datos) await cp(`data/${archivo}`, `${SALIDA}/data/${archivo}`);
 console.log(`data/: ${datos.length} archivo(s) → ${datos.join(", ")}`);
+
+// Barra de navegación líquida (Waterline)
+await cp("nav-liquida.js", `${SALIDA}/nav-liquida.js`);
