@@ -108,16 +108,15 @@ body{-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;font-f
 .glass{position:relative;background:var(--glass-fill);-webkit-backdrop-filter:blur(28px) saturate(180%);backdrop-filter:blur(28px) saturate(180%);border:1px solid var(--hl-2);border-radius:var(--r-lg);box-shadow:var(--glass-shadow)}
 .glass::before,.explorar li::before{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;padding:1px;background:linear-gradient(180deg,rgba(255,255,255,.34),rgba(255,255,255,0) 35%,rgba(255,255,255,0) 80%,rgba(255,255,255,.10));-webkit-mask:linear-gradient(#000,#000) content-box,linear-gradient(#000,#000);-webkit-mask-composite:xor;mask-composite:exclude}
 
-/* Botón principal «brutalista»: blanco, mayúsculas, con un brillo que pasa */
-.btn-brut{position:relative;display:inline-flex;align-items:center;justify-content:space-between;gap:16px;min-height:60px;padding:0 24px;background:#fff;color:#000;border:1px solid #fff;border-radius:var(--r-sm);font:800 13px/1 var(--familia);letter-spacing:.24em;text-transform:uppercase;text-decoration:none;overflow:hidden;cursor:pointer;box-shadow:0 0 0 1px rgba(255,255,255,.2),0 24px 60px -20px rgba(255,255,255,.3),0 8px 20px -10px rgba(255,255,255,.18);transition:transform .15s cubic-bezier(.2,.8,.2,1),background .25s}
-.btn-brut:hover{background:#eaeaea;text-decoration:none}
-.btn-brut:active{transform:translateY(1px)}
-.btn-brut::after{content:"";position:absolute;top:0;bottom:0;left:0;width:60%;background:linear-gradient(110deg,transparent 25%,rgba(0,0,0,.08) 50%,transparent 75%);transform:translateX(-150%) skewX(-18deg);animation:brillo-brut 3.8s ease-in-out infinite;pointer-events:none}
-@keyframes brillo-brut{0%{transform:translateX(-150%) skewX(-18deg)}60%,100%{transform:translateX(250%) skewX(-18deg)}}
-/* Botón secundario de vidrio */
-.btn-vidrio{display:inline-flex;align-items:center;gap:12px;min-height:60px;padding:0 24px;color:#fff;font:700 13px/1 var(--familia);letter-spacing:.24em;text-transform:uppercase;text-decoration:none;border-radius:var(--r-sm);cursor:pointer;transition:background .25s,border-color .25s,transform .15s}
-.btn-vidrio:hover{background:var(--glass-fill-strong);border-color:#fff;text-decoration:none}
-.btn-vidrio:active{transform:translateY(1px)}
+/* Botones líquidos: receta exacta del LiquidButton de Isoprax.
+   Una lente SVG deforma lo que hay detrás y un borde de luz hace de gota. */
+.btn-brut,.btn-vidrio{position:relative;isolation:isolate;display:inline-flex;align-items:center;justify-content:center;gap:12px;min-height:56px;padding:0 40px;border-radius:999px;background:transparent;border:0;color:#fff;font:600 15px/1 var(--familia);letter-spacing:-.005em;text-transform:none;text-decoration:none;cursor:pointer;white-space:nowrap;transition:transform .3s cubic-bezier(.2,.8,.2,1)}
+.btn-brut:hover,.btn-vidrio:hover{transform:scale(1.05);text-decoration:none}
+.btn-brut:active,.btn-vidrio:active{transform:scale(.97)}
+.btn-brut::before,.btn-vidrio::before{content:'';position:absolute;inset:0;z-index:-1;border-radius:inherit;pointer-events:none;box-shadow:0 0 8px rgba(0,0,0,.03),0 2px 6px rgba(0,0,0,.08),inset 3px 3px .5px -3.5px rgba(255,255,255,.09),inset -3px -3px .5px -3.5px rgba(255,255,255,.85),inset 1px 1px 1px -.5px rgba(255,255,255,.6),inset -1px -1px 1px -.5px rgba(255,255,255,.6),inset 0 0 6px 6px rgba(255,255,255,.12),inset 0 0 2px 2px rgba(255,255,255,.06),0 0 12px rgba(0,0,0,.15);transition:box-shadow .3s}
+.btn-brut::after,.btn-vidrio::after{content:'';position:absolute;inset:0;z-index:-2;border-radius:inherit;overflow:hidden;pointer-events:none;-webkit-backdrop-filter:blur(3px) saturate(160%);backdrop-filter:blur(3px) saturate(160%);backdrop-filter:url(#container-glass)}
+.btn-brut{background:rgba(255,255,255,.06)}
+.btn-brut:hover::before,.btn-vidrio:hover::before{box-shadow:0 0 8px rgba(0,0,0,.03),0 2px 6px rgba(0,0,0,.08),inset 3px 3px .5px -3.5px rgba(255,255,255,.12),inset -3px -3px .5px -3.5px rgba(255,255,255,.95),inset 1px 1px 1px -.5px rgba(255,255,255,.7),inset -1px -1px 1px -.5px rgba(255,255,255,.7),inset 0 0 6px 6px rgba(255,255,255,.16),inset 0 0 2px 2px rgba(255,255,255,.08),0 0 22px rgba(255,255,255,.12)}
 .kicker{font:600 11px/1.4 var(--familia);letter-spacing:.22em;text-transform:uppercase;color:var(--tenue);margin:0}
 
 /* Piezas compartidas por todas las páginas */
@@ -136,6 +135,6 @@ h2{font-weight:600;letter-spacing:-.03em}
 
 /* Celulares sencillos y quien pide menos transparencia: menos desenfoque, fondo más sólido */
 @media (max-width:719px),(prefers-reduced-transparency:reduce){
-  .glass,.nav.ancho,.aviso,.btn-vidrio{-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+  .glass,.nav.ancho,.aviso{-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
   .glass,.nav.ancho{background:rgba(22,22,26,.82)}
 }
