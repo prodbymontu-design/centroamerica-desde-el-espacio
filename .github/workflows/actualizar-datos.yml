@@ -4,6 +4,7 @@
 #     y oleaje de Open-Meteo Marine, cada 6 horas.
 #   - Focos de calor de NASA FIRMS (VIIRS, sin clave) y viento de Open-Meteo, cada 3 horas.
 #   - Hospitales y escuelas de OpenStreetMap, los lunes.
+#   - Alertas de GDACS (cada hora), reporte semanal de volcanes (cada 6 h) y el resumen diario del historial.
 # También se puede lanzar a mano: pestaña Actions → "Actualizar datos" → Run workflow.
 
 name: Actualizar datos
@@ -11,15 +12,16 @@ name: Actualizar datos
 on:
   schedule:
     - cron: "17 * * * *"    # NHC y GDACS
-    - cron: "41 */6 * * *"  # TLE de la EEI y oleaje
+    - cron: "41 */6 * * *"  # TLE de la EEI, oleaje y volcanes
     - cron: "52 */3 * * *"  # Focos de calor FIRMS y viento
     - cron: "23 7 * * 1"    # OSM (lunes 07:23 UTC)
+    - cron: "33 18 * * *"   # Historial diario (mediodía de Honduras)
   workflow_dispatch:
     inputs:
       que:
         description: "Qué actualizar"
         type: choice
-        options: [todo, nhc, gdacs, tle, focos, viento, olas, osm]
+        options: [todo, nhc, gdacs, volcanes, historial, tle, focos, viento, olas, osm]
         default: todo
 
 permissions:
@@ -44,6 +46,7 @@ jobs:
             "41 */6 * * *") que=tle ;;
             "52 */3 * * *") que=focos ;;
             "23 7 * * 1")   que=osm ;;
+            "33 18 * * *")  que=historial ;;
             *)              que="${{ inputs.que || 'todo' }}" ;;
           esac
           echo "que=$que" >> "$GITHUB_OUTPUT"
@@ -64,6 +67,11 @@ jobs:
         continue-on-error: true
         run: python3 actualizar_datos.py tle visibles
 
+      - name: Reporte semanal de volcanes (Smithsonian)
+        if: steps.plan.outputs.que == 'tle' || steps.plan.outputs.que == 'volcanes' || steps.plan.outputs.que == 'todo'
+        continue-on-error: true
+        run: python3 actualizar_datos.py volcanes
+
       - name: Focos de calor (NASA FIRMS)
         if: steps.plan.outputs.que == 'focos' || steps.plan.outputs.que == 'todo'
         continue-on-error: true
@@ -83,6 +91,11 @@ jobs:
         if: steps.plan.outputs.que == 'osm' || steps.plan.outputs.que == 'todo'
         continue-on-error: true  # Overpass se satura a menudo; se conserva la copia anterior
         run: python3 exportar_osm.py
+
+      - name: Resumen del día para el historial
+        if: steps.plan.outputs.que == 'historial' || steps.plan.outputs.que == 'todo'
+        continue-on-error: true
+        run: python3 actualizar_datos.py historial
 
       - name: Guardar cambios
         run: |

@@ -1152,51 +1152,18 @@ ${filas.map((f, i) => `<tr><td class="n">${i + 1}</td><td>${esc(f.t)}</td><td${f
 
   // ================= Deslizamientos con lluvia de hoy =================
   // Cruza la lluvia pronosticada para hoy en cada municipio con la amenaza de deslizamientos de SEDAC (2000).
-  // La amenaza se lee del color de las imágenes de GIBS (permiten leerlas desde el navegador): se toman hasta
-  // 36 puntos dentro de cada municipio y se guarda la clase más alta y la parte del municipio en clase alta.
-  const LADERA_URL = (z, y, x) => `https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/NDH_Landslide_Hazard_Distribution_2000/default/default/GoogleMapsCompatible_Level7/${z}/${y}/${x}.png`;
-  const LADERA_Z = 7, LADERA_MUESTRAS = 6, LADERA_MEDIA_ALTA = 7, LADERA_ALTA = 8;
-  const LADERA_CLASE = { "254,254,254": 2, "255,254,204": 3, "255,237,160": 4, "254,217,118": 5, "254,178,76": 6, "253,141,60": 7, "252,78,32": 8, "177,0,38": 9 };
-  const LADERA_PALETA = Object.entries(LADERA_CLASE).map(([k, c]) => [k.split(",").map(Number), c]), LADERA_TOLERANCIA = 30;
-  const LADERA_NOMBRE = { 2: "muy baja", 3: "baja", 4: "baja a moderada", 5: "moderada", 6: "media", 7: "media a alta", 8: "alta", 9: "muy alta" };
+  // La amenaza se lee del color de las imágenes de GIBS en una rejilla de 6×6 puntos dentro de cada municipio:
+  // se guarda la clase más alta y la parte del municipio en clase alta.
+  // La lectura de la imagen vive en muestras.js (la comparte municipios.html).
+  const LADERA_MUESTRAS = 6, LADERA_MEDIA_ALTA = 7, LADERA_ALTA = 8;
+  const LADERA_NOMBRE = MUESTRAS.LADERAS.nombre;
   const LADERA_COLOR = { 7: "#FD8D3C", 8: "#FC4E20", 9: "#E0303F" };
   const UMBRAL_LADERA = [25, 150, 25];
   let amenazaMuni = null, capaLaderas = null, umbralLadera = 50, laderaEncendida = false;
-  const mosaicos = new Map();
-  function mosaico(x, y) {
-    const k = `${x}/${y}`;
-    if (!mosaicos.has(k)) mosaicos.set(k, new Promise((ok) => {
-      const img = new Image(); img.crossOrigin = "anonymous";
-      img.onload = () => { const c = document.createElement("canvas"); c.width = c.height = 256; const g = c.getContext("2d", { willReadFrequently: true }); g.drawImage(img, 0, 0); ok(g.getImageData(0, 0, 256, 256).data); };
-      img.onerror = () => ok(null);
-      img.src = LADERA_URL(LADERA_Z, y, x);
-    }));
-    return mosaicos.get(k);
-  }
-  async function claseEn(lat, lon) {
-    const n = 2 ** LADERA_Z * 256, r = (lat * Math.PI) / 180;
-    const px = ((lon + 180) / 360) * n, py = ((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2) * n;
-    const datos = await mosaico(Math.floor(px / 256), Math.floor(py / 256));
-    if (!datos) return null;
-    const i = ((Math.floor(py) % 256) * 256 + (Math.floor(px) % 256)) * 4;
-    if (!datos[i + 3]) return null;
-    // El color más parecido de la paleta: el navegador puede correr un poco los colores al dibujar la imagen.
-    let clase = null, mejor = LADERA_TOLERANCIA;
-    for (const [[r, g, b], c] of LADERA_PALETA) { const d = Math.abs(datos[i] - r) + Math.abs(datos[i + 1] - g) + Math.abs(datos[i + 2] - b); if (d < mejor) { mejor = d; clase = c; } }
-    return clase;
-  }
   async function calcularAmenaza(geo) {
     const res = {};
     await Promise.all(geo.features.map(async (f) => {
-      const pols = f.geometry.type === "Polygon" ? [f.geometry.coordinates] : f.geometry.coordinates;
-      const xs = pols.flatMap((p) => p[0].map((c) => c[0])), ys = pols.flatMap((p) => p[0].map((c) => c[1]));
-      const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)], puntos = [];
-      for (let i = 0; i < LADERA_MUESTRAS; i++) for (let j = 0; j < LADERA_MUESTRAS; j++) {
-        const x = x0 + ((i + 0.5) / LADERA_MUESTRAS) * (x1 - x0), y = y0 + ((j + 0.5) / LADERA_MUESTRAS) * (y1 - y0);
-        if (dentro(x, y, pols)) puntos.push([y, x]);
-      }
-      if (!puntos.length) { const c = L.geoJSON(f).getBounds().getCenter(); puntos.push([c.lat, c.lng]); }
-      const clases = (await Promise.all(puntos.map(([la, lo]) => claseEn(la, lo)))).filter((c) => c != null);
+      const clases = await MUESTRAS.clases(MUESTRAS.LADERAS, f, LADERA_MUESTRAS);
       if (clases.length) res[f.id] = { max: Math.max(...clases), alta: clases.filter((c) => c >= LADERA_ALTA).length / clases.length };
     }));
     return res;

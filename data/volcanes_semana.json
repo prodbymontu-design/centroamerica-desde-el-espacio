@@ -1,0 +1,37 @@
+{
+ "fuente": "Smithsonian Institution y USGS, Weekly Volcanic Activity Report (texto en inglés)",
+ "copiado_utc": "2026-11-08T00:53:41Z",
+ "publicado": "Thu, 15 Oct 2026 03:11:08 -0500",
+ "reportes": [
+  {
+   "id": 342090,
+   "nombre": "Fuego",
+   "pais": "Guatemala",
+   "periodo": "8 October-14 October 2026",
+   "nueva": false,
+   "texto": "The Instituto Nacional de Sismología, Vulcanologia, Meteorologia e Hidrología (INSIVUMEH) reported that eruptive activity at Fuego continued during 6-14 October. Daily explosions recorded by the seismic network, at rates of 2-8 per hour, generated gas-and-ash plumes that rose as high as 1.1 km above the summit and mainly drifted as far as 40 km in various directions. Shock waves and rumbling sounds from explosions were reported almost daily. Explosions also often ejected incandescent material, sometimes as high as 300 m above the summit, and onto the flanks causing incandescent block avalanches; notable avalanches descended the Seca (W), Taniluyá (SSW), Ceniza (SSW), Honda, and Las Lajas (SE) drainages, sometimes reaching vegetated areas. On 7 October lahars descended the Mineral and Seca drainages, carrying tree branches, trunks, and blocks as large as 3 m in diameter. Ashfall was reported in El Porvenir (11 km SW), El Rodeo (10 km SSE), La Reina, La Reunión (7 km SE), and surrounding areas during 6-7 October, in Yepocapa (8 km NW) and nearby areas during 10-11 October, and in Panimaché II (8 km SW), Yepocapa, and surrounding areas during 13-14 October. Source: Instituto Nacional de Sismologia, Vulcanologia, Meteorologia, e Hidrologia (INSIVUMEH)",
+   "lat": 14.4748,
+   "lon": -90.8806
+  },
+  {
+   "id": 344100,
+   "nombre": "Masaya",
+   "pais": "Nicaragua",
+   "periodo": "8 October-14 October 2026",
+   "nueva": false,
+   "texto": "The Washington Volcanic Ash Advisory Center (VAAC) reported that on 9 October ash plumes from Masaya were visible in webcam images rising to 1.2-1.5 km (4,000-5,000 ft) a.s.l. and drifting SW and W. Weather clouds blocked satellite views. Source: Washington Volcanic Ash Advisory Center (VAAC)",
+   "lat": 11.9844,
+   "lon": -86.1688
+  },
+  {
+   "id": 342030,
+   "nombre": "Santa Maria",
+   "pais": "Guatemala",
+   "periodo": "8 October-14 October 2026",
+   "nueva": false,
+   "texto": "The Instituto Nacional de Sismología, Vulcanología, Meteorología e Hidrología (INSIVUMEH) reported ongoing eruptive activity at Santa Maria?s Santiaguito dome complex during 7-14 October, with continuing lava extrusion at Caliente dome. Incandescence at the summit was observed during dark hours. Effusion of blocky lava and collapses of material produced daily incandescent block avalanches that descended the flanks, particularly the W, SW, and S flanks; during 7-8 and 11-12 October these collapses generated short pyroclastic flows that reached the base on the cone. Daily explosions, 0-3 per hour when reported, generated gas-and-ash plumes that rose as high as 1.1 km above the dome and drifted SW and W. On 7 October lahars descended the Nimá 1 drainage on the SW flank and the Tambor drainage on the SSW flank, carrying sediment, tree trunks, branches, and volcanic blocks up to 1 m in diameter. Ashfall was reported in Santa María de Jesús (5 km SE), the villages of Belén (10 km S) and Calaguache (9 km S), and other nearby communities during 7-8 October, in La Trinidad (13 km SSE), Santa Nita, Nueva Destina, Pawilonia, Rosario, and San Marcos Palajunoj (8 km SW) areas during 12-13 October, and in the mountainous area of the Monteclaro settlement and its surroundings during 13-14 October. Source: Instituto Nacional de Sismologia, Vulcanologia, Meteorologia, e Hidrologia (INSIVUMEH)",
+   "lat": 14.757,
+   "lon": -91.552
+  }
+ ]
+}

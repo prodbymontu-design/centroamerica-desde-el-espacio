@@ -7,6 +7,14 @@
 <meta name="description" content="Riesgos, ambiente, infraestructura y cielo de Honduras y El Salvador con datos abiertos en vivo. No es un sistema oficial de alerta.">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%2304060A'/><circle cx='12' cy='13' r='3' fill='%23F2B045'/><circle cx='20' cy='20' r='2' fill='%23F2B045'/></svg>">
 <link rel="canonical" href="https://centroamerica-desde-el-espacio.prodbymontu.workers.dev/plataforma">
+<meta property="og:title" content="Centroamérica desde el espacio: plataforma de datos en vivo">
+<meta property="og:description" content="Riesgos, ambiente, infraestructura y cielo de Honduras y El Salvador con datos abiertos en vivo. No es un sistema oficial de alerta.">
+<meta property="og:url" content="https://centroamerica-desde-el-espacio.prodbymontu.workers.dev/plataforma">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="es_HN">
+<meta property="og:site_name" content="Centroamérica desde el espacio">
+<meta name="twitter:card" content="summary_large_image">
+<meta property="og:image:width" content="1200"><meta property="og:image:height" content="625"><meta property="og:image:alt" content="Honduras y El Salvador de noche vistos desde el espacio">
 <meta property="og:image" content="https://centroamerica-desde-el-espacio.prodbymontu.workers.dev/img/noche-hn-sv-1200.jpg">
 <meta name="theme-color" content="#04060A">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
@@ -71,6 +79,13 @@ select{font:inherit;font-size:.875rem;background:transparent;color:var(--tinta);
 .roadmap small{grid-column:1/-1;color:var(--tenue);font-size:.8125rem}
 .sections{margin-top:clamp(48px,7vw,80px);display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:clamp(28px,4vw,48px)}
 .card{padding:0}
+.hist{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.hist li{display:grid;grid-template-columns:1fr auto;gap:0 12px;align-items:baseline}
+.hist b{font-variant-numeric:tabular-nums}
+.hist svg{grid-column:1/-1;width:100%;height:34px;overflow:visible}
+.hist .linea{fill:none;stroke:var(--sodio-texto);stroke-width:1.6}
+.hist .punto{fill:var(--sodio-texto)}
+#historial .eje{display:flex;justify-content:space-between;color:var(--tenue);font-size:.75rem}
 .sub{color:var(--tenue);font-size:.9375rem;margin:0 0 10px}
 .empty{color:var(--tenue);font-size:.9375rem;padding:4px 0}
 .list{list-style:none;margin:0;padding:0;max-height:340px;overflow-y:auto}
@@ -191,6 +206,7 @@ th{font-weight:700;color:var(--tenue);font-size:.8125rem}
 <p class="sr" id="live" aria-live="polite"></p>
 
 <div class="sections">
+  <section class="card" aria-labelledby="h-hist"><h2 id="h-hist">Riesgos día a día</h2><div id="historial"><div class="empty">Cargando el historial…</div></div></section>
   <section class="card" aria-labelledby="h-moon"><h2 id="h-moon">La Luna esta noche</h2><div id="moon"></div></section>
   <section class="card" aria-labelledby="h-iss"><h2 id="h-iss">Próximos pases de la Estación Espacial</h2><div id="passes"><div class="empty">Calculando con los elementos orbitales de CelesTrak…</div></div></section>
   <section class="card" aria-labelledby="h-met"><h2 id="h-met">Lluvias de meteoros</h2><div id="meteors"></div></section>
@@ -260,6 +276,7 @@ const NHC_MAX_H=12;    // el NHC se copia cada hora
 const FOCOS_MAX_H=12;  // los focos cada 3 h; más vieja que esto, se usa la imagen de GIBS
 const VIENTO_MAX_H=12; // el viento cada 3 h
 const OLAS_MAX_H=18;   // el oleaje cada 6 h
+const VOLCANES_MAX_D=10; // el reporte de volcanes sale cada semana; más viejo que esto, se avisa
 // Lee primero el archivo propio en data/ (lo dejará la tarea de GitHub Actions) y si no existe, la fuente directa.
 async function fetchOwnFirst(local, remote, opts={}){
   try{ return {data:await fetchJSON(local,{...opts,cache:"no-cache"}),origin:"archivo del sitio"}; }
@@ -685,6 +702,24 @@ const LAYERS=[
     setStatus(id,"ok",eventos.length?`${eventos.length} evento(s) que tocan la región${nar?`, ${nar} en naranja o rojo`:""}. Los de muchos países (como una sequía) se marcan en el punto que da GDACS, que puede caer fuera de la región.`:"GDACS no tiene eventos activos que toquen la región.");
     return g;
   }},
+ {id:"volcanoes",group:"Riesgos",name:"Volcanes activos esta semana",kind:"Reporte semanal",
+  src:'<a href="https://volcano.si.edu/">Smithsonian Institution y USGS</a>, Weekly Volcanic Activity Report; volcanes de la Global Volcanism Program (GVP)',lic:"Uso libre citando al Smithsonian Global Volcanism Program",lim:"Resumen semanal de lo que reportan los observatorios de cada país; texto original en inglés. No es una alerta: la vigilancia oficial es del MARN (El Salvador), COPECO (Honduras), INSIVUMEH (Guatemala) e INETER (Nicaragua).",
+  note:"Volcanes de la región con actividad en el último reporte semanal; en gris, los de Honduras y El Salvador.",
+  legend:{html:`<div class="lg-steps"><span><i style="background:#FF6B3D"></i>Con actividad en el reporte</span><span><i style="background:#8A94A8"></i>Volcán de HN o SV sin reporte</span></div>`},
+  async make(id){
+    const [sem,base]=await Promise.all([fetchJSON("data/volcanes_semana.json",{cache:"no-cache"}),fetchJSON("data/fallas_volcanes.json").catch(()=>null)]);
+    if(!Array.isArray(sem?.reportes)) throw new Error("la copia del reporte de volcanes no tiene la forma esperada");
+    const g=L.layerGroup(), activos=new Set(sem.reportes.map(r=>r.id));
+    const tri=(c,lado)=>L.divIcon({className:"",iconSize:[44,44],html:`<svg viewBox="0 0 20 20" width="${lado}" height="${lado}" style="margin:${(44-lado)/2}px" aria-hidden="true"><path d="M10 2 19 18H1Z" fill="${c}" stroke="#04060A" stroke-width="1.4"/></svg>`});
+    (base?.volcanes||[]).filter(v=>!activos.has(v.id)).forEach(v=>L.marker([v.lat,v.lon],{icon:tri("#8A94A8",14),title:`Volcán ${v.n}`})
+      .bindPopup(`<b>${esc(v.n)}</b> (${esc(v.pais)})<br>${esc(v.tipo||"")}${v.alt?`, ${v.alt} m`:""}<br>Sin actividad en el último reporte semanal.`).addTo(g));
+    sem.reportes.forEach(r=>L.marker([r.lat,r.lon],{icon:tri("#FF6B3D",24),title:`Volcán ${r.nombre}, con actividad`})
+      .bindPopup(`<b>${esc(r.nombre)}</b> (${esc(r.pais)}): ${r.nueva?"actividad nueva":"actividad que continúa"}<br><small>Semana: ${esc(r.periodo)}</small><p style="margin:6px 0" lang="en">${esc(r.texto)}</p><small>Texto original en inglés del Smithsonian y el USGS. <a href="https://volcano.si.edu/volcano.cfm?vn=${r.id}" target="_blank" rel="noopener">Ficha del volcán</a></small>`,{maxWidth:320}).addTo(g));
+    const dias=(Date.now()-Date.parse(sem.publicado))/864e5, fecha=new Date(Date.parse(sem.publicado)).toLocaleDateString("es-HN",{day:"numeric",month:"long"});
+    const nombres=sem.reportes.map(r=>`${r.nombre} (${r.pais})`).join(", "), propios=sem.reportes.filter(r=>/Honduras|El Salvador/.test(r.pais)).length;
+    setStatus(id,dias>VOLCANES_MAX_D?"warn":"ok",`${sem.reportes.length?`Reporte del ${fecha}: actividad en ${nombres}.`:`Reporte del ${fecha}: sin volcanes activos en la región.`}${propios?"":" Ninguno de Honduras o El Salvador."}${dias>VOLCANES_MAX_D?` El Smithsonian no ha publicado otro desde hace ${Math.round(dias)} días.`:""}`);
+    return g;
+  }},
  {id:"soil",group:"Riesgos",name:"Humedad del suelo (experimental)",kind:"Calculado con satélite",
   src:'NASA SMAP L4 (zona de raíces) vía <a href="https://earthdata.nasa.gov/gibs">GIBS</a>',lic:"Datos abiertos de NASA",lim:"Resolución ~9 km; dato más reciente disponible (unos días de retraso). Experimental para deslizamientos: no es un índice de amenaza.",
   note:"Suelo saturado: más riesgo de deslizamiento con lluvia.",
@@ -1027,6 +1062,32 @@ function moonAge(d){ return (((d-NEW_MOON_REF)/864e5)%SYNODIC+SYNODIC)%SYNODIC; 
 const moonIllum=d=>(1-Math.cos(2*Math.PI*moonAge(d)/SYNODIC))/2;
 function moonName(a){ const f=a/SYNODIC;
   return f<.03||f>.97?"Luna nueva":f<.22?"Creciente":f<.28?"Cuarto creciente":f<.47?"Gibosa creciente":f<.53?"Luna llena":f<.72?"Gibosa menguante":f<.78?"Cuarto menguante":"Menguante"; }
+// Historial: una fila por día que guarda la tarea de GitHub (actualizar_datos.py historial). Un dato que faltó ese
+// día corta la línea en vez de inventarse. Pocos días: además de la línea, un punto por día.
+const HIST_SERIES=[["focos_48h","Focos de calor (48 h)",v=>num0(v)],["lluvia_max_mm","Lluvia máxima pronosticada en un municipio",v=>`${num0(v)} mm`],
+  ["personas_50mm","Personas donde se pronosticaban 50 mm o más",v=>num0(Math.round(v/1000)*1000)],["viento_max_kmh","Viento máximo",v=>`${num0(v)} km/h`],
+  ["ola_max_m","Ola más alta",v=>`${v.toLocaleString("es",{maximumFractionDigits:1})} m`],["sismos_7d","Sismos de magnitud 2,5 o más en 7 días",v=>num0(v)]];
+const HIST_ANCHO=200, HIST_ALTO=30, HIST_PUNTOS_MAX=21;
+const num0=v=>Number(v).toLocaleString("es",{maximumFractionDigits:0});
+function lineaHist(vals){
+  const v=vals.filter(x=>x!=null); if(!v.length) return "";
+  const mx=Math.max(...v)||1, n=vals.length, x=i=>n>1?i/(n-1)*HIST_ANCHO:HIST_ANCHO/2, y=val=>HIST_ALTO-2-val/mx*(HIST_ALTO-4);
+  let d="", corte=true;
+  vals.forEach((val,i)=>{ if(val==null){ corte=true; return; } d+=`${corte?"M":"L"}${x(i).toFixed(1)},${y(val).toFixed(1)}`; corte=false; });
+  const puntos=n<=HIST_PUNTOS_MAX?vals.map((val,i)=>val==null?"":`<circle class="punto" cx="${x(i).toFixed(1)}" cy="${y(val).toFixed(1)}" r="2.2"/>`).join(""):"";
+  return `<svg viewBox="0 0 ${HIST_ANCHO} ${HIST_ALTO}" preserveAspectRatio="none" aria-hidden="true"><path class="linea" d="${d}" vector-effect="non-scaling-stroke"/>${puntos}</svg>`;
+}
+async function renderHistorial(){
+  const caja=$("historial");
+  let h; try{ h=await fetchJSON("data/historial.json",{cache:"no-cache"}); }catch{ caja.innerHTML=`<div class="empty">El historial no se pudo cargar. Recarga la página en un rato.</div>`; return; }
+  const dias=h?.dias||[]; if(!dias.length){ caja.innerHTML=`<div class="empty">El historial empieza hoy: cada día se suma una fila.</div>`; return; }
+  const f=d=>new Date(d+"T12:00:00Z").toLocaleDateString("es",{day:"numeric",month:"short",timeZone:"UTC"});
+  caja.innerHTML=`<p class="sub">${dias.length} día(s), del ${f(dias[0].fecha)} al ${f(dias.at(-1).fecha)}. Se suma una fila cada día; los huecos son días sin ese dato.</p>
+    <ul class="hist">${HIST_SERIES.map(([k,t,fmt])=>{ const vals=dias.map(d=>d[k]??null), ult=[...vals].reverse().find(v=>v!=null);
+      return `<li><span>${esc(t)}</span><b>${ult==null?"sin dato":fmt(ult)}</b>${lineaHist(vals)}</li>`; }).join("")}</ul>
+    <p class="eje"><span>${f(dias[0].fecha)}</span><span>${f(dias.at(-1).fecha)}</span></p>
+    <p class="sub">La lluvia es el pronóstico del día copiado ese día (Open-Meteo), no lluvia medida. El número en negrita es el del último día con dato.</p>`;
+}
 function renderMoon(){
   const now=new Date(), a=moonAge(now), il=moonIllum(now), f=a/SYNODIC;
   const nextNew=new Date(+now+(SYNODIC-a)*864e5), nextFull=new Date(+now+(((SYNODIC/2-a)%SYNODIC+SYNODIC)%SYNODIC)*864e5);
@@ -1118,10 +1179,11 @@ function syncThemeBtn(){ const d=themeIsDark(); $("theme").textContent=d?"Cambia
 // ================= Inicio =================
 buildMenu(); buildSources();
 LAYERS.filter(l=>l.on).forEach(l=>toggle(l.id,true));
-renderMoon(); renderMeteors(); renderPasses();
+renderMoon(); renderMeteors(); renderPasses(); renderHistorial();
 // Lo que usa herramientas.js (compartir vista, ficha de un punto, imprimir, descargar, sismos desde 1900).
 window.PLATAFORMA={map,REG,toggle:(id,on)=>toggle(id,on),esc,BBOX,SHAPES,eventosGDACS,GDACS_TIPO,GDACS_NIVEL};
 </script>
+<script src="muestras.js"></script>
 <script src="herramientas.js"></script>
 </body>
 </html>

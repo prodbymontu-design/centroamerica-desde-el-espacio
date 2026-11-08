@@ -328,6 +328,16 @@ El recorrido «En vivo ahora» suma inundaciones y deslizamientos: 12 escenas.
 
 **Comparar dos días.** «Antes y después» ahora compara también, con fechas libres: la foto del satélite (VIIRS NOAA-20 color real, desde 2018), la lluvia medida del día (IMERG diario, desde 2000; vienen puestos Eta, 4 nov 2020, e Iota, 17 nov 2020) y el gas de volcanes (desde oct 2024). Fechas en UTC, como las publica la NASA.
 
+## 32. Mi municipio completo, volcanes, historial diario, velocidad y SEO (7 nov 2026)
+
+**Mi municipio.** La ficha suma «Hoy en el municipio»: focos de calor de 48 h (dentro o el más cercano), sismos de 7 días a menos de 100 km (USGS), alertas GDACS del país o a menos de 300 km, amenaza de deslizamientos y agua de inundación de 3 días (leídas del color de las imágenes de GIBS dentro del polígono, un punto por píxel), y aire y calor de hoy (Open-Meteo). Cada fila falla sola. La lectura de imágenes vive en `muestras.js`, compartida con la herramienta de laderas.
+
+**Volcanes.** `python3 actualizar_datos.py volcanes` copia a `data/volcanes_semana.json` los volcanes de Centroamérica del reporte semanal del Smithsonian y el USGS (RSS en ISO-8859-1, sin CORS); corre cada 6 h. Capa «Volcanes activos esta semana»: los del reporte en naranja con su texto (en inglés) y los de Honduras y El Salvador en gris. Avisa si el reporte tiene más de 10 días (al 7 nov, el último era del 15 oct).
+
+**Historial diario.** `python3 actualizar_datos.py historial` agrega una fila por día a `data/historial.json` (focos, lluvia máxima pronosticada, personas con 50 mm o más, viento, ola, sismos, alertas GDACS naranja o roja, ciclones cerca) con las copias de data/ y el USGS; corre a las 18:33 UTC. Del 3 al 6 nov se rehicieron con las copias de esos días en el historial de git (lo que no existía quedó en null). La plataforma lo muestra en la tarjeta «Riesgos día a día».
+
+**Velocidad y SEO.** El build escribe `robots.txt` (con el sitemap) y `_headers` (nosniff, Referrer-Policy, Permissions-Policy; imágenes 7 días y datos fijos 1 día en caché). Todas las páginas tienen Open Graph completo y `twitter:card`; la portada, JSON-LD de WebSite.
+
 ## Verificar antes de presentar
 
 - Las capas de NASA GIBS (`VIIRS_Black_Marble`, `VIIRS_CityLights_2012`, `VIIRS_SNPP_DayNightBand_ENCC`) y los IDs de Earth Engine pueden cambiar. Si una imagen no aparece, revisa el nombre de la capa en https://nasa-gibs.github.io/gibs-api-docs/

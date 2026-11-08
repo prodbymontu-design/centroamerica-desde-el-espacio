@@ -8,6 +8,12 @@
 <link rel="canonical" href="https://centroamerica-desde-el-espacio.prodbymontu.workers.dev/municipios">
 <meta property="og:title" content="Mi municipio hoy">
 <meta property="og:description" content="Lluvia de mañana, población, escuelas y salud de cada municipio de Honduras y El Salvador, con la fuente de cada dato.">
+<meta property="og:url" content="https://centroamerica-desde-el-espacio.prodbymontu.workers.dev/municipios">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="es_HN">
+<meta property="og:site_name" content="Centroamérica desde el espacio">
+<meta name="twitter:card" content="summary_large_image">
+<meta property="og:image:width" content="1200"><meta property="og:image:height" content="625"><meta property="og:image:alt" content="Honduras y El Salvador de noche vistos desde el espacio">
 <meta property="og:image" content="https://centroamerica-desde-el-espacio.prodbymontu.workers.dev/img/noche-hn-sv-1200.jpg">
 <meta name="theme-color" content="#04060A">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%2304060A'/><circle cx='12' cy='13' r='3' fill='%23F2B045'/><circle cx='20' cy='20' r='2' fill='%23F2B045'/></svg>">
@@ -73,8 +79,8 @@ dl.ficha dd{margin:0;font-weight:700;text-align:right}
 <main>
 <header class="intro col">
   <h1 class="titular">Mi municipio hoy</h1>
-  <p class="lede">Lluvia pronosticada, población, escuelas, salud y luz de noche de cada municipio de Honduras y distrito de El Salvador. Junto a cada dato dice de dónde sale y si se midió o se calculó.</p>
-  <p class="aviso">Esto no es un sistema oficial de alerta. No dice qué zonas se inundan ni dónde hay riesgo de derrumbe: para eso hacen falta los mapas de COPECO. En una emergencia, sigue a <a href="https://copeco.gob.hn/" rel="noopener">COPECO</a> en Honduras o a <a href="https://www.proteccioncivil.gob.sv/" rel="noopener">Protección Civil</a> en El Salvador.</p>
+  <p class="lede">Lluvia pronosticada, población, escuelas, salud y luz de noche de cada municipio de Honduras y distrito de El Salvador, y lo de hoy: focos de calor, sismos, alertas, laderas, agua de inundación, aire y calor. Junto a cada dato dice de dónde sale y si se midió o se calculó.</p>
+  <p class="aviso">Esto no es un sistema oficial de alerta. Las señales de laderas e inundación vienen de satélites y modelos globales, no son los mapas oficiales de amenaza: esos son de COPECO. En una emergencia, sigue a <a href="https://copeco.gob.hn/" rel="noopener">COPECO</a> en Honduras o a <a href="https://www.proteccioncivil.gob.sv/" rel="noopener">Protección Civil</a> en El Salvador.</p>
   <div class="controles">
     <label>Colorear por<select class="campo" id="var">
       <option value="ll1">Lluvia de mañana (pronóstico)</option>
@@ -105,6 +111,7 @@ dl.ficha dd{margin:0;font-weight:700;text-align:right}
   <div class="metodo">
   <div><h3>Lluvia</h3><p>Pronóstico de Open-Meteo (CC BY 4.0) en el centro aproximado de cada municipio, actualizado dos veces al día. Es un pronóstico calculado por computadora: en municipios grandes o montañosos puede llover muy distinto de un lado al otro.</p></div>
   <div><h3>Población, escuelas y salud</h3><p>Población 2025 de WorldPop (una estimación calculada; suele quedar por debajo de las cifras oficiales). Escuelas y lugares de salud de OpenStreetMap (ODbL): puede faltar o sobrar alguno.</p></div>
+  <div><h3>Hoy en el municipio</h3><p>Focos de calor de NASA FIRMS (48 h) y alertas automáticas de GDACS, copiados al sitio; sismos del USGS (magnitud 2,5 o más, 7 días) y aire y calor de Open-Meteo (modelos), en vivo. La amenaza de deslizamientos (SEDAC, modelo de 2000) y el agua de inundación de los últimos 3 días (NASA MODIS, ~250 m; las nubes la tapan) se leen del color de las imágenes de la NASA dentro del municipio.</p></div>
   <div><h3>Límites</h3><p>geoBoundaries 6.0. En El Salvador se muestran los 262 distritos (antiguos municipios); desde el 1 de mayo de 2024 están agrupados en 44 municipios. Confirmar con el CNR antes de un uso institucional.</p></div>
   </div>
 </section>
@@ -117,6 +124,7 @@ dl.ficha dd{margin:0;font-weight:700;text-align:right}
 </footer>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="muestras.js"></script>
 <script>
 const root=document.documentElement;
 // ================= Utilidades =================
@@ -179,7 +187,50 @@ function mostrar(id){
       <dt>Lugares de salud<span class="tipo">OpenStreetMap</span></dt><dd>${num(m.sal)}</dd>
       <dt>Luz de noche<span class="tipo">satélite</span></dt><dd>${cambio}(${num(m.l2025,2)} nW/cm²/sr, la unidad de brillo del satélite)</dd>
     </dl>
+    <h3 class="nota" style="margin-top:24px">Hoy en el municipio</h3>
+    <dl class="ficha" id="hoy" aria-busy="true"><dt>Calculando</dt><dd class="muted">Juntando satélites, sismos y alertas…</dd></dl>
     <p class="small"><a href="plataforma.html">Ver ríos, sismos y satélite en la plataforma</a></p>`;
+  hoyEn(id,f);
+}
+// ================= Hoy en el municipio =================
+// Cada fila sale de una fuente distinta y falla sola. Focos, alertas y pronóstico vienen de copias del sitio;
+// sismos del USGS y aire de Open-Meteo, en vivo; laderas e inundación se leen de las imágenes de la NASA (muestras.js).
+const NUBES_AVISO=.2, NUBES_CIEGO=.8;   // parte del municipio tapada por nubes desde la que se avisa / no se afirma nada
+const FOCOS_CERCA_KM=25, SISMOS_CERCA_KM=100, SISMOS_DIAS=7, GDACS_CERCA_KM=300, LADERA_ALTA=8;
+const AQI=[[50,"buena"],[100,"moderada"],[150,"dañina para grupos sensibles"],[200,"dañina"],[300,"muy dañina"],[Infinity,"peligrosa"]];
+const km=(a,b)=>{ const r=Math.PI/180, h=Math.sin((b[0]-a[0])*r/2)**2+Math.cos(a[0]*r)*Math.cos(b[0]*r)*Math.sin((b[1]-a[1])*r/2)**2; return 12742*Math.asin(Math.sqrt(h)); };
+const una=new Map(), unaVez=(k,fn)=>{ if(!una.has(k)) una.set(k,fn().catch(()=>null)); return una.get(k); };
+const pct=x=>`${num(x*100)} %`;
+async function hoyEn(id,f){
+  const pols=f.geometry.type==="Polygon"?[f.geometry.coordinates]:f.geometry.coordinates, c=capas[id].getBounds().getCenter(), centro=[c.lat,c.lng];
+  const pais=f.properties.p==="SV"?"El Salvador":"Honduras", D=new Date(Date.now()-SISMOS_DIAS*864e5).toISOString().slice(0,10);
+  const filas=await Promise.all([
+    unaVez("focos",()=>json("data/focos.json")).then(d=>{ if(!Array.isArray(d?.focos)) return ["Focos de calor (48 h)","sin dato"];
+      const adentro=d.focos.filter(([la,lo])=>MUESTRAS.dentro(lo,la,pols)).length, cerca=d.focos.map(([la,lo])=>km(centro,[la,lo])).sort((a,b)=>a-b)[0];
+      return ["Focos de calor (48 h)",adentro?`${adentro} dentro del municipio`:cerca<FOCOS_CERCA_KM?`ninguno dentro; el más cercano a ${num(cerca)} km`:`ninguno a menos de ${FOCOS_CERCA_KM} km`,"satélite"]; }),
+    unaVez("sismos",()=>json(`https://earthquake.usgs.gov/fdsnws/event/1/query?format=geojson&starttime=${D}&minmagnitude=2.5&minlatitude=10&maxlatitude=19&minlongitude=-93&maxlongitude=-81`)).then(d=>{ if(!Array.isArray(d?.features)) return ["Sismos (7 días)","sin dato"];
+      const cerca=d.features.map(q=>({m:q.properties.mag,k:km(centro,[q.geometry.coordinates[1],q.geometry.coordinates[0]])})).filter(q=>q.k<SISMOS_CERCA_KM).sort((a,b)=>b.m-a.m);
+      return ["Sismos (7 días)",cerca.length?`${cerca.length} a menos de ${SISMOS_CERCA_KM} km; el mayor, M ${num(cerca[0].m,1)} a ${num(cerca[0].k)} km`:`ninguno de magnitud 2,5 o más a menos de ${SISMOS_CERCA_KM} km`,"USGS"]; }),
+    unaVez("gdacs",()=>json("data/gdacs.json")).then(d=>{ if(!Array.isArray(d?.features)) return ["Alertas GDACS","sin dato"];
+      const NIV={Green:"verde",Orange:"naranja",Red:"roja"}, TIPO={EQ:"Sismo",TC:"Ciclón",FL:"Inundación",VO:"Volcán",DR:"Sequía",WF:"Incendio"};
+      const toca=d.features.filter(e=>(e.properties.country||"").includes(pais)||km(centro,[e.geometry.coordinates[1],e.geometry.coordinates[0]])<GDACS_CERCA_KM);
+      return ["Alertas GDACS",toca.length?toca.map(e=>`${TIPO[e.properties.eventtype]||e.properties.eventtype}, alerta ${NIV[e.properties.alertlevel]||e.properties.alertlevel}`).join("; "):"ninguna","automática, no oficial"]; }),
+    MUESTRAS.clases(MUESTRAS.LADERAS,f).then(cl=>{ if(!cl.length) return ["Amenaza de deslizamientos","sin dato"];
+      const alta=cl.filter(x=>x>=LADERA_ALTA).length/cl.length;
+      return ["Amenaza de deslizamientos",`${alta?`alta o muy alta en el ${pct(alta)} del municipio`:"sin zonas de amenaza alta"}; la más alta: ${MUESTRAS.LADERAS.nombre[Math.max(...cl)]}`,"modelo de 2000"]; }).catch(()=>["Amenaza de deslizamientos","sin dato"]),
+    MUESTRAS.clases(MUESTRAS.INUNDACION,f).then(cl=>{ const n=MUESTRAS.puntos(f,MUESTRAS.INUNDACION).length, cuenta=k=>cl.filter(x=>x===k).length/n;
+      const inu=cuenta("inundacion")+cuenta("recurrente"), nub=cuenta("nubes");
+      const v=inu?`${pct(inu)} del municipio con agua fuera de lo normal${nub>NUBES_AVISO?`; las nubes taparon el ${pct(nub)}`:""}`
+        :nub>NUBES_CIEGO?`no se pudo ver: las nubes taparon el ${pct(nub)} del municipio`:`no se detectó${nub>NUBES_AVISO?` (las nubes taparon el ${pct(nub)})`:""}`;
+      return ["Agua de inundación (3 días)",v,"satélite"]; }).catch(()=>["Agua de inundación (3 días)","sin dato"]),
+    unaVez("aire"+id,()=>Promise.all([json(`https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${c.lat.toFixed(3)}&longitude=${c.lng.toFixed(3)}&current=us_aqi,pm2_5`),
+      json(`https://api.open-meteo.com/v1/forecast?latitude=${c.lat.toFixed(3)}&longitude=${c.lng.toFixed(3)}&daily=apparent_temperature_max&timezone=America%2FTegucigalpa&forecast_days=1`)])).then(r=>{
+      const aqi=r?.[0]?.current?.us_aqi, t=r?.[1]?.daily?.apparent_temperature_max?.[0];
+      return ["Aire y calor hoy",aqi==null&&t==null?"sin dato":`${aqi!=null?`calidad del aire ${AQI.find(([m])=>aqi<=m)[1]} (índice ${aqi})`:""}${aqi!=null&&t!=null?"; ":""}${t!=null?`sensación de hasta ${num(t)} °C`:""}`,"modelo"]; }),
+  ]);
+  const caja=document.getElementById("hoy"); if(actual!==id||!caja) return;   // eligieron otro mientras se calculaba
+  caja.removeAttribute("aria-busy");
+  caja.innerHTML=filas.map(([t,v,tipo])=>`<dt>${esc(t)}${tipo?`<span class="tipo">${esc(tipo)}</span>`:""}</dt><dd>${esc(v)}</dd>`).join("");
 }
 function lista(){
   const h=document.getElementById("h-lista"), ol=document.getElementById("lista");

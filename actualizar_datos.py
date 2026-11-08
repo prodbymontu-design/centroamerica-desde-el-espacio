@@ -8,13 +8,17 @@ Guarda en `data/` lo que plataforma.html prefiere leer del propio sitio:
   tle  → data/iss_tle.txt       Elementos orbitales de la Estación Espacial (CelesTrak).
   visibles → data/visual_tle.txt  Satélites más brillantes (grupo "visual" de CelesTrak).
   focos → data/focos.json       Focos de calor de las últimas 48 h (NASA FIRMS, VIIRS), uno por punto.
+  volcanes → data/volcanes_semana.json  Reporte semanal de actividad volcánica (Smithsonian/USGS) en la región;
+                                su RSS no permite lectura desde el navegador.
+  historial → data/historial.json  Una fila por día con el resumen de riesgos (sale de las demás copias
+                                y del USGS); se reemplaza la del mismo día y se guardan HISTORIAL_DIAS días.
   gdacs → data/gdacs.json       Alertas de GDACS que tocan la región (su protección antibots corta
                                 algunas lecturas desde el navegador).
 
 Lo ejecuta la tarea de GitHub Actions (.github/workflows/actualizar-datos.yml), pero
 también funciona a mano, sin claves ni dependencias:
   python actualizar_datos.py          # ambas
-  python actualizar_datos.py nhc      # solo una (nhc, tle, visibles, focos o gdacs)
+  python actualizar_datos.py nhc      # solo una (nhc, tle, visibles, focos, gdacs, volcanes o historial)
 
 Nunca escribe datos dudosos: si la respuesta no tiene la forma esperada, deja el
 archivo anterior como estaba y termina con error, para que la tarea lo muestre.
@@ -208,7 +212,127 @@ def gdacs() -> str:
     return f"{len(eventos)} evento(s) en la región → {ruta.name}"
 
 
-TAREAS = {"nhc": nhc, "tle": tle, "visibles": visibles, "focos": focos, "gdacs": gdacs}
+VOLCANES_RSS = "https://volcano.si.edu/news/WeeklyVolcanoRSS.xml"
+VOLCANES_ZONA = (-95.0, 8.0, -77.0, 20.0)   # oeste, sur, este, norte: Centroamérica y el sur de México
+
+
+def volcanes() -> str:
+    """Volcanes de la región en el reporte semanal del Smithsonian y el USGS (en inglés): nombre, país,
+    periodo, si es actividad nueva o continua, texto sin HTML y punto. Sale vacío si esa semana no hubo."""
+    import html as html_
+    import re
+    import xml.etree.ElementTree as ET
+    # Se pasan los bytes tal cual: el RSS declara su propia codificación (no siempre UTF-8).
+    with urllib.request.urlopen(urllib.request.Request(VOLCANES_RSS, headers=AGENTE), timeout=60) as r:
+        raiz = ET.fromstring(r.read())
+    canal = raiz.find("channel")
+    if canal is None:
+        raise DatoInvalido("el RSS del Smithsonian no trae <channel>")
+    oeste, sur, este, norte = VOLCANES_ZONA
+    reportes = []
+    for item in canal.findall("item"):
+        punto = (item.findtext("{http://www.georss.org/georss}point") or "").split()
+        titulo = item.findtext("title") or ""
+        m = re.match(r"(.+?) \((.+?)\) - Report for (.+?) - (.+)$", titulo)
+        if len(punto) != 2 or not m:
+            continue
+        lat, lon = float(punto[0]), float(punto[1])
+        if not (sur <= lat <= norte and oeste <= lon <= este):
+            continue
+        texto = re.sub(r"\s+", " ", html_.unescape(re.sub(r"<[^>]+>", " ", item.findtext("description") or ""))).strip()
+        guid = item.findtext("guid") or ""
+        vn = re.search(r"vn_(\d+)", guid)
+        reportes.append({"id": int(vn.group(1)) if vn else None, "nombre": m.group(1), "pais": m.group(2), "periodo": m.group(3),
+                         "nueva": "New" in m.group(4), "texto": texto, "lat": lat, "lon": lon})
+    publicado = canal.findtext("pubDate") or ""
+    ruta = SALIDA / "volcanes_semana.json"
+    try:
+        previo = json.loads(ruta.read_text(encoding="utf-8"))
+        if previo.get("publicado") == publicado and previo.get("reportes") == reportes:
+            return f"sin cambios (reporte del {publicado}, {len(reportes)} volcán(es) en la región)"
+    except (OSError, ValueError, KeyError, TypeError):
+        pass
+    salida = {"fuente": "Smithsonian Institution y USGS, Weekly Volcanic Activity Report (texto en inglés)", "copiado_utc": ahora_utc(),
+              "publicado": publicado, "reportes": reportes}
+    ruta.write_text(json.dumps(salida, ensure_ascii=False, indent=1), encoding="utf-8")
+    return f"{len(reportes)} volcán(es) en la región (reporte del {publicado}) → {ruta.name}"
+
+
+HISTORIAL_DIAS = 400
+LLUVIA_FUERTE_MM = 50      # el mismo nivel de referencia que «Riesgos de hoy» en la plataforma
+CICLON_CERCA_KM = 1500
+CENTRO_REGION = (14.65, -87.0)
+USGS_SEMANA = ("https://earthquake.usgs.gov/fdsnws/event/1/query?format=geojson&minmagnitude=2.5"
+               "&minlatitude=11.5&maxlatitude=17.8&minlongitude=-91.5&maxlongitude=-82.5&starttime={}")
+
+
+def _leer(nombre: str, carpeta: pathlib.Path | None = None):
+    try:
+        return json.loads(((carpeta or SALIDA) / nombre).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+
+
+def _km(a, b) -> float:
+    import math
+    r = math.pi / 180
+    h = math.sin((b[0] - a[0]) * r / 2) ** 2 + math.cos(a[0] * r) * math.cos(b[0] * r) * math.sin((b[1] - a[1]) * r / 2) ** 2
+    return 12742 * math.asin(math.sqrt(h))
+
+
+def historial(ahora: float | None = None, origen: pathlib.Path | None = None) -> str:
+    """Resumen del día con las copias de data/ (y el USGS). Un dato que falte queda en null: la página dibuja
+    el hueco en vez de inventar un valor. `ahora` y `origen` permiten rehacer un día pasado con las copias que
+    había ese día en el historial de git."""
+    import math
+    t = ahora or time.time()
+    leer = (lambda n: _leer(n, origen)) if origen else _leer
+    hoy = time.strftime("%Y-%m-%d", time.gmtime(t - 6 * 3600))   # fecha de Honduras (UTC-6)
+    fila = {"fecha": hoy}
+    focos = leer("focos.json")
+    fila["focos_48h"] = len(focos["focos"]) if isinstance(focos, dict) and isinstance(focos.get("focos"), list) else None
+    lluvia, geo, mun = leer("lluvia_municipios.json"), _leer("municipios.geojson"), _leer("municipios.json")
+    fila.update(lluvia_max_mm=None, lluvia_max_municipio=None, municipios_50mm=None, personas_50mm=None)
+    if isinstance(lluvia, dict) and hoy in (lluvia.get("fechas") or []) and isinstance(geo, dict):
+        k, nombres = lluvia["fechas"].index(hoy), {f["id"]: f["properties"]["n"] for f in geo["features"]}
+        valores = {i: v[k][0] for i, v in lluvia["municipios"].items() if v and v[k] and v[k][0] is not None}
+        if valores:
+            top = max(valores, key=valores.get)
+            fuertes = [i for i, mm in valores.items() if mm >= LLUVIA_FUERTE_MM]
+            pob = (mun or {}).get("municipios", {})
+            fila.update(lluvia_max_mm=round(valores[top], 1), lluvia_max_municipio=nombres.get(top), municipios_50mm=len(fuertes),
+                        personas_50mm=sum((pob.get(i) or {}).get("pob") or 0 for i in fuertes))
+    viento = leer("viento.json")
+    fila["viento_max_kmh"] = round(max(math.hypot(u, v) for u, v in zip(viento["u"], viento["v"])) * 3.6) if isinstance(viento, dict) and viento.get("u") else None
+    olas = leer("olas.json")
+    alturas = [h for h in (olas or {}).get("altura", []) if h is not None]
+    fila["ola_max_m"] = round(max(alturas), 1) if alturas else None
+    try:
+        semana = time.strftime("%Y-%m-%dT%H:%M:%S", time.gmtime(t - 7 * 86400))
+        hasta = time.strftime("%Y-%m-%dT%H:%M:%S", time.gmtime(t))
+        sismos = json.loads(bajar(USGS_SEMANA.format(semana) + f"&endtime={hasta}"))["features"]
+        fila["sismos_7d"] = len(sismos)
+        fila["sismo_max"] = max((q["properties"]["mag"] for q in sismos if q["properties"]["mag"] is not None), default=None)
+    except (urllib.error.URLError, TimeoutError, OSError, ValueError, KeyError):
+        fila["sismos_7d"] = fila["sismo_max"] = None
+    gd = leer("gdacs.json")
+    fila["gdacs_naranja_roja"] = sum(e["properties"].get("alertlevel") in ("Orange", "Red") for e in gd["features"]) if isinstance(gd, dict) and isinstance(gd.get("features"), list) else None
+    nhc_ = leer("nhc_current.json")
+    fila["ciclones_cerca"] = sum(1 for t in nhc_["activeStorms"] if t.get("latitudeNumeric") is not None
+                                 and _km(CENTRO_REGION, (t["latitudeNumeric"], t["longitudeNumeric"])) < CICLON_CERCA_KM) if isinstance(nhc_, dict) and isinstance(nhc_.get("activeStorms"), list) else None
+    if all(v is None for k, v in fila.items() if k != "fecha"):
+        raise DatoInvalido("no hubo ningún dato para el resumen del día")
+    ruta = SALIDA / "historial.json"
+    previo = _leer("historial.json") or {}
+    dias = [d for d in previo.get("dias", []) if d.get("fecha") != hoy] + [fila]
+    dias = sorted(dias, key=lambda d: d["fecha"])[-HISTORIAL_DIAS:]
+    salida = {"fuente": "Resumen diario de las copias del sitio (FIRMS, Open-Meteo, GDACS, NHC) y del USGS",
+              "copiado_utc": ahora_utc(), "nivel_lluvia_mm": LLUVIA_FUERTE_MM, "dias": dias}
+    ruta.write_text(json.dumps(salida, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    return f"{hoy}: {len(dias)} día(s) en el historial → {ruta.name}"
+
+
+TAREAS = {"nhc": nhc, "tle": tle, "visibles": visibles, "focos": focos, "gdacs": gdacs, "volcanes": volcanes, "historial": historial}
 
 
 def main() -> int:

@@ -10,11 +10,15 @@ import { cp, mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 const SALIDA = "dist";
 const PAGINAS = ["index.html", "honduras.html", "el_salvador.html", "plataforma.html", "valle-sula.html", "municipios.html", "cielo.html"];
 // Hojas de estilo y scripts compartidos por varias páginas (se publican comprimidos).
-const RECURSOS = ["atlas.css", "herramientas.js", "vivo.js", "sw.js"];
+const RECURSOS = ["atlas.css", "herramientas.js", "vivo.js", "muestras.js", "sw.js"];
 // Imágenes propias del sitio (ya optimizadas): se copian tal cual.
 const IMAGENES = "img";
 const SOLO_DATOS = /\.(json|geojson|txt|png)$/;
 const NO_PUBLICAR = new Set(["LEEME.txt"]);
+// Datos que solo cambian cuando se vuelve a correr un script a mano (límites, cauces, imágenes anuales):
+// el navegador puede guardarlos un día. Los que copia la tarea de GitHub no van aquí.
+const FIJOS = ["municipios.geojson", "municipios.json", "departamentos.json", "cauces.json", "fallas_volcanes.json", "noche_anual.json",
+  ...Array.from({ length: 13 }, (_, i) => `noche_${2014 + i}.png`)];
 
 const OPCIONES = {
   collapseWhitespace: true,
@@ -55,6 +59,19 @@ const SITIO = "https://centroamerica-desde-el-espacio.prodbymontu.workers.dev/";
 const urls = PAGINAS.map((p) => (p === "index.html" ? SITIO : SITIO + p.replace(/\.html$/, "")));
 await writeFile(`${SALIDA}/sitemap.xml`, `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map((u) => `  <url><loc>${u}</loc></url>`).join("\n")}\n</urlset>\n`);
 console.log(`sitemap.xml: ${urls.length} páginas`);
+
+// robots.txt propio: Cloudflare antepone sus «content signals», pero sin reglas ni sitemap los buscadores no lo encuentran.
+await writeFile(`${SALIDA}/robots.txt`, `User-agent: *\nAllow: /\n\nSitemap: ${SITIO}sitemap.xml\n`);
+// Cabeceras de Workers Static Assets. Las imágenes y los datos que no cambian se guardan en el navegador;
+// las páginas, los scripts y los datos en vivo se revalidan siempre (no llevan huella en el nombre).
+await writeFile(`${SALIDA}/_headers`, `/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()
+/img/*
+  Cache-Control: public, max-age=604800
+${FIJOS.map((f) => `/data/${f}\n  Cache-Control: public, max-age=86400, stale-while-revalidate=604800`).join("\n")}
+`);
 
 const datos = (await readdir("data")).filter((f) => SOLO_DATOS.test(f) && !NO_PUBLICAR.has(f));
 for (const archivo of datos) await cp(`data/${archivo}`, `${SALIDA}/data/${archivo}`);
