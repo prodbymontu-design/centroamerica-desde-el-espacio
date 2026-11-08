@@ -54,6 +54,8 @@ try {
   console.log(`${IMAGENES}/: ${(await readdir(IMAGENES)).join(", ")}`);
 } catch { /* sin carpeta de imágenes */ }
 
+await cp("manifest.webmanifest", `${SALIDA}/manifest.webmanifest`);
+
 // sitemap.xml con la dirección canónica de cada página (la misma de su <link rel="canonical">).
 const SITIO = "https://centroamerica-desde-el-espacio.prodbymontu.workers.dev/";
 const urls = PAGINAS.map((p) => (p === "index.html" ? SITIO : SITIO + p.replace(/\.html$/, "")));

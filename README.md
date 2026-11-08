@@ -338,6 +338,16 @@ El recorrido «En vivo ahora» suma inundaciones y deslizamientos: 12 escenas.
 
 **Velocidad y SEO.** El build escribe `robots.txt` (con el sitemap) y `_headers` (nosniff, Referrer-Policy, Permissions-Policy; imágenes 7 días y datos fijos 1 día en caché). Todas las páginas tienen Open Graph completo y `twitter:card`; la portada, JSON-LD de WebSite.
 
+## 33. Catálogo de 17 mapas de la NASA, app instalable, mi municipio y CSV (7 nov 2026)
+
+**Catálogo.** `CATALOGO` en plataforma.html suma 17 capas de GIBS en tres grupos nuevos y en «Mar»: clorofila (VIIRS NOAA-20), calor del suelo de día y de noche (MODIS Terra), humo y polvo (AOD Deep Blue), polvo del Sahara en vivo (GOES-Este), NO₂ (TROPOMI), tormentas altas (temperatura de nubes), humedad del aire (AIRS); frecuencia histórica de ciclones, inundaciones y volcanes y riesgo para la vida por ciclones e inundaciones (SEDAC NDH); zonas construidas (Landsat 2010, 30 m), costa baja de menos de 10 m (LECZ), expansión urbana a 2030 y cultivos 2000. Las diarias muestran el día anterior (el de hoy aún está incompleto). Se descartaron las que GIBS ya no actualiza (salinidad SMAP, viento CYGNSS, MOPITT, OMPS NOAA-20 AI, AMSR2) y las represas GRanD (vienen como teselas vectoriales). El menú tiene un buscador de capas.
+
+**App instalable.** `manifest.webmanifest` (empieza en la plataforma, atajos a Mi municipio), íconos PNG en img/ dibujados con Python puro, botón «Instalar en el celular» en «Más» (Android: aviso del navegador; iPhone: instrucciones). municipios.html también registra el service worker.
+
+**Mi municipio guardado.** Botón «Guardar como mi municipio» (solo en este navegador): al volver, abre su ficha y muestra avisos con los niveles de referencia del sitio (lluvia de 50 mm hoy, focos dentro, alerta GDACS naranja o roja del país, sismo de magnitud 4,5 o más a menos de 100 km en 24 h). Se revisa cada 30 min con la página abierta; con permiso, como notificación del navegador. Sin servidor no puede avisar con la página cerrada.
+
+**CSV.** Historial diario, «Riesgos de hoy» y la ficha del municipio se descargan en CSV con BOM (Excel lee las tildes) y una línea «#» con fuente y aviso.
+
 ## Verificar antes de presentar
 
 - Las capas de NASA GIBS (`VIIRS_Black_Marble`, `VIIRS_CityLights_2012`, `VIIRS_SNPP_DayNightBand_ENCC`) y los IDs de Earth Engine pueden cambiar. Si una imagen no aparece, revisa el nombre de la capa en https://nasa-gibs.github.io/gibs-api-docs/

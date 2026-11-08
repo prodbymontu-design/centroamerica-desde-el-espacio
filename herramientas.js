@@ -242,7 +242,7 @@
     ["Tierra", [["t-sismos", "Sismos fuertes desde 1900", 1], ["t-fallas", "Fallas y volcanes", 1]]],
     ["Emergencias", [["t-resumen", "Riesgos de hoy", 1], ["t-expuestos", "Personas con lluvia fuerte", 1], ["t-laderas", "Deslizamientos con lluvia de hoy", 1], ["t-cercana", "Ayuda más cercana", 1]]],
     ["Herramientas", [["t-proyector", "Modo proyector con QR", 1], ["t-aqui", "¿Qué hay aquí?", 1], ["t-medir", "Medir distancia y área", 1], ["t-preguntas", "Preguntas al mapa", 1],
-      ["t-compartir", "Copiar enlace de esta vista"], ["t-bajar", "Descargar capas visibles"], ["t-imprimir", "Imprimir mapa"], ["t-offline", "Guardar para usar sin internet"]]],
+      ["t-instalar", "Instalar en el celular"], ["t-compartir", "Copiar enlace de esta vista"], ["t-bajar", "Descargar capas visibles"], ["t-imprimir", "Imprimir mapa"], ["t-offline", "Guardar para usar sin internet"]]],
   ];
   // Cada grupo se muestra solo en el cajón, cuando se toca su ícono del riel.
   barra.innerHTML = GRUPOS.map(([titulo, botones], g) => `<div class="grupo" data-g="${g}" hidden role="group" aria-label="${titulo}"><div class="grupo-btns">
@@ -1140,8 +1140,12 @@ ${filas.map((f, i) => `<tr><td class="n">${i + 1}</td><td>${esc(f.t)}</td><td${f
     if (filas.every((f) => f.v === "sin dato")) { panelResumen.classList.remove("on"); $("t-resumen").setAttribute("aria-pressed", "false"); panelResumen.innerHTML = ""; sinDatos("No llegó ningún dato. Vuelve a intentarlo en unos minutos."); return; }
     panelResumen.innerHTML = `<ul class="resumen">${filas.map((f, i) => `<li${f.alto ? ' class="alto"' : ""}><button type="button" data-i="${i}"><span>${esc(f.t)}</span><b>${esc(f.v)}</b>${f.d ? `<small>${esc(f.d)}</small>` : ""}</button></li>`).join("")}</ul>
       <p style="margin:10px 0 0;color:var(--sobre-noche-tenue);max-width:62ch">En color, lo que pasa de un nivel de referencia del sitio (lluvia de ${LLUVIA_FUERTE_HOY_MM} mm en el día, viento de ${VIENTO_FUERTE_KMH} km/h, olas de ${num(OLA_ALTA_M, 1)} m, sismo de magnitud 5, ciclón cerca, un foco de 20 MW o una alerta GDACS naranja o roja). No son umbrales de alerta: esos los fijan COPECO y Protección Civil.</p>`;
-    panelResumen.insertAdjacentHTML("beforeend", `<p style="margin:10px 0 0"><button type="button" class="btn" id="t-reporte">Abrir el reporte del día para imprimir o guardar en PDF</button></p>`);
+    panelResumen.insertAdjacentHTML("beforeend", `<p style="margin:10px 0 0;display:flex;flex-wrap:wrap;gap:8px"><button type="button" class="btn" id="t-reporte">Abrir el reporte del día para imprimir o guardar en PDF</button><button type="button" class="btn" id="t-resumen-csv">Descargar en CSV</button></p>`);
     $("t-reporte").addEventListener("click", () => reporteDia(filas));
+    $("t-resumen-csv").addEventListener("click", () => P.bajarCSV(`riesgos-de-hoy-${hoy()}.csv`,
+      [`# Riesgos de hoy en Honduras y El Salvador, ${new Date().toLocaleString("es-HN", { timeZone: "America/Tegucigalpa" })} (hora de Honduras). Centroamérica desde el espacio. No es información oficial.`],
+      ["tema", "valor", "detalle", "pasa_nivel_de_referencia", "fuente", "lat", "lon"],
+      filas.map((f) => [f.t, f.v, f.d || "", f.alto ? "sí" : "no", FUENTE_RESUMEN[f.capa] || "", f.en?.[0]?.toFixed(3), f.en?.[1]?.toFixed(3)])));
     panelResumen.querySelectorAll("button[data-i]").forEach((b) => b.addEventListener("click", () => {
       const f = filas[+b.dataset.i], chk = $("chk-" + f.capa);
       if (chk && !chk.checked) { chk.checked = true; chk.dispatchEvent(new Event("change", { bubbles: true })); }
@@ -1606,6 +1610,20 @@ ${filas.map((f, i) => `<tr><td class="n">${i + 1}</td><td>${esc(f.t)}</td><td${f
     const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(blob), download: `centroamerica-capas-${hoy()}.geojson` });
     a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
     avisar(`Descargados ${features.length} elementos de ${fuentes.length} capa(s).${solo_imagen.length ? ` Las capas de imagen (${solo_imagen.join(", ")}) no se incluyen.` : ""}`);
+  };
+
+  // ================= Instalar como app =================
+  // Android y Chrome avisan con «beforeinstallprompt»; iPhone no tiene ese aviso y se explica el paso a mano.
+  // Si ya se abrió como app, el botón no aparece.
+  let avisoInstalar = null;
+  const comoApp = matchMedia("(display-mode: standalone)").matches || navigator.standalone;
+  const enIOS = /iPhone|iPad|iPod/.test(navigator.userAgent);
+  $("t-instalar").hidden = comoApp || !enIOS;
+  addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); avisoInstalar = e; $("t-instalar").hidden = false; });
+  addEventListener("appinstalled", () => { $("t-instalar").hidden = true; avisar("Listo: el sitio quedó instalado como app."); });
+  $("t-instalar").onclick = async () => {
+    if (avisoInstalar) { avisoInstalar.prompt(); const r = await avisoInstalar.userChoice; avisoInstalar = null; if (r.outcome !== "accepted") avisar("No se instaló. Puedes volver a pulsar el botón cuando quieras."); return; }
+    avisar("En iPhone: toca el botón Compartir de Safari (el cuadro con la flecha hacia arriba) y elige «Agregar a inicio».");
   };
 
   // ================= Sin internet (sw.js) =================

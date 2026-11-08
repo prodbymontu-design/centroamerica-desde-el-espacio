@@ -15,6 +15,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta property="og:image:width" content="1200"><meta property="og:image:height" content="625"><meta property="og:image:alt" content="Honduras y El Salvador de noche vistos desde el espacio">
 <meta property="og:image" content="https://centroamerica-desde-el-espacio.prodbymontu.workers.dev/img/noche-hn-sv-1200.jpg">
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="img/icono-180.png"><meta name="apple-mobile-web-app-title" content="Desde el espacio">
 <meta name="theme-color" content="#04060A">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%2304060A'/><circle cx='12' cy='13' r='3' fill='%23F2B045'/><circle cx='20' cy='20' r='2' fill='%23F2B045'/></svg>">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
@@ -61,6 +62,15 @@ dl.ficha dd{margin:0;font-weight:700;text-align:right}
 @keyframes late{from{transform:scale(.4);opacity:.9}to{transform:scale(2.2);opacity:0}}
 .anillo{width:44px;height:44px;border-radius:50%;border:2px solid var(--sobre-noche);animation:late 700ms ease-out both}
 @media (prefers-reduced-motion:reduce){#map path.leaflet-interactive{transition:none}.anillo{display:none}}
+.btn{font:700 .9375rem var(--familia);background:transparent;color:var(--tinta);border:1px solid var(--linea);border-radius:var(--r-sm);padding:8px 14px;min-height:44px;cursor:pointer}
+.btn:hover{border-color:var(--tinta)}
+.btn:focus-visible{outline:3px solid var(--sodio-texto);outline-offset:2px}
+.btn[aria-pressed="true"]{border-color:var(--sodio-texto)}
+.fav{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;margin:12px 0 0}
+.fav:empty{display:none}
+.avisos{margin:12px 0 0;padding:10px 14px;border-left:3px solid var(--sodio-texto);font-size:.9375rem}
+.avisos:empty{display:none}
+.avisos li{margin:2px 0}
 .metodo{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:24px}
 .metodo h3{font-size:1rem;margin-bottom:.4em}
 .metodo p{font-size:.9375rem;color:var(--tenue)}
@@ -94,6 +104,8 @@ dl.ficha dd{margin:0;font-weight:700;text-align:right}
     <datalist id="nombres"></datalist>
   </div>
   <p class="nota estado" id="estado" aria-live="polite">Cargando municipios…</p>
+  <div class="fav" id="fav-barra"></div>
+  <div class="avisos" id="avisos" aria-live="polite"></div>
 </header>
 
 <div class="municipal ancho">
@@ -181,6 +193,7 @@ function mostrar(id){
     :LLUVIA.fechas.map((d,i)=>`<dt>Lluvia ${i===0?"hoy":i===1?"mañana":dia(d)}<span class="tipo mod">pronóstico</span></dt><dd>${filaLluvia(i)}</dd>`).join("");
   ficha.innerHTML=`<h2>${esc(f.properties.n)}</h2>
     <p class="small muted">${sv?"Distrito (antiguo municipio) de El Salvador":"Municipio de Honduras"}</p>
+    <p><button type="button" class="btn" id="fav" aria-pressed="${favorito()===id}">${favorito()===id?"Es tu municipio guardado":"Guardar como mi municipio"}</button></p>
     <dl class="ficha">${lluvia}
       <dt>Población 2025<span class="tipo mod">estimada</span></dt><dd>${num(m.pob)} habitantes</dd>
       <dt>Escuelas<span class="tipo">OpenStreetMap</span></dt><dd>${num(m.esc)}</dd>
@@ -190,7 +203,49 @@ function mostrar(id){
     <h3 class="nota" style="margin-top:24px">Hoy en el municipio</h3>
     <dl class="ficha" id="hoy" aria-busy="true"><dt>Calculando</dt><dd class="muted">Juntando satélites, sismos y alertas…</dd></dl>
     <p class="small"><a href="plataforma.html">Ver ríos, sismos y satélite en la plataforma</a></p>`;
+  document.getElementById("fav").addEventListener("click",()=>{ guardarFavorito(favorito()===id?null:id); mostrar(id); });
   hoyEn(id,f);
+}
+// ================= Mi municipio guardado y avisos =================
+// Se guarda solo en este navegador (localStorage). Los avisos se revisan cada 30 min mientras la página está
+// abierta: el sitio no tiene servidor, así que con la página cerrada no puede avisar.
+const FAV_CLAVE="mi_municipio", AVISADOS_CLAVE="avisos_enviados", REVISAR_MS=30*6e4;
+const AVISO_LLUVIA_MM=50, AVISO_SISMO_M=4.5, AVISO_SISMO_KM=100;
+const guardado={get:k=>{try{return localStorage.getItem(k);}catch{return null;}},set:(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v);}catch{}}};
+const favorito=()=>guardado.get(FAV_CLAVE);
+let relojAvisos=0;
+function guardarFavorito(id){ guardado.set(FAV_CLAVE,id); barraFavorito(); }
+function barraFavorito(){
+  const id=favorito(), caja=document.getElementById("fav-barra");
+  if(!id||!capas[id]){ caja.innerHTML=""; document.getElementById("avisos").innerHTML=""; clearInterval(relojAvisos); return; }
+  const permiso=typeof Notification!=="undefined"?Notification.permission:"no";
+  caja.innerHTML=`<span>Tu municipio: <b>${esc(nombres[id])}</b></span><button type="button" class="btn" id="fav-ver">Ver su resumen de hoy</button>${permiso==="default"?`<button type="button" class="btn" id="fav-avisar">Avisarme mientras esté abierta</button>`:""}`;
+  document.getElementById("fav-ver").onclick=()=>ir(id);
+  document.getElementById("fav-avisar")?.addEventListener("click",async()=>{ await Notification.requestPermission(); barraFavorito(); revisarAvisos(); });
+  clearInterval(relojAvisos); relojAvisos=setInterval(revisarAvisos,REVISAR_MS); revisarAvisos();
+}
+// Avisos con los mismos niveles de referencia del sitio; cada uno se avisa una sola vez.
+async function revisarAvisos(){
+  const id=favorito(), f=capas[id]?.feature; if(!f) return;
+  const pols=f.geometry.type==="Polygon"?[f.geometry.coordinates]:f.geometry.coordinates, c=capas[id].getBounds().getCenter(), centro=[c.lat,c.lng];
+  const pais=f.properties.p==="SV"?"El Salvador":"Honduras", hoyHN=new Date().toLocaleDateString("en-CA",{timeZone:"America/Tegucigalpa"});
+  const [ll,fo,gd,si]=await Promise.all([json("data/lluvia_municipios.json"),json("data/focos.json"),json("data/gdacs.json"),
+    json(`https://earthquake.usgs.gov/fdsnws/event/1/query?format=geojson&starttime=${new Date(Date.now()-864e5).toISOString().slice(0,19)}&minmagnitude=${AVISO_SISMO_M}&latitude=${c.lat.toFixed(3)}&longitude=${c.lng.toFixed(3)}&maxradiuskm=${AVISO_SISMO_KM}`)].map(p=>p.catch(()=>null)));
+  const avisos=[];
+  const k=ll?.fechas?.indexOf(hoyHN), mm=k>=0?ll.municipios[id]?.[k]?.[0]:null;
+  if(mm>=AVISO_LLUVIA_MM) avisos.push([`lluvia-${hoyHN}`,`Se pronostican ${num(mm)} mm de lluvia hoy (modelo Open-Meteo).`]);
+  const dentro=(fo?.focos||[]).filter(([la,lo])=>MUESTRAS.dentro(lo,la,pols));
+  if(dentro.length) avisos.push([`focos-${fo.copiado_utc.slice(0,10)}`,`${dentro.length} foco(s) de calor dentro del municipio en las últimas 48 h (NASA FIRMS).`]);
+  (gd?.features||[]).filter(e=>e.properties.alertlevel!=="Green"&&(e.properties.country||"").includes(pais))
+    .forEach(e=>avisos.push([`gdacs-${e.properties.eventtype}${e.properties.eventid}-${e.properties.alertlevel}`,`Alerta ${e.properties.alertlevel==="Red"?"roja":"naranja"} de GDACS: ${e.properties.name} (automática, no oficial).`]));
+  (si?.features||[]).forEach(q=>avisos.push([`sismo-${q.id}`,`Sismo de magnitud ${num(q.properties.mag,1)} a menos de ${AVISO_SISMO_KM} km, ${new Date(q.properties.time).toLocaleString("es-HN")} (USGS).`]));
+  const lista=document.getElementById("avisos");
+  lista.innerHTML=avisos.length?`<p style="margin:0"><b>Hoy en ${esc(nombres[id])}:</b></p><ul style="margin:4px 0 0;padding-left:18px">${avisos.map(([,t])=>`<li>${esc(t)}</li>`).join("")}</ul><p class="small muted" style="margin:6px 0 0">Niveles de referencia del sitio, no alertas oficiales: sigue a COPECO o a Protección Civil.</p>`:"";
+  let enviados=[]; try{ enviados=JSON.parse(guardado.get(AVISADOS_CLAVE)||"[]"); }catch{}
+  const nuevos=avisos.filter(([clave])=>!enviados.includes(clave));
+  if(nuevos.length&&typeof Notification!=="undefined"&&Notification.permission==="granted")
+    nuevos.forEach(([,t])=>new Notification(`${nombres[id]}: aviso del sitio`,{body:t,icon:"img/icono-192.png",lang:"es"}));
+  guardado.set(AVISADOS_CLAVE,JSON.stringify([...enviados,...nuevos.map(([clave])=>clave)].slice(-200)));
 }
 // ================= Hoy en el municipio =================
 // Cada fila sale de una fuente distinta y falla sola. Focos, alertas y pronóstico vienen de copias del sitio;
@@ -231,6 +286,19 @@ async function hoyEn(id,f){
   const caja=document.getElementById("hoy"); if(actual!==id||!caja) return;   // eligieron otro mientras se calculaba
   caja.removeAttribute("aria-busy");
   caja.innerHTML=filas.map(([t,v,tipo])=>`<dt>${esc(t)}${tipo?`<span class="tipo">${esc(tipo)}</span>`:""}</dt><dd>${esc(v)}</dd>`).join("");
+  caja.insertAdjacentHTML("afterend",`<p id="ficha-csv-p"><button type="button" class="btn" id="ficha-csv">Descargar esta ficha (CSV)</button></p>`);
+  document.getElementById("ficha-csv").onclick=()=>bajarFicha(id,f,filas);
+}
+// La ficha completa en CSV: datos base, lluvia de los próximos días y lo de hoy, cada uno con su tipo o fuente.
+function bajarFicha(id,f,hoyFilas){
+  const m=MUN[id]||{}, q=v=>v==null?"":/[",\n]/.test(String(v))?`"${String(v).replace(/"/g,'""')}"`:String(v);
+  const filas=[["Población 2025",m.pob,"WorldPop (estimación)"],["Escuelas",m.esc,"OpenStreetMap"],["Lugares de salud",m.sal,"OpenStreetMap"],["Luz de noche 2025 (nW/cm²/sr)",m.l2025,"NOAA VIIRS"],
+    ...(LLUVIA&&!lluviaVieja?LLUVIA.fechas.map((d,i)=>[`Lluvia ${d} (mm)`,LLUVIA.municipios[id]?.[i]?.[0],"Open-Meteo (pronóstico)"]):[]),
+    ...hoyFilas.map(([t,v,tipo])=>[t,v,tipo||""])];
+  const texto="\ufeff"+[`# ${f.properties.n} (${f.properties.p}), ${new Date().toLocaleString("es-HN",{timeZone:"America/Tegucigalpa"})} (hora de Honduras). Centroamérica desde el espacio. Datos de terceros con su licencia; no es información oficial.`,
+    "dato,valor,tipo_o_fuente",...filas.map(r=>r.map(q).join(","))].join("\n");
+  const a=Object.assign(document.createElement("a"),{href:URL.createObjectURL(new Blob([texto],{type:"text/csv;charset=utf-8"})),download:`municipio-${sinTilde(f.properties.n).replace(/[^a-z0-9]+/g,"-")}-${new Date().toISOString().slice(0,10)}.csv`});
+  a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),1000);
 }
 function lista(){
   const h=document.getElementById("h-lista"), ol=document.getElementById("lista");
@@ -250,6 +318,8 @@ function ir(id){
     setTimeout(()=>a.remove(),800); });
 }
 
+// El service worker (sw.js) guarda páginas y datos para usar sin internet y permite instalar el sitio como app.
+if("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(()=>{});
 sel.addEventListener("change",pintar);
 const buscar=document.getElementById("buscar");
 buscar.addEventListener("change",()=>{
@@ -274,6 +344,7 @@ buscar.addEventListener("change",()=>{
       .map(([id,n])=>`<option value="${esc(n)} (${capas[id].feature.properties.p})">`).join("");
     if(!LLUVIA||lluviaVieja){ sel.value="pob"; [...sel.options].slice(0,2).forEach(o=>o.disabled=true); }
     pintar(); lista();
+    barraFavorito(); if(favorito()&&capas[favorito()]) ir(favorito());
     const hn=geo.features.filter(f=>f.properties.p==="HN").length, sv=geo.features.length-hn;
     if(!LLUVIA){ estado.className="nota estado alerta"; estado.textContent=`${hn} municipios de Honduras y ${sv} distritos de El Salvador. El pronóstico de lluvia no está disponible ahora; el resto de los datos sí.`; }
     else if(lluviaVieja){ estado.className="nota estado alerta"; estado.textContent=`El pronóstico guardado tiene más de ${LLUVIA_MAX_H} horas y puede haber cambiado, así que no se muestra. Población, escuelas, salud y luz sí están disponibles.`; }

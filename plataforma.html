@@ -16,6 +16,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta property="og:image:width" content="1200"><meta property="og:image:height" content="625"><meta property="og:image:alt" content="Honduras y El Salvador de noche vistos desde el espacio">
 <meta property="og:image" content="https://centroamerica-desde-el-espacio.prodbymontu.workers.dev/img/noche-hn-sv-1200.jpg">
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="img/icono-180.png"><meta name="apple-mobile-web-app-title" content="Desde el espacio">
 <meta name="theme-color" content="#04060A">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -74,6 +75,11 @@ legend{font-weight:800;font-size:1.0625rem;padding:0;margin-bottom:4px}
 .tag.err{color:var(--perdida)}
 .kind{font-size:.75rem;font-weight:400;color:var(--tenue);margin-left:4px}
 select{font:inherit;font-size:.875rem;background:transparent;color:var(--tinta);border:1px solid var(--linea);border-radius:var(--r-sm);padding:6px 8px;min-height:44px}
+.filtro-capas{display:grid;gap:4px;margin:0 0 8px}
+.filtro-capas label{font-weight:700;font-size:.9375rem}
+.filtro-capas input{min-height:44px;font:inherit;font-size:.9375rem;background:transparent;color:var(--tinta);border:1px solid var(--linea);border-radius:var(--r-sm);padding:0 10px}
+.filtro-capas input:focus-visible{outline:2px solid var(--sodio);outline-offset:2px}
+.filtro-capas .msg:empty{display:none}
 .roadmap{list-style:none;margin:0;padding:0}
 .roadmap li{display:grid;grid-template-columns:1fr auto;gap:2px 10px;padding:8px 0;font-size:.9375rem}
 .roadmap small{grid-column:1/-1;color:var(--tenue);font-size:.8125rem}
@@ -324,6 +330,14 @@ const GIBS_ATTR='<a href="https://earthdata.nasa.gov/gibs">NASA GIBS</a>';
 function gibs(id, layer, matrix, nativeZoom, opacity, okMsg, ext="png"){
   return watchTiles(id, L.tileLayer(`${GIBS}${layer}/default/default/${matrix}/{z}/{y}/{x}.${ext}`,
     {maxNativeZoom:nativeZoom,maxZoom:17,opacity,pane:"raster",attribution:GIBS_ATTR}), okMsg);
+}
+// Capas simples del catálogo de GIBS. dia: "ayer" (diarias: la de hoy aún está incompleta), "ultima" (la más reciente
+// que haya, para las que llegan con días de retraso o cada 10 min) o null (sin fecha: mapas históricos).
+async function gibsCatalogo(id,c){
+  const fecha=c.dia==="ayer"?isoDay(new Date(Date.now()-864e5)):c.dia==="ultima"?(await gibsHay(c.capa,c.matriz,"default").then(ms=>ms&&isoMin(ms).slice(0,c.hora?16:10)))||"default":"default";
+  const cuando=c.dia&&fecha!=="default"?(c.hora?` Imagen de las ${new Date(fecha+":00Z").toLocaleTimeString("es-HN",{hour:"numeric",minute:"2-digit",timeZone:OM_TZ})} (hora de Honduras).`:` Datos del ${new Date(fecha+"T12:00:00Z").toLocaleDateString("es-HN",{day:"numeric",month:"long",timeZone:"UTC"})}.`):"";
+  const t=c.hora&&fecha!=="default"?fecha+":00Z":fecha;
+  return watchTiles(id,L.tileLayer(`${GIBS}${c.capa}/default/${t}/${c.matriz}/{z}/{y}/{x}.png`,{maxNativeZoom:c.z,maxZoom:17,opacity:c.op??.75,pane:"raster",attribution:`${c.atrib} vía ${GIBS_ATTR}`}),c.ok+cuando);
 }
 // Modelo por lugar = número sin caja sobre un punto de 3 px; el color del número es la escala (DESIGN.md).
 function valIcon(text,bg,glifo){
@@ -868,6 +882,31 @@ const LAYERS=[
     return g;
   }},
 ];
+// Catálogo de mapas de NASA GIBS: una fila por capa, con su fuente, sus límites y su leyenda oficial.
+const LEG=n=>({img:`https://gibs.earthdata.nasa.gov/legends/${n}_H.svg`});
+const NASA="Datos abiertos de NASA", SEDAC="Datos abiertos de NASA SEDAC (citar CIESIN, Columbia University)";
+const CATALOGO=[
+ ["chl","Mar","Clorofila del mar (algas y marea roja)","Medido","VIIRS_NOAA20_Chlorophyll_a","GoogleMapsCompatible_Level7",7,"ayer","NOAA-20 VIIRS (NASA Ocean Color)",NASA,"Una pasada al día a ~750 m; las nubes dejan huecos. Mucha clorofila puede ser floración de algas (a veces marea roja) o agua turbia de ríos: no confirma toxinas. La vigilancia de marea roja es del SENASA (Honduras) y el MARN (El Salvador).","Agua verde de algas: Golfo de Fonseca, desembocaduras y costa norte.","VIIRS_Chlorophyll"],
+ ["lstday","Aire y calor","Calor del suelo de día","Medido","MODIS_Terra_Land_Surface_Temp_Day","GoogleMapsCompatible_Level7",7,"ayer","MODIS Terra",NASA,"Temperatura de la superficie (techos, calles, campo) hacia las 10:30 a. m., ~1 km. No es la temperatura del aire que se siente; las nubes dejan huecos.","Qué tan caliente está el suelo de día: ciudades y campo seco arden más.","MODIS_Land_Surface_Temp"],
+ ["lstnight","Aire y calor","Calor del suelo de noche","Medido","MODIS_Terra_Land_Surface_Temp_Night","GoogleMapsCompatible_Level7",7,"ayer","MODIS Terra",NASA,"Temperatura de la superficie hacia las 10:30 p. m., ~1 km. Las ciudades que no se enfrían de noche son islas de calor.","Dónde el suelo no se enfría de noche.","MODIS_Land_Surface_Temp"],
+ ["aod","Aire y calor","Humo y polvo en el aire (espesor)","Medido","VIIRS_NOAA20_AOD_Deep_Blue_Land_Ocean","GoogleMapsCompatible_Level6",6,"ayer","NOAA-20 VIIRS Deep Blue",NASA,"Cuánta luz tapan las partículas en toda la columna de aire, ~6 km, una pasada al día. No es lo que se respira a nivel del suelo; para eso, «Calidad del aire».","Humo de quemas y polvo del Sahara vistos desde arriba.","MODIS_VIIRS_AOD"],
+ ["dust","Aire y calor","Polvo del Sahara (en vivo)","Medido","GOES-East_ABI_Dust","GoogleMapsCompatible_Level7",6,"ultima","NOAA GOES-Este ABI (producto RGB de polvo)","Datos abiertos de NOAA y NASA","Imagen de colores falsos cada 10 min, con ~1 h de retraso: el polvo sale en rosa o magenta, las nubes altas en rojo oscuro. De noche el contraste baja. Es una imagen para interpretar, no una medida.","Las nubes de polvo del Sahara que cruzan el Atlántico, en rosa.",null,true],
+ ["no2","Aire y calor","Contaminación de tráfico e industria (NO₂)","Medido","TROPOMI_L2_Nitrogen_Dioxide_Tropospheric_Column","GoogleMapsCompatible_Level6",6,"ultima","TROPOMI en Sentinel-5P (ESA/Copernicus)","Datos abiertos de Copernicus vía NASA","Dióxido de nitrógeno en la columna de aire, una pasada al día a ~5 km; las nubes dejan huecos. Señala ciudades, carreteras y quemas; no es la concentración que se respira en la calle.","Gas de motores, industria y quemas sobre las ciudades.","OMI_Nitrogen_Dioxide_Tropo_Column"],
+ ["cloudtop","Aire y calor","Tormentas altas (temperatura de nubes)","Medido","MODIS_Terra_Cloud_Top_Temp_Day","GoogleMapsCompatible_Level6",6,"ayer","MODIS Terra",NASA,"Temperatura del tope de las nubes en la pasada de la mañana, ~5 km. Muy fría = nube muy alta, típica de tormentas fuertes. Es una foto de un momento.","Nubes muy altas y frías: donde había tormentas fuertes.","MODIS_Cloud_Top_Temp"],
+ ["rh","Aire y calor","Humedad del aire (satélite)","Medido","AIRS_L3_Surface_Relative_Humidity_Daily_Day","GoogleMapsCompatible_Level6",6,"ultima","AIRS en Aqua",NASA,"Humedad relativa cerca del suelo, celdas de ~100 km, con una semana de retraso. Grueso: sirve para ver la región, no un pueblo.","Qué tan húmedo estuvo el aire en la región.","AIRS_Surface_Relative_Humidity_Daily_Day"],
+ ["hzcyclone","Amenaza histórica","Ciclones: frecuencia (1980–2000)","Histórico","NDH_Cyclone_Hazard_Frequency_Distribution_1980-2000","GoogleMapsCompatible_Level7",7,null,"SEDAC Natural Disaster Hotspots",SEDAC,"Cuántas veces pasaron ciclones tropicales por cada celda entre 1980 y 2000. No incluye Mitch tardío ni Eta e Iota (2020).","Dónde pasaron más ciclones entre 1980 y 2000.","NDH_Cyclone_Hazard_Frequency_Distribution_1980-2000"],
+ ["hzflood","Amenaza histórica","Inundaciones: frecuencia (1985–2003)","Histórico","NDH_Flood_Hazard_Frequency_Distribution_1985-2003","GoogleMapsCompatible_Level7",7,null,"SEDAC Natural Disaster Hotspots",SEDAC,"Inundaciones grandes registradas por el Dartmouth Flood Observatory entre 1985 y 2003, celda ~5 km. Las pequeñas y locales no aparecen.","Dónde se repitieron las inundaciones grandes.","NDH_Flood_Hazard_Frequency_Distribution_1985-2003"],
+ ["hzvolcano","Amenaza histórica","Volcanes: frecuencia (1979–2000)","Histórico","NDH_Volcano_Hazard_Frequency_Distribution_1979-2000","GoogleMapsCompatible_Level7",7,null,"SEDAC Natural Disaster Hotspots",SEDAC,"Erupciones registradas entre 1979 y 2000 alrededor de cada volcán. No muestra la amenaza actual: para eso, «Volcanes activos esta semana».","Alrededor de qué volcanes hubo erupciones de 1979 a 2000.","NDH_Volcano_Hazard_Frequency_Distribution_1979-2000"],
+ ["riskcyclone","Amenaza histórica","Ciclones: riesgo para la vida","Modelo (2000)","NDH_Cyclone_Mortality_Risks_Distribution_2000","GoogleMapsCompatible_Level7",7,null,"SEDAC Natural Disaster Hotspots",SEDAC,"Cruza la amenaza con la gente que vivía en 2000 y las muertes de eventos pasados, en deciles. Es un índice relativo global, no una cifra de muertes esperadas.","Dónde los ciclones ponen en riesgo más vidas (índice relativo).","NDH_Cyclone_Mortality_Risks_Distribution_2000"],
+ ["riskflood","Amenaza histórica","Inundaciones: riesgo para la vida","Modelo (2000)","NDH_Flood_Mortality_Risks_Distribution_2000","GoogleMapsCompatible_Level7",7,null,"SEDAC Natural Disaster Hotspots",SEDAC,"Igual que el de ciclones, para inundaciones. Índice relativo global, en deciles, con población de 2000.","Dónde las inundaciones ponen en riesgo más vidas (índice relativo).","NDH_Flood_Mortality_Risks_Distribution_2000"],
+ ["builtup","Gente y territorio","Zonas construidas (Landsat)","Medido","Landsat_Human_Built-up_And_Settlement_Extent","GoogleMapsCompatible_Level12",12,null,"SEDAC Global Human Built-up and Settlement Extent (HBASE), Landsat 2010",SEDAC,"Superficie construida detectada en imágenes Landsat de 2010, a 30 m. No muestra lo construido después de 2010.","Calles y techos a 30 m: dónde estaban las ciudades en 2010.","Landsat_Human_Built-up_And_Settlement_Extent"],
+ ["lecz","Gente y territorio","Costa baja (menos de 10 m sobre el mar)","Modelo","LECZ_Urban_Rural_Extents_Below_10m","GoogleMapsCompatible_Level7",7,null,"SEDAC Low Elevation Coastal Zones (LECZ)",SEDAC,"Zonas costeras a menos de 10 m de altura, urbanas y rurales, ~1 km. Expuestas a marejada de tormenta y a la subida del mar; no indica que se inunden hoy.","Costa expuesta a marejadas y a la subida del mar.","LECZ_Urban_Rural_Extents_Below_10m"],
+ ["urbexp","Gente y territorio","Hacia dónde crecen las ciudades (2030)","Proyección","Probabilities_of_Urban_Expansion_2000-2030","GoogleMapsCompatible_Level7",7,null,"SEDAC Global Grid of Probabilities of Urban Expansion to 2030",SEDAC,"Probabilidad de que cada celda se vuelva urbana entre 2000 y 2030, según un modelo. Es una proyección, no un plan de ordenamiento.","Probabilidad de que el campo se vuelva ciudad para 2030.","Probabilities_of_Urban_Expansion_2000-2030"],
+ ["crops","Gente y territorio","Tierras de cultivo (2000)","Medido","Agricultural_Lands_Croplands_2000","GoogleMapsCompatible_Level7",7,null,"SEDAC Global Agricultural Lands 2000",SEDAC,"Porcentaje de cada celda (~10 km) con cultivos en el año 2000, de imágenes de satélite y censos agrícolas.","Qué parte de la tierra se cultivaba en 2000.","Agricultural_Lands_Croplands_2000"],
+];
+CATALOGO.forEach(([id,group,name,kind,capa,matriz,z,dia,atrib,lic,lim,note,leg,hora])=>LAYERS.push({id,group,name,kind,
+  src:`${atrib} vía <a href="https://earthdata.nasa.gov/gibs">NASA GIBS</a>`,lic,lim,note,legend:leg?LEG(leg):{html:`<small>${esc(note)}</small>`},
+  make:id=>gibsCatalogo(id,{capa,matriz,z,dia,atrib,hora,ok:`${name}.`})}));
 const REG=Object.fromEntries(LAYERS.map(l=>[l.id,{...l,state:"off",layer:null}]));
 
 // ================= Overpass (hospitales y escuelas) =================
@@ -910,13 +949,19 @@ map.on("moveend",osmRefresh);
 // ================= Menú =================
 function buildMenu(){
   const groups=[...new Set(LAYERS.map(l=>l.group))];
-  $("menu").innerHTML=groups.map(gname=>`<fieldset><legend>${gname}</legend>${LAYERS.filter(l=>l.group===gname).map(l=>`
+  $("menu").innerHTML=`<div class="filtro-capas"><label for="filtro-capas">Buscar una capa</label><input id="filtro-capas" type="search" placeholder="Por ejemplo: lluvia, humo, volcán" autocomplete="off"><p class="msg" id="filtro-msg" aria-live="polite"></p></div>`+groups.map(gname=>`<fieldset><legend>${gname}</legend>${LAYERS.filter(l=>l.group===gname).map(l=>`
     <div class="row"><input type="checkbox" id="chk-${l.id}" ${l.on?"checked":""} aria-describedby="msg-${l.id}">
       <label for="chk-${l.id}">${esc(l.name)} <span class="kind">${esc(l.kind)}</span></label>
       <span class="tag" data-status="${l.id}">Apagada</span>
       <span class="msg" id="msg-${l.id}">${esc(l.note)}</span>${l.extra?`<span class="msg">${l.extra()}</span>`:""}</div>`).join("")}</fieldset>`).join("")
     +`<fieldset><legend>Hoja de ruta</legend><ul class="roadmap">${ROADMAP.map(r=>`<li><span>${esc(r.name)}</span><span class="tag">${esc(r.state)}</span><small>${esc(r.note)}</small></li>`).join("")}</ul></fieldset>`;
   LAYERS.forEach(l=>$("chk-"+l.id).onchange=e=>toggle(l.id,e.target.checked));
+  // Filtro: busca en el nombre, la nota y la fuente, sin tildes; los grupos sin coincidencias se ocultan.
+  const sinTilde=t=>t.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
+  $("filtro-capas").addEventListener("input",e=>{ const q=sinTilde(e.target.value.trim()); let n=0;
+    LAYERS.forEach(l=>{ const fila=$("chk-"+l.id).closest(".row"), si=!q||sinTilde(`${l.name} ${l.note} ${l.src} ${l.group}`).includes(q); fila.hidden=!si; if(si) n++; });
+    $("menu").querySelectorAll("fieldset").forEach(f=>{ const filas=f.querySelectorAll(".row"); if(filas.length) f.hidden=[...filas].every(r=>r.hidden); });
+    $("filtro-msg").textContent=q?`${n} capa(s) con «${e.target.value.trim()}».`:""; });
   $("meteoVar").onchange=e=>{meteoVar=e.target.value; if(REG.meteo.layer){toggle("meteo",false);toggle("meteo",true);} else {$("chk-meteo").checked=true;toggle("meteo",true);}};
 }
 async function toggle(id,on){
@@ -1086,7 +1131,18 @@ async function renderHistorial(){
     <ul class="hist">${HIST_SERIES.map(([k,t,fmt])=>{ const vals=dias.map(d=>d[k]??null), ult=[...vals].reverse().find(v=>v!=null);
       return `<li><span>${esc(t)}</span><b>${ult==null?"sin dato":fmt(ult)}</b>${lineaHist(vals)}</li>`; }).join("")}</ul>
     <p class="eje"><span>${f(dias[0].fecha)}</span><span>${f(dias.at(-1).fecha)}</span></p>
-    <p class="sub">La lluvia es el pronóstico del día copiado ese día (Open-Meteo), no lluvia medida. El número en negrita es el del último día con dato.</p>`;
+    <p class="sub">La lluvia es el pronóstico del día copiado ese día (Open-Meteo), no lluvia medida. El número en negrita es el del último día con dato.</p>
+    <p><button type="button" class="btn" id="hist-csv">Descargar el historial (CSV)</button></p>`;
+  $("hist-csv").onclick=()=>bajarCSV(`historial-riesgos-${isoDay(new Date())}.csv`,
+    [`# Riesgos día a día en Honduras y El Salvador. ${h.fuente}. Lluvia: pronóstico del día (Open-Meteo, CC BY 4.0); sismos: USGS; focos: NASA FIRMS; alertas: GDACS. No es información oficial.`],
+    Object.keys(dias[0]), dias.map(d=>Object.keys(dias[0]).map(k=>d[k])));
+}
+// CSV con BOM (para que Excel lea las tildes); las líneas «#» de arriba dicen fuente y licencia.
+function bajarCSV(nombre,notas,cols,filas){
+  const q=v=>v==null?"":/[",\n]/.test(String(v))?`"${String(v).replace(/"/g,'""')}"`:String(v);
+  const texto="\ufeff"+[...notas,cols.map(q).join(","),...filas.map(f=>f.map(q).join(","))].join("\n");
+  const a=Object.assign(document.createElement("a"),{href:URL.createObjectURL(new Blob([texto],{type:"text/csv;charset=utf-8"})),download:nombre});
+  a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),1000);
 }
 function renderMoon(){
   const now=new Date(), a=moonAge(now), il=moonIllum(now), f=a/SYNODIC;
@@ -1181,7 +1237,7 @@ buildMenu(); buildSources();
 LAYERS.filter(l=>l.on).forEach(l=>toggle(l.id,true));
 renderMoon(); renderMeteors(); renderPasses(); renderHistorial();
 // Lo que usa herramientas.js (compartir vista, ficha de un punto, imprimir, descargar, sismos desde 1900).
-window.PLATAFORMA={map,REG,toggle:(id,on)=>toggle(id,on),esc,BBOX,SHAPES,eventosGDACS,GDACS_TIPO,GDACS_NIVEL};
+window.PLATAFORMA={map,REG,toggle:(id,on)=>toggle(id,on),esc,BBOX,SHAPES,eventosGDACS,GDACS_TIPO,GDACS_NIVEL,bajarCSV};
 </script>
 <script src="muestras.js"></script>
 <script src="herramientas.js"></script>
