@@ -368,6 +368,14 @@ El recorrido «En vivo ahora» suma inundaciones y deslizamientos: 12 escenas.
 
 Las demás páginas (municipios, países, cielo, Eta e Iota) siguen en español; la portada en inglés lo dice.
 
+## 36. Movimiento fluido, capas que fallaban y capas nuevas animadas (7 nov 2026)
+
+**Auditoría.** Se encendió cada capa sola en el sitio publicado contando mosaicos cargados y fallidos: 46 de 47 sin errores. Corales fallaba porque el certificado de PacIOOS termina en la raíz emSign, que no todos los navegadores aceptan: ahora `actualizar_datos.py coral` copia cada 6 h las 3 franjas (PNG de <1 KB) y el dato de Roatán a `data/`. Las diarias «casi vacías» (clorofila, calor del suelo, humo, NO₂) tienen huecos de nubes y franjas sin pasada: ahora se apilan los últimos 3 días, el más reciente encima. Deslizamientos, calor de noche e inundación tardan 4–8 s por los servidores de GIBS.
+
+**Movimiento.** Todas las capas de imagen entran con un fundido; los bucles de nubes, lluvia medida y polvo funden un cuadro en el otro y arrancan con 4 cuadros listos (los demás se suman al llegar); la lluvia de 48 h alterna dos imágenes con fundido. En vivo.js: `flujo()` (viento y corrientes comparten partículas), `pulsos()` (sismos y alertas GDACS laten por nivel), `humo()` (los volcanes del reporte echan humo con resplandor en el cráter) y `rayos()` (destellos repartidos según la climatología LIS, leída de la imagen con `MUESTRAS.paletaGIBS`). Huracanes: al elegir uno, la trayectoria se dibuja con una espiral que la recorre (fecha y fuerza); por época, aparecen en orden de año. Las filas de «Riesgos de hoy» entran una tras otra. Todo respeta «reducir movimiento».
+
+**Capas nuevas.** «Corrientes del mar» (Open-Meteo Marine, en el mismo pedido que el oleaje: sin consultas extra) y «Polvo del Sahara» ahora en bucle de 3 h.
+
 ## Verificar antes de presentar
 
 - Las capas de NASA GIBS (`VIIRS_Black_Marble`, `VIIRS_CityLights_2012`, `VIIRS_SNPP_DayNightBand_ENCC`) y los IDs de Earth Engine pueden cambiar. Si una imagen no aparece, revisa el nombre de la capa en https://nasa-gibs.github.io/gibs-api-docs/

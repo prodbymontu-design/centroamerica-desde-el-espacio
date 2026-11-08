@@ -81,5 +81,10 @@
     z: 8, url: (z, y, x) => `${GIBS}MODIS_Combined_Flood_3-Day/default/default/GoogleMapsCompatible_Level9/${z}/${y}/${x}.png`,
     paleta: paleta({ "50,210,245": "agua", "255,255,0": "recurrente", "250,30,36": "inundacion", "175,175,175": "nubes" }),
   };
-  window.MUESTRAS = { clases, puntos, dentro, LADERAS, INUNDACION };
+  // Paleta de una capa leída de su XML de colores en GIBS: cada color → el valor más bajo de su rango.
+  async function paletaGIBS(xml) {
+    const texto = await (await fetch(xml)).text();
+    return [...texto.matchAll(/rgb="(\d+),(\d+),(\d+)"[^>]*?value="\[([\d.]+)/g)].map((m) => [[+m[1], +m[2], +m[3]], +m[4]]);
+  }
+  window.MUESTRAS = { clases, puntos, dentro, claseEn, paletaGIBS, LADERAS, INUNDACION };
 })();

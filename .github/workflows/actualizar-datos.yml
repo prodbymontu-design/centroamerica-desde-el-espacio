@@ -21,7 +21,7 @@ on:
       que:
         description: "Qué actualizar"
         type: choice
-        options: [todo, nhc, gdacs, volcanes, historial, tle, focos, viento, lluvia48, olas, osm]
+        options: [todo, nhc, gdacs, volcanes, historial, coral, tle, focos, viento, lluvia48, olas, osm]
         default: todo
 
 permissions:
@@ -66,6 +66,11 @@ jobs:
         if: steps.plan.outputs.que == 'tle' || steps.plan.outputs.que == 'todo'
         continue-on-error: true
         run: python3 actualizar_datos.py tle visibles
+
+      - name: Estrés térmico en corales (Coral Reef Watch)
+        if: steps.plan.outputs.que == 'tle' || steps.plan.outputs.que == 'coral' || steps.plan.outputs.que == 'todo'
+        continue-on-error: true
+        run: python3 actualizar_datos.py coral
 
       - name: Reporte semanal de volcanes (Smithsonian)
         if: steps.plan.outputs.que == 'tle' || steps.plan.outputs.que == 'volcanes' || steps.plan.outputs.que == 'todo'

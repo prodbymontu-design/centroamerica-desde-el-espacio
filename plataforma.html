@@ -81,6 +81,18 @@ select{font:inherit;font-size:.875rem;background:transparent;color:var(--tinta);
 .ll48{flex-wrap:wrap;max-width:min(560px,calc(100vw - 90px))}
 .ll48-barra{display:flex;align-items:center;flex:1;min-width:140px}
 .ll48-barra input{width:100%;min-height:44px;accent-color:var(--sodio)}
+/* Huracán que recorre su trayectoria: la espiral gira y la etiqueta dice fecha y fuerza */
+.ciclon{position:relative;width:44px;height:44px;--c:#F5E35A}
+.ciclon svg{width:44px;height:44px;fill:none;stroke:var(--c);stroke-width:3;stroke-linecap:round;filter:drop-shadow(0 0 4px rgba(0,0,0,.8));animation:gira 1.1s linear infinite}
+.ciclon circle{fill:var(--c);stroke:none}
+.ciclon span{position:absolute;left:46px;top:12px;white-space:nowrap;font:700 12px var(--familia);color:#EEF1F5;text-shadow:0 1px 3px #000}
+@keyframes gira{to{transform:rotate(-360deg)}}
+@media (prefers-reduced-motion:reduce){.ciclon svg{animation:none}}
+/* Capas de imagen: aparecen con un fundido; los cuadros de los bucles se funden entre sí */
+@keyframes entra-suave{from{opacity:0}}
+.entra-suave{animation:entra-suave .6s ease-out both}
+.cuadro-bucle{transition:opacity .45s linear}
+@media (prefers-reduced-motion:reduce){.entra-suave{animation:none}.cuadro-bucle{transition:none}}
 .filtro-capas{display:grid;gap:4px;margin:0 0 8px}
 .filtro-capas label{font-weight:700;font-size:.9375rem}
 .filtro-capas input{min-height:44px;font:inherit;font-size:.9375rem;background:transparent;color:var(--tinta);border:1px solid var(--linea);border-radius:var(--r-sm);padding:0 10px}
@@ -323,6 +335,7 @@ function setStatus(id,state,msg){
 }
 // Capa de mosaicos que informa si cargó o falló.
 function watchTiles(id, layer, okMsg){
+  layer.options.className=`${layer.options.className||""} entra-suave`;   // aparece con un fundido (CSS)
   let ok=0, bad=0;
   layer.on("tileload",()=>{ok++;}); layer.on("tileerror",()=>{bad++;});
   layer.on("load",()=>{ if(ok) setStatus(id,"ok",okMsg); else if(bad) setStatus(id,"err","No llegaron imágenes. Puede que la fecha aún no esté procesada o el servicio esté caído; prueba más tarde."); });
@@ -344,8 +357,16 @@ async function gibsCatalogo(id,c){
   const fecha=c.dia==="ayer"?isoDay(new Date(Date.now()-864e5)):c.dia==="ultima"?(await gibsHay(c.capa,c.matriz,"default").then(ms=>ms&&isoMin(ms).slice(0,c.hora?16:10)))||"default":"default";
   const cuando=c.dia&&fecha!=="default"?(c.hora?` Imagen de las ${new Date(fecha+":00Z").toLocaleTimeString("es-HN",{hour:"numeric",minute:"2-digit",timeZone:OM_TZ})} (hora de Honduras).`:` Datos del ${new Date(fecha+"T12:00:00Z").toLocaleDateString("es-HN",{day:"numeric",month:"long",timeZone:"UTC"})}.`):"";
   const t=c.hora&&fecha!=="default"?fecha+":00Z":fecha;
-  return watchTiles(id,L.tileLayer(`${GIBS}${c.capa}/default/${t}/${c.matriz}/{z}/{y}/{x}.png`,{maxNativeZoom:c.z,maxZoom:17,opacity:c.op??.75,pane:"raster",attribution:`${c.atrib} vía ${GIBS_ATTR}`}),c.ok+cuando);
+  const capa=f=>L.tileLayer(`${GIBS}${c.capa}/default/${f}/${c.matriz}/{z}/{y}/{x}.png`,{maxNativeZoom:c.z,maxZoom:17,opacity:c.op??.75,pane:"raster",attribution:`${c.atrib} vía ${GIBS_ATTR}`});
+  if(!c.relleno) return watchTiles(id,capa(t),c.ok+cuando);
+  // Diarias con huecos (nubes, franjas sin pasada): se apilan los días anteriores debajo, el más reciente arriba.
+  const g=L.layerGroup(), dias=Array.from({length:CATALOGO_DIAS_RELLENO},(_,k)=>isoDay(new Date(Date.now()-(CATALOGO_DIAS_RELLENO-k)*864e5)));
+  dias.slice(0,-1).forEach(f=>capa(f).addTo(g));
+  watchTiles(id,capa(dias.at(-1)),`${c.ok}${cuando} Donde ese día hubo nubes o no pasó el satélite, se ven los ${CATALOGO_DIAS_RELLENO-1} días anteriores.`).addTo(g);
+  return g;
 }
+const CATALOGO_DIAS_RELLENO=3;
+const RAYOS_PASO_GRADOS=.15;
 // Modelo por lugar = número sin caja sobre un punto de 3 px; el color del número es la escala (DESIGN.md).
 function valIcon(text,bg,glifo){
   if(!glifo) return L.divIcon({className:"",html:`<div class="val-icon" style="--v:${bg}"><b>${esc(text)}</b></div>`,iconSize:[44,30],iconAnchor:[22,24]});
@@ -419,7 +440,7 @@ function controlRepaso(alPulsar){
 // Bucles de imágenes de GIBS (nubes del GOES-Este, lluvia IMERG). GIBS publica con retraso y a veces falta
 // un cuadro: se pregunta cuál es el último (cabecera layer-time-actual) y se comprueba cada uno antes de pedirlo.
 // Con «reducir movimiento» o ahorro de datos solo baja el último; los demás, si quien mira lo pide.
-const BUCLE_CUADRO_MS=550, BUCLE_PAUSA_MS=1400, BUCLE_ESPERA_MS=12000;
+const BUCLE_CUADRO_MS=600, BUCLE_PAUSA_MS=1400, BUCLE_ESPERA_MS=12000, BUCLE_MIN_LISTOS=4;
 const isoMin=ms=>new Date(ms).toISOString().replace(".000Z","Z");
 const gibsURL=(capa,matriz,t)=>`${GIBS}${capa}/default/${t}/${matriz}/{z}/{y}/{x}.png`;
 async function gibsHay(capa,matriz,t){
@@ -442,13 +463,15 @@ async function bucleGIBS(id,c){
   if(!ult) throw new Error(`GIBS no respondió con ${c.quien}; prueba en unos minutos`);
   if(!map.getPane(c.panel)) map.createPane(c.panel).style.zIndex=PANEL_BUCLE[c.panel];
   const g=L.layerGroup(), horaHN=ms=>new Date(ms).toLocaleTimeString("es-HN",{hour:"numeric",minute:"2-digit",timeZone:OM_TZ});
-  const capa=ms=>L.tileLayer(gibsURL(c.capa,c.matriz,isoMin(ms)),{pane:c.panel,maxNativeZoom:c.zoomMax,maxZoom:17,opacity:0,keepBuffer:0,updateWhenZooming:false,attribution:c.atrib});
-  let cuadros=[{ms:ult,capa:capa(ult).setOpacity(c.opacidad).addTo(g)}], i=0, reloj=0, animando=false, cargando=false;
+  const capa=ms=>L.tileLayer(gibsURL(c.capa,c.matriz,isoMin(ms)),{pane:c.panel,maxNativeZoom:c.zoomMax,maxZoom:17,opacity:0,keepBuffer:0,updateWhenZooming:false,className:"cuadro-bucle",attribution:c.atrib});
+  let cuadros=[{ms:ult,capa:capa(ult).setOpacity(c.opacidad).addTo(g),listo:true}], i=0, reloj=0, animando=false, cargando=false;
   const ahorro=VIVO.reducido||navigator.connection?.saveData;
   const ctl=controlBucle(()=>animando?parar():cuadros.length>1?animar():completar());
   const mostrar=k=>{ i=k; cuadros.forEach((x,j)=>x.capa.setOpacity(j===k?c.opacidad:0));
     ctl.mostrar(animando,animando?c.pausar:cargando?"Bajando las imágenes…":c.animarTxt,`${horaHN(cuadros[k].ms)}, hora de Honduras`); };
-  const avanzar=()=>{ mostrar((i+1)%cuadros.length); reloj=setTimeout(avanzar,i===cuadros.length-1?BUCLE_PAUSA_MS:BUCLE_CUADRO_MS); };
+  // Salta los cuadros que aún no terminaron de bajar: el bucle arranca enseguida y se completa solo.
+  const avanzar=()=>{ let k=i; do k=(k+1)%cuadros.length; while(!cuadros[k].listo&&k!==i);
+    mostrar(k); reloj=setTimeout(avanzar,k===cuadros.length-1?BUCLE_PAUSA_MS:BUCLE_CUADRO_MS); };
   function animar(){ animando=true; clearTimeout(reloj); avanzar(); }
   function parar(){ animando=false; clearTimeout(reloj); mostrar(cuadros.length-1); }
   // Cuadros hacia atrás cada c.pasoMin; si uno falta en GIBS, se prueba c.huecoMin antes.
@@ -458,9 +481,9 @@ async function bucleGIBS(id,c){
       return await gibsHay(c.capa,c.matriz,isoMin(t))??await gibsHay(c.capa,c.matriz,isoMin(t-c.huecoMin*6e4)); }));
     const nuevos=[...new Set(antes.filter(Boolean))].sort((a,b)=>a-b).map(ms=>({ms,capa:capa(ms)}));
     if(!map.hasLayer(g)){ cargando=false; return; }   // apagaron la capa mientras tanto
-    // Se empieza cuando bajaron casi todos (o a los 12 s): así el bucle no muestra cuadros vacíos.
+    // Se empieza con BUCLE_MIN_LISTOS cuadros ya bajados (o a los 12 s); los demás se suman cuando llegan.
     let listos=0; const empezar=()=>{ if(animando||!cargando||!map.hasLayer(g)) return; cargando=false; animar(); };
-    nuevos.forEach(x=>{ x.capa.once("load",()=>{ if(++listos>=nuevos.length-1) empezar(); }); x.capa.addTo(g); });
+    nuevos.forEach(x=>{ x.listo=false; x.capa.once("load",()=>{ x.listo=true; if(++listos>=Math.min(BUCLE_MIN_LISTOS,nuevos.length)) empezar(); }); x.capa.addTo(g); });
     cuadros=[...nuevos,...cuadros]; i=cuadros.length-1;
     setTimeout(empezar,BUCLE_ESPERA_MS);
     if(!nuevos.length){ cargando=false; mostrar(i); }
@@ -505,6 +528,8 @@ function controlLluvia48(d,alCambiar){
 // dentro del recuadro de Honduras y El Salvador, no la de toda su vida.
 const HUR_COLOR=c=>c==null||c<0?"#8FB8E8":c===0?"#F5E35A":["#F5A623","#FF7A45","#FF4D4D","#E0303F","#C27BFF"][c-1];
 const HUR_NOMBRE=c=>c==null||c<0?"depresión tropical":c===0?"tormenta tropical":`huracán categoría ${c}`;
+const HUR_ENCUADRE={s:7,n:24,o:-98,e:-74};   // Centroamérica y el Caribe occidental
+const HUR_MS_POR_PUNTO=110, HUR_RECORRIDO_MAX_MS=9000, HUR_APARICION_MS=2600;
 const HUR_DESTACADOS=["Mitch 1998","Fifi 1974","Eta 2020","Iota 2020","Felix 2007","Julia 2022"];
 const HUR_FILTROS=[["todos","Todos (1852 a hoy)"],["huracanes","Solo los que fueron huracán en la región"],["1852-1949","1852–1949"],["1950-1999","1950–1999"],["2000-2100","2000 a hoy"],
   ...HUR_DESTACADOS.map(n=>[n,n.replace(" "," (")+")"])];
@@ -655,10 +680,13 @@ const LAYERS=[
     const edadH=(Date.now()-Date.parse(d.copiado_utc))/36e5, inicio=Date.parse(d.inicio_utc+"Z");
     const limites=[[d.norte-(d.filas-1)*d.paso,d.oeste],[d.norte,d.oeste+(d.columnas-1)*d.paso]];
     const imgs={}, imagen=k=>imgs[k]??=pintarRejilla(d,k==="total"?d.mm[0].map((_,i)=>d.mm.reduce((s_,h)=>s_+(h[i]||0),0)):d.mm[k],k==="total"?LL48_ESCALA_TOTAL:LL48_ESCALA);
-    const g=L.layerGroup(), capa=L.imageOverlay(imagen(0),limites,{pane:"raster",opacity:1,interactive:false,attribution:"Lluvia: Open-Meteo (CC BY 4.0)"}).addTo(g);
-    let hora=0, animando=false, total=false, reloj=0;
+    // Dos imágenes que se alternan con fundido (CSS .cuadro-bucle): la lluvia se desliza de una hora a la otra.
+    const g=L.layerGroup(), opts=o=>({pane:"raster",opacity:o,interactive:false,className:"cuadro-bucle",attribution:"Lluvia: Open-Meteo (CC BY 4.0)"});
+    const capas=[L.imageOverlay(imagen(0),limites,opts(1)).addTo(g),L.imageOverlay(imagen(0),limites,opts(0)).addTo(g)];
+    let hora=0, animando=false, total=false, reloj=0, activa=0, urlActual=null;
     const cuando=k=>new Date(inicio+k*36e5).toLocaleString("es-HN",{weekday:"short",hour:"numeric",timeZone:OM_TZ});
-    const ver=()=>{ capa.setUrl(imagen(total?"total":hora));
+    const ver=()=>{ const url=imagen(total?"total":hora);
+      if(url!==urlActual){ const sig=1-activa; capas[sig].setUrl(url); capas[sig].setOpacity(1); capas[activa].setOpacity(0); activa=sig; urlActual=url; }
       ctl.mostrar({hora,animando,total,texto:total?`Total del ${cuando(0)} al ${cuando(d.horas-1)}`:`${cuando(hora)} (hora de Honduras)`}); };
     const avanzar=()=>{ hora=(hora+1)%d.horas; ver(); reloj=setTimeout(avanzar,hora===d.horas-1?LL48_PAUSA_MS:LL48_CUADRO_MS); };
     const parar=()=>{ animando=false; clearTimeout(reloj); };
@@ -688,22 +716,49 @@ const LAYERS=[
     const [S,N,O,E]=d.recuadro, enRegion=p=>p[0]>=S&&p[0]<=N&&p[1]>=O&&p[1]<=E;
     const ts=d.tormentas.map(t=>({...t,nombreVer:t.nombre?t.nombre.replace(":"," / "):"Sin nombre",region:Math.max(-5,...t.puntos.filter(enRegion).map(p=>p[3]??-5))}));
     const g=L.layerGroup(), trazos=L.layerGroup().addTo(g), lienzo=L.canvas({padding:.5});
+    let anim=0, ciclon=null;
+    const parar=()=>{ cancelAnimationFrame(anim); anim=0; ciclon?.remove(); ciclon=null; };
+    const tramo=(t,i,grueso,op)=>{ const p=t.puntos[i-1], q=t.puntos[i]; if(Math.abs(q[1]-p[1])>20) return null;
+      return L.polyline([[p[0],p[1]],[q[0],q[1]]],{renderer:lienzo,color:HUR_COLOR(p[3]),weight:grueso,opacity:op})
+        .bindPopup(`<b>${esc(t.nombreVer)} (${t.anio})</b><br>En la región: ${HUR_NOMBRE(t.region)}<br>Lo más fuerte de su vida: ${HUR_NOMBRE(t.cat_max)}${t.viento_max_kt?`, ${Math.round(t.viento_max_kt*1.852)} km/h`:""}<br>En este tramo (${esc(p[4].replace("T"," "))} UTC): ${HUR_NOMBRE(p[3])}${p[2]?`, ${Math.round(p[2]*1.852)} km/h`:""}<br><small>NOAA IBTrACS. Viento sostenido de 1 min de la agencia de EE. UU.</small>`); };
+    // Una tormenta: la trayectoria se dibuja de a poco y un ciclón que gira la recorre, con su fecha y su fuerza.
+    function recorrer(t){
+      const n=t.puntos.length, dur=Math.min(HUR_RECORRIDO_MAX_MS,HUR_MS_POR_PUNTO*n), t0=performance.now(); let dibujados=1;
+      ciclon=L.marker([t.puntos[0][0],t.puntos[0][1]],{interactive:false,keyboard:false,icon:L.divIcon({className:"",iconSize:[44,44],
+        html:`<div class="ciclon"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 6a14 14 0 0 1 12 7M34 20a14 14 0 0 1-7 12M20 34a14 14 0 0 1-12-7M6 20a14 14 0 0 1 7-12"/><circle cx="20" cy="20" r="4"/></svg><span></span></div>`})}).addTo(trazos);
+      const paso=ahora=>{ const k=Math.min(1,(ahora-t0)/dur), x=k*(n-1), i=Math.floor(x), f=x-i;
+        while(dibujados<=i){ tramo(t,dibujados,3.2,.95)?.addTo(trazos); dibujados++; }
+        const p=t.puntos[i], q=t.puntos[Math.min(n-1,i+1)], el=ciclon.getElement();
+        ciclon.setLatLng([p[0]+(q[0]-p[0])*f,p[1]+(q[1]-p[1])*f]);
+        if(el){ el.firstChild.style.setProperty("--c",HUR_COLOR(p[3])); el.querySelector("span").textContent=`${p[4].slice(8,10)}/${p[4].slice(5,7)} ${HUR_NOMBRE(p[3])}`; }
+        if(k<1) anim=requestAnimationFrame(paso); else anim=0; };
+      anim=requestAnimationFrame(paso);
+    }
     function dibujar(filtro){
-      trazos.clearLayers();
+      parar(); trazos.clearLayers();
       const [a0,a1]=/^\d{4}-\d{4}$/.test(filtro)?filtro.split("-").map(Number):[0,9999];
       const uno=HUR_DESTACADOS.includes(filtro)?filtro:null;
       const sel=ts.filter(t=>uno?`${t.nombreVer.split(" / ")[0]} ${t.anio}`===uno:filtro==="huracanes"?t.region>=1:t.anio>=a0&&t.anio<=a1);
       const grueso=uno||sel.length<25?3:1.6, op=uno||sel.length<25?.95:.55;
-      sel.forEach(t=>{ for(let i=1;i<t.puntos.length;i++){ const p=t.puntos[i-1], q=t.puntos[i]; if(Math.abs(q[1]-p[1])>20) continue;
-          L.polyline([[p[0],p[1]],[q[0],q[1]]],{renderer:lienzo,color:HUR_COLOR(p[3]),weight:grueso,opacity:op})
-            .bindPopup(`<b>${esc(t.nombreVer)} (${t.anio})</b><br>En la región: ${HUR_NOMBRE(t.region)}<br>Lo más fuerte de su vida: ${HUR_NOMBRE(t.cat_max)}${t.viento_max_kt?`, ${Math.round(t.viento_max_kt*1.852)} km/h`:""}<br>En este tramo (${esc(p[4].replace("T"," "))} UTC): ${HUR_NOMBRE(p[3])}${p[2]?`, ${Math.round(p[2]*1.852)} km/h`:""}<br><small>NOAA IBTrACS. Viento sostenido de 1 min de la agencia de EE. UU.</small>`).addTo(trazos); } });
-      if(uno&&sel.length) map.fitBounds(L.latLngBounds(sel.flatMap(t=>t.puntos.map(p=>[p[0],p[1]]))),{maxZoom:7,animate:!VIVO.reducido});
+      // Se encuadra el tramo cerca de Centroamérica, no toda la vida de la tormenta (algunas terminan cerca de Europa).
+      const cerca=p=>p[0]>=HUR_ENCUADRE.s&&p[0]<=HUR_ENCUADRE.n&&p[1]>=HUR_ENCUADRE.o&&p[1]<=HUR_ENCUADRE.e;
+      if(uno&&sel.length){ const pts=sel.flatMap(t=>t.puntos.filter(cerca).map(p=>[p[0],p[1]])); if(pts.length) map.fitBounds(L.latLngBounds(pts),{maxZoom:7,padding:[30,30],animate:!VIVO.reducido}); }
+      const todo=()=>sel.forEach(t=>{ for(let i=1;i<t.puntos.length;i++) tramo(t,i,grueso,op)?.addTo(trazos); });
+      if(VIVO.reducido) todo();
+      else if(uno&&sel.length) recorrer(sel[0]);
+      else { // varias: aparecen en orden de año, en HUR_APARICION_MS en total
+        const t0=performance.now(); let k=0;
+        const paso=ahora=>{ const hasta=Math.ceil(sel.length*Math.min(1,(ahora-t0)/HUR_APARICION_MS));
+          for(;k<hasta;k++){ const t=sel[k]; for(let i=1;i<t.puntos.length;i++) tramo(t,i,grueso,op)?.addTo(trazos); }
+          if(k<sel.length) anim=requestAnimationFrame(paso); else anim=0; };
+        anim=requestAnimationFrame(paso);
+      }
       const hur=sel.filter(t=>t.region>=1).length;
       setStatus(id,"ok",sel.length?`${sel.length} ciclón(es) en el mapa; ${hur} con fuerza de huracán dentro de la región.`:"Ningún ciclón con ese filtro.");
     }
     const ctl=controlHuracanes(dibujar);
     g.on("add",()=>{ ctl.addTo(map); dibujar("todos"); });
-    g.on("remove",()=>ctl.remove());
+    g.on("remove",()=>{ parar(); ctl.remove(); });
     return g;
   }},
  {id:"wind",group:"Riesgos",name:"Viento",kind:"Pronóstico",
@@ -823,6 +878,10 @@ const LAYERS=[
     eventos.forEach(e=>{ const [lon,lat]=e.geometry.coordinates, p=e.properties, c=GDACS_COLOR[p.alertlevel]||GDACS_COLOR.Green;
       L.marker([lat,lon],{icon:L.divIcon({className:"",iconSize:[44,44],html:`<div class="gdacs-icono" style="--v:${c};--t:${p.alertlevel==="Red"?"#fff":"#04060A"}">${esc(GDACS_TIPO[p.eventtype]?.[1]||"!")}</div>`}),title:`${GDACS_TIPO[p.eventtype]?.[0]||"Evento"}, alerta ${GDACS_NIVEL[p.alertlevel]||p.alertlevel}`})
         .bindPopup(`<b>${esc(GDACS_TIPO[p.eventtype]?.[0]||p.eventtype)}: alerta ${esc(GDACS_NIVEL[p.alertlevel]||p.alertlevel)}</b><br>${esc(p.name)}<br>Desde el ${esc(p.fromdate.slice(0,10))}${p.todate?` hasta el ${esc(p.todate.slice(0,10))}`:""}<br><a href="${esc(p.url?.report||"https://www.gdacs.org/")}" target="_blank" rel="noopener">Reporte de GDACS</a><br><small>Alerta automática de GDACS, no oficial del país.</small>`).addTo(g); });
+    // Cada alerta late con su color; más grande y más seguido cuanto más alto el nivel (vivo.js).
+    const PULSO={Green:["63,163,77",26,2.6,.5],Orange:["242,140,40",42,1.9,.8],Red:["215,38,61",58,1.3,1]};
+    let ondas=null; g.on("add",()=>{ ondas=VIVO.pulsos(map,eventos.map(e=>{ const [color,radio,periodo,brillo]=PULSO[e.properties.alertlevel]||PULSO.Green;
+      return {lat:e.geometry.coordinates[1],lon:e.geometry.coordinates[0],color,radio,periodo,brillo}; })); }); g.on("remove",()=>{ ondas?.quitar(); ondas=null; });
     const nar=eventos.filter(e=>e.properties.alertlevel!=="Green").length;
     setStatus(id,"ok",eventos.length?`${eventos.length} evento(s) que tocan la región${nar?`, ${nar} en naranja o rojo`:""}. Los de muchos países (como una sequía) se marcan en el punto que da GDACS, que puede caer fuera de la región.`:"GDACS no tiene eventos activos que toquen la región.");
     return g;
@@ -840,6 +899,8 @@ const LAYERS=[
       .bindPopup(`<b>${esc(v.n)}</b> (${esc(v.pais)})<br>${esc(v.tipo||"")}${v.alt?`, ${v.alt} m`:""}<br>Sin actividad en el último reporte semanal.`).addTo(g));
     sem.reportes.forEach(r=>L.marker([r.lat,r.lon],{icon:tri("#FF6B3D",24),title:`Volcán ${r.nombre}, con actividad`})
       .bindPopup(`<b>${esc(r.nombre)}</b> (${esc(r.pais)}): ${r.nueva?"actividad nueva":"actividad que continúa"}<br><small>Semana: ${esc(r.periodo)}</small><p style="margin:6px 0" lang="en">${esc(r.texto)}</p><small>Texto original en inglés del Smithsonian y el USGS. <a href="https://volcano.si.edu/volcano.cfm?vn=${r.id}" target="_blank" rel="noopener">Ficha del volcán</a></small>`,{maxWidth:320}).addTo(g));
+    // Humo que sube de los volcanes con actividad (vivo.js); el de actividad nueva, más denso y con más brillo.
+    let humo=null; g.on("add",()=>{ humo=VIVO.humo(map,sem.reportes.map(r=>({lat:r.lat,lon:r.lon,fuerte:r.nueva}))); }); g.on("remove",()=>{ humo?.quitar(); humo=null; });
     const dias=(Date.now()-Date.parse(sem.publicado))/864e5, fecha=new Date(Date.parse(sem.publicado)).toLocaleDateString("es-HN",{day:"numeric",month:"long"});
     const nombres=sem.reportes.map(r=>`${r.nombre} (${r.pais})`).join(", "), propios=sem.reportes.filter(r=>/Honduras|El Salvador/.test(r.pais)).length;
     setStatus(id,dias>VOLCANES_MAX_D?"warn":"ok",`${sem.reportes.length?`Reporte del ${fecha}: actividad en ${nombres}.`:`Reporte del ${fecha}: sin volcanes activos en la región.`}${propios?"":" Ninguno de Honduras o El Salvador."}${dias>VOLCANES_MAX_D?` El Smithsonian no ha publicado otro desde hace ${Math.round(dias)} días.`:""}`);
@@ -850,6 +911,30 @@ const LAYERS=[
   note:"Suelo saturado: más riesgo de deslizamiento con lluvia.",
   make:id=>gibs(id,"SMAP_L4_Analyzed_Root_Zone_Soil_Moisture","GoogleMapsCompatible_Level6",6,.7,"Humedad del suelo SMAP L4, último día disponible. Azul = más húmedo.")},
  // ---------- Mar
+ {id:"currents",group:"Mar",name:"Corrientes del mar",kind:"Pronóstico",
+  src:'<a href="https://open-meteo.com/en/docs/marine-weather-api">Open-Meteo Marine</a>, corriente de superficie en una cuadrícula de 0,5° copiada cada 6 h',lic:"CC BY 4.0; API gratuita solo para uso no comercial",lim:"Corriente de superficie del modelo en mar abierto, cada 0,5° (unos 55 km). Las partículas van mucho más rápido que el agua real (décimas de metro por segundo) para que se vea el rumbo. No sirve para navegar.",
+  note:"Partículas que siguen hacia dónde va el agua del mar en la superficie.",
+  legend:{dyn:()=>steps([["rgba(80,200,190,.6)","Menos de 0,1 m/s"],["rgb(90,225,205)","0,1–0,25"],["rgb(170,255,235)","Más de 0,25"]])+`<small>Velocidad de la corriente; las partículas van exageradas para que se vea el rumbo.</small>`},
+  async make(id){
+    const d=await fetchJSON("data/olas.json",{cache:"no-cache"});
+    const n=d?.columnas*d?.filas;
+    if(!Array.isArray(d?.corriente_u)||d.corriente_u.length!==n) throw new Error("la copia todavía no trae corrientes; se suman en la próxima actualización");
+    const g=L.layerGroup(), vel=d.corriente_u.map((u,i)=>u==null?null:Math.hypot(u,d.corriente_v[i])).filter(x=>x!=null);
+    if(VIVO.reducido){
+      for(let f=0;f<d.filas;f+=2) for(let c=0;c<d.columnas;c+=2){ const i=f*d.columnas+c; if(d.corriente_u[i]==null) continue;
+        const deg=Math.atan2(d.corriente_u[i],d.corriente_v[i])*180/Math.PI;
+        L.marker([d.norte-f*d.paso,d.oeste+c*d.paso],{icon:L.divIcon({className:"",iconSize:[18,18],html:`<span class="flecha-viento" style="transform:rotate(${deg.toFixed(0)}deg)">↑</span>`}),keyboard:false,interactive:false}).addTo(g); }
+    } else { let sis=null; g.on("add",()=>{ sis=VIVO.corrientes(map,d); }); g.on("remove",()=>{ sis?.quitar(); sis=null; }); }
+    setStatus(id,"ok",`Corriente más rápida: ${Math.max(...vel).toLocaleString("es",{maximumFractionDigits:2})} m/s (modelo, ${esc(fmtDate(new Date(d.hora_utc+"Z")))}).`);
+    return g;
+  }},
+ {id:"dust",group:"Aire y calor",name:"Polvo del Sahara (en vivo)",kind:"Medido",
+  src:'NOAA GOES-Este ABI (producto RGB de polvo) vía <a href="https://earthdata.nasa.gov/gibs">NASA GIBS</a>',lic:"Datos abiertos de NOAA y NASA",lim:"Imagen de colores falsos cada 10 min, con ~1 h de retraso: el polvo sale en rosa o magenta, las nubes altas en rojo oscuro. De noche el contraste baja. Es una imagen para interpretar, no una medida.",
+  note:"Las últimas ~3 horas en bucle: las nubes de polvo del Sahara cruzan el Atlántico en rosa.",
+  legend:{html:`<small>Rosa o magenta: polvo. Rojo oscuro: nubes altas. Azul: aire limpio de día.</small>`},
+  make:id=>bucleGIBS(id,{capa:"GOES-East_ABI_Dust",matriz:"GoogleMapsCompatible_Level7",cuadros:9,pasoMin:20,huecoMin:10,zoomMax:6,opacidad:.7,panel:"nubes",
+    atrib:"Polvo: NOAA GOES-Este vía "+GIBS_ATTR,quien:"Imágenes de polvo del GOES-Este",retraso:"NASA las publica con cerca de 1 h de retraso.",
+    pausar:"Pausar el polvo",animarTxt:"Animar las últimas 3 horas"})},
  {id:"sst",group:"Mar",name:"Temperatura del mar",kind:"Medido",
   src:'GHRSST MUR (NASA JPL) vía <a href="https://earthdata.nasa.gov/gibs">GIBS</a>',lic:"Datos abiertos de NASA",lim:"Análisis diario a ~1 km con 1–2 días de retraso.",
   note:"Mar más cálido alimenta tormentas y estresa corales.",
@@ -931,26 +1016,42 @@ const LAYERS=[
   src:'NASA LIS (Lightning Imaging Sensor) en el satélite TRMM, climatología de alta resolución, vía <a href="https://earthdata.nasa.gov/gibs">GIBS</a>',lic:"Datos abiertos de NASA (citar Albrecht et al. 2016)",lim:"Promedio de destellos por km² al año entre 1998 y 2013, celda ~0,1°. Muestra dónde los rayos son frecuentes, NO rayos de hoy: no hay una fuente gratuita y abierta de rayos en vivo para esta región.",
   note:"Destellos por km² al año: dónde las tormentas eléctricas son más frecuentes.",
   legend:{img:"https://gibs.earthdata.nasa.gov/legends/LIS_Very_High_Resolution_Lightning_Full_Climatology_LIS_Mean_Flash_Rate_H.svg"},
-  make:id=>gibs(id,"LIS_Very_High_Resolution_Lightning_Full_Climatology_LIS_Mean_Flash_Rate","GoogleMapsCompatible_Level6",6,.65,"Promedio de rayos 1998–2013 (histórico). No son rayos de hoy.")},
+  async make(id){
+    const capaLIS="LIS_Very_High_Resolution_Lightning_Full_Climatology_LIS_Mean_Flash_Rate";
+    const mapa=gibs(id,capaLIS,"GoogleMapsCompatible_Level6",6,.8,"Promedio de rayos 1998–2013 (histórico). Los destellos caen más seguido donde más rayos hubo; no son rayos de hoy.");
+    mapa.options.pane="imagenes";   // mezcla «screen»: las celdas oscuras de la imagen se vuelven transparentes
+    const g=L.layerGroup().addLayer(mapa);
+    // Destellos ilustrativos (vivo.js): se reparten según el promedio de destellos leído de la misma imagen.
+    if(!VIVO.reducido) try{
+      const capa={z:6,url:(z,y,x)=>`${GIBS}${capaLIS}/default/default/GoogleMapsCompatible_Level6/${z}/${y}/${x}.png`,
+        paleta:await MUESTRAS.paletaGIBS(`https://gibs.earthdata.nasa.gov/colormaps/v1.3/${capaLIS}.xml`)};
+      const puntos=[];
+      for(let la=BBOX.s;la<=BBOX.n;la+=RAYOS_PASO_GRADOS) for(let lo=BBOX.w;lo<=BBOX.e;lo+=RAYOS_PASO_GRADOS) puntos.push([la,lo]);
+      const valores=await Promise.all(puntos.map(([la,lo])=>MUESTRAS.claseEn(capa,la,lo)));
+      const pesos=puntos.map(([lat,lon],i)=>({lat,lon,peso:(valores[i]||0)**1.5})).filter(p=>p.peso>0);
+      let fx=null; g.on("add",()=>{ fx=VIVO.rayos(map,pesos); }); g.on("remove",()=>{ fx?.quitar(); fx=null; });
+    }catch{ /* sin destellos: queda el mapa */ }
+    return g;
+  }},
  {id:"coral",group:"Mar",name:"Estrés térmico en corales",kind:"Medido",
   src:'<a href="https://coralreefwatch.noaa.gov/">NOAA Coral Reef Watch</a> 5 km (BAA, máximo de 7 días) vía ERDDAP de PacIOOS',lic:"Uso sin restricción citando a NOAA Coral Reef Watch",lim:"Celda de 5 km: indica estrés de calor en el agua, no confirma blanqueamiento en un arrecife concreto. Se muestra solo en la región de Honduras y El Salvador.",
   note:"Nivel de alerta por calor del agua para los corales.",
   legend:{html:`<div class="lg-steps">${[["#E500E5","Sin estrés"],["#0066FF","Vigilancia"],["#00FF00","Aviso"],["#FFC100","Alerta 1"],["#E50000","Alerta 2"]].map(([c,t])=>`<span><i style="background:${c}"></i>${t}</span>`).join("")}</div>`},
   async make(id){
     const P="https://pae-paha.pacioos.hawaii.edu/erddap/griddap/dhw_5km", g=L.layerGroup();
-    // El servidor solo entrega imágenes en lat/lon; se piden 3 franjas de 2° para que el error al
-    // ponerlas sobre el mapa Mercator quede por debajo de 0,3 km (la celda del dato es de 5 km).
-    // Las imágenes recién se piden cuando la capa entra al mapa, así que el estado se resuelve con sus eventos.
+    // El servidor solo entrega imágenes en lat/lon: 3 franjas de 2° para que el error al ponerlas sobre el mapa
+    // Mercator quede por debajo de 0,3 km (la celda del dato es de 5 km). Primero la copia del sitio
+    // (actualizar_datos.py coral): el certificado de PacIOOS no lo aceptan todos los navegadores.
+    let copia=null; try{ copia=await fetchJSON("data/coral.json",{cache:"no-cache"}); }catch{}
     const W=-92, E=-82, bandas=[[12,14],[14,16],[16,18]]; let ok=0, bad=0, fecha="";
+    const url=(s,n)=>copia?`data/coral_${s}.png`:`${P}.transparentPng?CRW_BAA_7D_MAX%5B(last)%5D%5B(${n}):(${s})%5D%5B(${W}):(${E})%5D&.colorBar=Rainbow%7CD%7CLinear%7C-0.5%7C4.5%7C5`;
     const fin=()=>{ if(ok+bad<bandas.length) return;
       if(!ok) return setStatus(id,"err","Coral Reef Watch no devolvió la imagen. Prueba más tarde.");
       setStatus(id,"ok",`Máximo de los últimos 7 días.${fecha}${bad?` ${bad} de 3 franjas no llegaron.`:""}`); };
-    bandas.forEach(([s,n])=>{
-      const q=`CRW_BAA_7D_MAX%5B(last)%5D%5B(${n}):(${s})%5D%5B(${W}):(${E})%5D&.colorBar=Rainbow%7CD%7CLinear%7C-0.5%7C4.5%7C5`;
-      L.imageOverlay(`${P}.transparentPng?${q}`,[[s-.025,W-.025],[n+.025,E+.025]],{opacity:.85,pane:"raster",attribution:"NOAA Coral Reef Watch",alt:"Estrés térmico en corales"})
-        .on("load",()=>{ok++;fin();}).on("error",()=>{bad++;fin();}).addTo(g);
-    });
-    try{ const d=await fetchJSON(`${P}.json?CRW_BAA_7D_MAX%5B(last)%5D%5B(16.3)%5D%5B(-86.5)%5D`,{timeout:15000}); const r=d.table.rows[0];
+    bandas.forEach(([s,n])=>L.imageOverlay(url(s,n),[[s-.025,W-.025],[n+.025,E+.025]],{opacity:.85,pane:"raster",className:"entra-suave",attribution:"NOAA Coral Reef Watch",alt:"Estrés térmico en corales"})
+      .on("load",()=>{ok++;fin();}).on("error",()=>{bad++;fin();}).addTo(g));
+    if(copia){ fecha=` Dato del ${copia.fecha}.${copia.roatan?` Cerca de Roatán: ${copia.roatan}.`:""}`; }
+    else try{ const d=await fetchJSON(`${P}.json?CRW_BAA_7D_MAX%5B(last)%5D%5B(16.3)%5D%5B(-86.5)%5D`,{timeout:15000}); const r=d.table.rows[0];
       const niv=["sin estrés","vigilancia","aviso","alerta 1","alerta 2"][r[3]]; fecha=` Dato del ${String(r[0]).slice(0,10)}.${niv?` Cerca de Roatán: ${niv}.`:""}`; }catch{}
     fin();
     return g;
@@ -1001,7 +1102,6 @@ const CATALOGO=[
  ["lstday","Aire y calor","Calor del suelo de día","Medido","MODIS_Terra_Land_Surface_Temp_Day","GoogleMapsCompatible_Level7",7,"ayer","MODIS Terra",NASA,"Temperatura de la superficie (techos, calles, campo) hacia las 10:30 a. m., ~1 km. No es la temperatura del aire que se siente; las nubes dejan huecos.","Qué tan caliente está el suelo de día: ciudades y campo seco arden más.","MODIS_Land_Surface_Temp"],
  ["lstnight","Aire y calor","Calor del suelo de noche","Medido","MODIS_Terra_Land_Surface_Temp_Night","GoogleMapsCompatible_Level7",7,"ayer","MODIS Terra",NASA,"Temperatura de la superficie hacia las 10:30 p. m., ~1 km. Las ciudades que no se enfrían de noche son islas de calor.","Dónde el suelo no se enfría de noche.","MODIS_Land_Surface_Temp"],
  ["aod","Aire y calor","Humo y polvo en el aire (espesor)","Medido","VIIRS_NOAA20_AOD_Deep_Blue_Land_Ocean","GoogleMapsCompatible_Level6",6,"ayer","NOAA-20 VIIRS Deep Blue",NASA,"Cuánta luz tapan las partículas en toda la columna de aire, ~6 km, una pasada al día. No es lo que se respira a nivel del suelo; para eso, «Calidad del aire».","Humo de quemas y polvo del Sahara vistos desde arriba.","MODIS_VIIRS_AOD"],
- ["dust","Aire y calor","Polvo del Sahara (en vivo)","Medido","GOES-East_ABI_Dust","GoogleMapsCompatible_Level7",6,"ultima","NOAA GOES-Este ABI (producto RGB de polvo)","Datos abiertos de NOAA y NASA","Imagen de colores falsos cada 10 min, con ~1 h de retraso: el polvo sale en rosa o magenta, las nubes altas en rojo oscuro. De noche el contraste baja. Es una imagen para interpretar, no una medida.","Las nubes de polvo del Sahara que cruzan el Atlántico, en rosa.",null,true],
  ["no2","Aire y calor","Contaminación de tráfico e industria (NO₂)","Medido","TROPOMI_L2_Nitrogen_Dioxide_Tropospheric_Column","GoogleMapsCompatible_Level6",6,"ultima","TROPOMI en Sentinel-5P (ESA/Copernicus)","Datos abiertos de Copernicus vía NASA","Dióxido de nitrógeno en la columna de aire, una pasada al día a ~5 km; las nubes dejan huecos. Señala ciudades, carreteras y quemas; no es la concentración que se respira en la calle.","Gas de motores, industria y quemas sobre las ciudades.","OMI_Nitrogen_Dioxide_Tropo_Column"],
  ["cloudtop","Aire y calor","Tormentas altas (temperatura de nubes)","Medido","MODIS_Terra_Cloud_Top_Temp_Day","GoogleMapsCompatible_Level6",6,"ayer","MODIS Terra",NASA,"Temperatura del tope de las nubes en la pasada de la mañana, ~5 km. Muy fría = nube muy alta, típica de tormentas fuertes. Es una foto de un momento.","Nubes muy altas y frías: donde había tormentas fuertes.","MODIS_Cloud_Top_Temp"],
  ["rh","Aire y calor","Humedad del aire (satélite)","Medido","AIRS_L3_Surface_Relative_Humidity_Daily_Day","GoogleMapsCompatible_Level6",6,"ultima","AIRS en Aqua",NASA,"Humedad relativa cerca del suelo, celdas de ~100 km, con una semana de retraso. Grueso: sirve para ver la región, no un pueblo.","Qué tan húmedo estuvo el aire en la región.","AIRS_Surface_Relative_Humidity_Daily_Day"],
@@ -1015,9 +1115,11 @@ const CATALOGO=[
  ["urbexp","Gente y territorio","Hacia dónde crecen las ciudades (2030)","Proyección","Probabilities_of_Urban_Expansion_2000-2030","GoogleMapsCompatible_Level7",7,null,"SEDAC Global Grid of Probabilities of Urban Expansion to 2030",SEDAC,"Probabilidad de que cada celda se vuelva urbana entre 2000 y 2030, según un modelo. Es una proyección, no un plan de ordenamiento.","Probabilidad de que el campo se vuelva ciudad para 2030.","Probabilities_of_Urban_Expansion_2000-2030"],
  ["crops","Gente y territorio","Tierras de cultivo (2000)","Medido","Agricultural_Lands_Croplands_2000","GoogleMapsCompatible_Level7",7,null,"SEDAC Global Agricultural Lands 2000",SEDAC,"Porcentaje de cada celda (~10 km) con cultivos en el año 2000, de imágenes de satélite y censos agrícolas.","Qué parte de la tierra se cultivaba en 2000.","Agricultural_Lands_Croplands_2000"],
 ];
+// Las diarias que se ven con huecos se rellenan con los días anteriores; la de nubes no (el dato es la nube del día).
+const CATALOGO_RELLENO=new Set(["chl","lstday","lstnight","aod","no2"]);
 CATALOGO.forEach(([id,group,name,kind,capa,matriz,z,dia,atrib,lic,lim,note,leg,hora])=>LAYERS.push({id,group,name,kind,
   src:`${atrib} vía <a href="https://earthdata.nasa.gov/gibs">NASA GIBS</a>`,lic,lim,note,legend:leg?LEG(leg):{html:`<small>${esc(note)}</small>`},
-  make:id=>gibsCatalogo(id,{capa,matriz,z,dia,atrib,hora,ok:`${name}.`})}));
+  make:id=>gibsCatalogo(id,{capa,matriz,z,dia,atrib,hora,relleno:CATALOGO_RELLENO.has(id),ok:`${name}.`})}));
 const REG=Object.fromEntries(LAYERS.map(l=>[l.id,{...l,state:"off",layer:null}]));
 
 // ================= Overpass (hospitales y escuelas) =================

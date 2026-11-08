@@ -344,19 +344,28 @@
     };
   }
 
-  // ---------- Viento: partículas que siguen la cuadrícula de Open-Meteo (u, v en m/s)
-  const MAX_VIENTO = 1500, PX_POR_MS = 7, AREA_POR_PARTICULA = 650;
-  function viento(map, d) {
+  // ---------- Flujo: partículas que siguen un campo de vectores de la cuadrícula de Open-Meteo (u, v en m/s).
+  // Lo usan el viento y las corrientes del mar. c: { u, v, pxPorMs, area, max, cortes: [a, b], colores: [3], ancho,
+  // soloConDato } — con soloConDato las partículas nacen solo donde hay dato (el mar), como las olas.
+  function flujo(map, d, c) {
     if (RM) return { quitar() {} };
     montar(map);
-    const muestra = interpolador(d, [d.u, d.v]);
+    const muestra = interpolador(d, [c.u, c.v]);
     let parts = [], rej = null;
-    const nacer = (p, v) => { p.x = azar(v.x0, v.x1); p.y = azar(v.y0, v.y1); p.edad = 0; p.max = azar(1.5, 4); return p; };
+    const nacer = (p, v) => {
+      for (let intento = 0; intento < (c.soloConDato ? 6 : 1); intento++) {
+        p.x = azar(v.x0, v.x1); p.y = azar(v.y0, v.y1);
+        if (!c.soloConDato || !rej || leerRejilla(rej, p.x, p.y)) break;
+      }
+      p.edad = 0; p.max = azar(1.5, 4); return p;
+    };
     const sis = {
       proyectar() { parts = []; },
       repoblar() {
-        const v = vista(), n = Math.min(MAX_VIENTO, ((v.x1 - v.x0) * (v.y1 - v.y0)) / AREA_POR_PARTICULA) * calidad;
+        const v = vista();
         rej = hacerRejilla(map, v, muestra, 2);
+        const conDato = c.soloConDato ? rej.capas[0].reduce((s, x) => s + (Number.isNaN(x) ? 0 : 1), 0) / rej.capas[0].length : 1;
+        const n = Math.min(c.max, (conDato * (v.x1 - v.x0) * (v.y1 - v.y0)) / c.area) * calidad;
         parts = Array.from({ length: Math.round(n) }, () => { const p = nacer({}, v); p.edad = azar(0, p.max); return p; });
       },
       paso(dt, v) {
@@ -365,19 +374,27 @@
           p.edad += dt;
           const w = p.edad < p.max && leerRejilla(rej, p.x, p.y);
           if (!w || !dentro(p, v)) { nacer(p, v); continue; }
-          const x = p.x + w[0] * PX_POR_MS * dt, y = p.y - w[1] * PX_POR_MS * dt, vel = Math.hypot(w[0], w[1]);
-          const ruta = rutas[vel < 3 ? 0 : vel < 7 ? 1 : 2];
+          const x = p.x + w[0] * c.pxPorMs * dt, y = p.y - w[1] * c.pxPorMs * dt, vel = Math.hypot(w[0], w[1]);
+          const ruta = rutas[vel < c.cortes[0] ? 0 : vel < c.cortes[1] ? 1 : 2];
           ruta.moveTo(p.x, p.y); ruta.lineTo(x, y);
           p.x = x; p.y = y;
         }
-        ctx.lineCap = "round"; ctx.lineWidth = 1.1;
-        ["rgba(220,230,245,.28)", "rgba(220,235,255,.5)", "rgba(170,230,255,.85)"].forEach((c, i) => { ctx.strokeStyle = c; ctx.stroke(rutas[i]); });
+        ctx.lineCap = "round"; ctx.lineWidth = c.ancho;
+        c.colores.forEach((col, i) => { ctx.strokeStyle = col; ctx.stroke(rutas[i]); });
       },
       quitar() { sacar(sis); },
     };
     sumar(sis);
     return sis;
   }
+  const MAX_VIENTO = 1500, PX_POR_MS = 7, AREA_POR_PARTICULA = 650;
+  const viento = (map, d) => flujo(map, d, { u: d.u, v: d.v, pxPorMs: PX_POR_MS, area: AREA_POR_PARTICULA, max: MAX_VIENTO, cortes: [3, 7], ancho: 1.1,
+    colores: ["rgba(220,230,245,.28)", "rgba(220,235,255,.5)", "rgba(170,230,255,.85)"] });
+  // Corrientes del mar: van mucho más lento que el viento (décimas de m/s), así que se exagera la velocidad.
+  const PX_POR_MS_CORRIENTE = 170, AREA_POR_CORRIENTE = 800, MAX_CORRIENTE = 1000;
+  const corrientes = (map, d) => flujo(map, d, { u: d.corriente_u, v: d.corriente_v, pxPorMs: PX_POR_MS_CORRIENTE, area: AREA_POR_CORRIENTE,
+    max: MAX_CORRIENTE, cortes: [0.1, 0.25], ancho: 1.6, soloConDato: true,
+    colores: ["rgba(80,200,190,.3)", "rgba(90,225,205,.55)", "rgba(170,255,235,.85)"] });
 
   // ---------- Oleaje: frentes de ola (arcos) que avanzan en la dirección de las olas
   // d.u, d.v: vector unitario hacia donde van; d.altura en m; d.periodo en s. null en tierra.
@@ -430,35 +447,111 @@
     return sis;
   }
 
-  // ---------- Sismos: ondas que salen del epicentro de cada sismo reciente
-  // lista: [{ lat, lon, mag, horas }] (horas desde el sismo). Más grande la onda con más magnitud;
-  // más viva y más seguida cuanto más reciente. Los de más de SISMO_VIVO_H horas no laten.
-  const SISMO_VIVO_H = 168, SISMO_ONDAS = 2;
-  const COLOR_SISMO = (m) => (m >= 5 ? "255,77,77" : m >= 4 ? "255,138,69" : "245,208,107");
-  function sismos(map, lista) {
+  // ---------- Pulsos: ondas que salen de un punto. lista: [{ lat, lon, color: "r,g,b", radio, periodo, brillo }].
+  const PULSO_ONDAS = 2;
+  function pulsos(map, lista) {
     if (RM) return { quitar() {} };
     montar(map);
-    const vivos = lista.filter((s) => s.horas < SISMO_VIVO_H).map((s) => ({
-      ...s,
-      // Último día: cada 1,6 s y fuerte; última semana: cada 3,2 s y tenue.
-      periodo: s.horas < 24 ? 1.6 : s.horas < 72 ? 2.4 : 3.2,
-      brillo: s.horas < 24 ? 0.9 : s.horas < 72 ? 0.6 : 0.35,
-      fase: Math.random(),
-    }));
+    const ps = lista.map((p) => ({ ...p, fase: Math.random() }));
     let t = 0;
     const sis = {
-      proyectar() { vivos.forEach((s) => { s.p = map.latLngToLayerPoint([s.lat, s.lon]); }); },
+      proyectar() { ps.forEach((p) => { p.p = map.latLngToLayerPoint([p.lat, p.lon]); }); },
       paso(dt, v) {
         t += dt;
         ctx.lineWidth = 1.6;
-        for (const s of vivos) {
-          if (!dentro(s.p, v)) continue;
-          const radio = 10 + s.mag * 7;
-          for (let k = 0; k < SISMO_ONDAS; k++) {
-            const f = (t / s.periodo + s.fase + k / SISMO_ONDAS) % 1;
-            ctx.strokeStyle = `rgba(${COLOR_SISMO(s.mag)},${(s.brillo * (1 - f) * 0.5).toFixed(3)})`;
-            ctx.beginPath(); ctx.arc(s.p.x, s.p.y, 4 + radio * f, 0, 6.283); ctx.stroke();
+        for (const p of ps) {
+          if (!dentro(p.p, v)) continue;
+          for (let k = 0; k < PULSO_ONDAS; k++) {
+            const f = (t / p.periodo + p.fase + k / PULSO_ONDAS) % 1;
+            ctx.strokeStyle = `rgba(${p.color},${(p.brillo * (1 - f) * 0.5).toFixed(3)})`;
+            ctx.beginPath(); ctx.arc(p.p.x, p.p.y, 4 + p.radio * f, 0, 6.283); ctx.stroke();
           }
+        }
+      },
+      quitar() { sacar(sis); },
+    };
+    sumar(sis);
+    return sis;
+  }
+  // Sismos de la última semana: onda más grande con más magnitud; más viva y seguida cuanto más reciente.
+  const SISMO_VIVO_H = 168;
+  const COLOR_SISMO = (m) => (m >= 5 ? "255,77,77" : m >= 4 ? "255,138,69" : "245,208,107");
+  const sismos = (map, lista) => pulsos(map, lista.filter((s) => s.horas < SISMO_VIVO_H).map((s) => ({
+    lat: s.lat, lon: s.lon, color: COLOR_SISMO(s.mag), radio: 10 + s.mag * 7,
+    periodo: s.horas < 24 ? 1.6 : s.horas < 72 ? 2.4 : 3.2, brillo: s.horas < 24 ? 0.9 : s.horas < 72 ? 0.6 : 0.35 })));
+
+  // ---------- Humo de volcanes: partículas que suben del cráter, se abren y se apagan; un resplandor late abajo.
+  // puntos: [{ lat, lon, fuerte }] (fuerte = actividad nueva: más humo y resplandor más vivo).
+  const HUMO_POR_S = 7, HUMO_VIDA_S = 3.2, HUMO_SUBE_PX = 26, HUMO_DERIVA_PX = 9;
+  function humo(map, puntos) {
+    if (RM) return { quitar() {} };
+    montar(map);
+    let ps = [], t = 0;
+    const granos = [];
+    const sis = {
+      proyectar() { ps = puntos.map((p) => ({ ...p, p: map.latLngToLayerPoint([p.lat, p.lon]) })); granos.length = 0; },
+      paso(dt, v) {
+        t += dt;
+        for (const p of ps) {
+          if (!dentro(p.p, v)) continue;
+          let n = HUMO_POR_S * (p.fuerte ? 1.6 : 1) * calidad * dt;
+          while (n > 0) { if (Math.random() < n) granos.push({ x: p.p.x + azar(-2, 2), y: p.p.y - 6, edad: 0, r: azar(1.5, 3) }); n -= 1; }
+          // Resplandor del cráter
+          const brillo = (p.fuerte ? 0.55 : 0.3) * (0.7 + 0.3 * Math.sin(t * 3 + p.p.x));
+          const g = ctx.createRadialGradient(p.p.x, p.p.y - 6, 0, p.p.x, p.p.y - 6, 10);
+          g.addColorStop(0, `rgba(255,140,60,${brillo.toFixed(3)})`); g.addColorStop(1, "rgba(255,140,60,0)");
+          ctx.fillStyle = g; ctx.beginPath(); ctx.arc(p.p.x, p.p.y - 6, 10, 0, 6.283); ctx.fill();
+        }
+        const ruta = new Path2D();
+        for (let i = granos.length - 1; i >= 0; i--) {
+          const q = granos[i]; q.edad += dt;
+          if (q.edad > HUMO_VIDA_S) { granos.splice(i, 1); continue; }
+          const k = q.edad / HUMO_VIDA_S;
+          q.y -= HUMO_SUBE_PX * dt * (1 - k * 0.6); q.x += HUMO_DERIVA_PX * dt * k;
+          const r = q.r + k * 5;
+          ruta.moveTo(q.x + r, q.y); ruta.arc(q.x, q.y, r, 0, 6.283);
+        }
+        ctx.fillStyle = "rgba(200,205,215,.07)"; ctx.fill(ruta);
+      },
+      quitar() { sacar(sis); },
+    };
+    sumar(sis);
+    return sis;
+  }
+
+  // ---------- Rayos: destellos donde más caen (climatología). puntos: [{ lat, lon, peso }].
+  // Cada destello es un rayo quebrado y un brillo que se apagan en ~0,3 s; la estela del lienzo los suaviza.
+  const RAYOS_POR_S = 7, RAYO_VIDA_S = 0.28;
+  function rayos(map, puntos) {
+    if (RM) return { quitar() {} };
+    montar(map);
+    let ps = [], acum = [], total = 0;
+    const vivos = [];
+    const elegir = () => { const r = Math.random() * total; let a = 0, b = acum.length - 1; while (a < b) { const m = (a + b) >> 1; if (acum[m] < r) a = m + 1; else b = m; } return ps[a]; };
+    const sis = {
+      proyectar() {
+        ps = puntos.map((p) => ({ ...p, p: map.latLngToLayerPoint([p.lat, p.lon]) }));
+        total = 0; acum = ps.map((p) => (total += p.peso)); vivos.length = 0;
+      },
+      paso(dt, v) {
+        let n = RAYOS_POR_S * calidad * dt;
+        while (n > 0 && total) {
+          if (Math.random() < n) { const p = elegir(); if (dentro(p.p, v)) {
+            const x = p.p.x + azar(-8, 8), y = p.p.y + azar(-8, 8), quiebres = [[x, y - 22]];
+            for (let k = 1; k <= 4; k++) quiebres.push([x + azar(-5, 5), y - 22 + k * 7]);
+            vivos.push({ x, y, edad: 0, quiebres });
+          } }
+          n -= 1;
+        }
+        for (let i = vivos.length - 1; i >= 0; i--) {
+          const r = vivos[i]; r.edad += dt;
+          if (r.edad > RAYO_VIDA_S) { vivos.splice(i, 1); continue; }
+          const a = 1 - r.edad / RAYO_VIDA_S;
+          const g = ctx.createRadialGradient(r.x, r.y, 0, r.x, r.y, 18);
+          g.addColorStop(0, `rgba(210,220,255,${(0.45 * a).toFixed(3)})`); g.addColorStop(1, "rgba(210,220,255,0)");
+          ctx.fillStyle = g; ctx.beginPath(); ctx.arc(r.x, r.y, 18, 0, 6.283); ctx.fill();
+          ctx.strokeStyle = `rgba(240,245,255,${(0.9 * a).toFixed(3)})`; ctx.lineWidth = 1.4; ctx.beginPath();
+          r.quiebres.forEach(([qx, qy], k) => (k ? ctx.lineTo(qx, qy) : ctx.moveTo(qx, qy))); ctx.stroke();
         }
       },
       quitar() { sacar(sis); },
@@ -564,5 +657,5 @@
   }
 
   // calidad y costoMs: solo lectura, para comprobar el ajuste automático desde la consola.
-  window.VIVO = { agua, fuego, viento, olas, sismos, lluvia, entrada, reducido: RM, get calidad() { return calidad; }, get costoMs() { return costoMedio; } };
+  window.VIVO = { agua, fuego, viento, corrientes, olas, sismos, pulsos, humo, rayos, lluvia, entrada, reducido: RM, get calidad() { return calidad; }, get costoMs() { return costoMedio; } };
 })();

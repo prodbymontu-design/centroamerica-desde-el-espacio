@@ -188,6 +188,7 @@
     .resumen b{color:var(--sobre-noche);font-weight:700}
     .resumen small{grid-column:2;color:var(--sobre-noche-tenue)}
     .resumen .alto b{color:var(--sodio)}
+    @media (prefers-reduced-motion:no-preference){.resumen li{animation:sube .35s cubic-bezier(.2,.7,.3,1) both;animation-delay:calc(var(--i) * 70ms)}}
     body.proyector header.sitio{display:none}
     body.proyector .visor{height:100svh}
     .qr-vista{background:#fff;color:#04060A;padding:8px 8px 6px;border-radius:var(--r-sm);text-align:center;font:600 12px/1.3 var(--familia);box-shadow:0 0 0 1px #262D36}
@@ -1138,7 +1139,7 @@ ${filas.map((f, i) => `<tr><td class="n">${i + 1}</td><td>${esc(f.t)}</td><td${f
     const filas = await filasResumen();
     if ($("t-resumen").getAttribute("aria-pressed") !== "true") return;   // lo cerraron mientras cargaba
     if (filas.every((f) => f.v === "sin dato")) { panelResumen.classList.remove("on"); $("t-resumen").setAttribute("aria-pressed", "false"); panelResumen.innerHTML = ""; sinDatos("No llegó ningún dato. Vuelve a intentarlo en unos minutos."); return; }
-    panelResumen.innerHTML = `<ul class="resumen">${filas.map((f, i) => `<li${f.alto ? ' class="alto"' : ""}><button type="button" data-i="${i}"><span>${esc(f.t)}</span><b>${esc(f.v)}</b>${f.d ? `<small>${esc(f.d)}</small>` : ""}</button></li>`).join("")}</ul>
+    panelResumen.innerHTML = `<ul class="resumen">${filas.map((f, i) => `<li${f.alto ? ' class="alto"' : ""} style="--i:${i}"><button type="button" data-i="${i}"><span>${esc(f.t)}</span><b>${esc(f.v)}</b>${f.d ? `<small>${esc(f.d)}</small>` : ""}</button></li>`).join("")}</ul>
       <p style="margin:10px 0 0;color:var(--sobre-noche-tenue);max-width:62ch">En color, lo que pasa de un nivel de referencia del sitio (lluvia de ${LLUVIA_FUERTE_HOY_MM} mm en el día, viento de ${VIENTO_FUERTE_KMH} km/h, olas de ${num(OLA_ALTA_M, 1)} m, sismo de magnitud 5, ciclón cerca, un foco de 20 MW o una alerta GDACS naranja o roja). No son umbrales de alerta: esos los fijan COPECO y Protección Civil.</p>`;
     panelResumen.insertAdjacentHTML("beforeend", `<p style="margin:10px 0 0;display:flex;flex-wrap:wrap;gap:8px"><button type="button" class="btn" id="t-reporte">Abrir el reporte del día para imprimir o guardar en PDF</button><button type="button" class="btn" id="t-resumen-csv">Descargar en CSV</button></p>`);
     $("t-reporte").addEventListener("click", () => reporteDia(filas));

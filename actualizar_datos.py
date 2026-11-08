@@ -12,13 +12,15 @@ Guarda en `data/` lo que plataforma.html prefiere leer del propio sitio:
                                 su RSS no permite lectura desde el navegador.
   historial → data/historial.json  Una fila por día con el resumen de riesgos (sale de las demás copias
                                 y del USGS); se reemplaza la del mismo día y se guardan HISTORIAL_DIAS días.
+  coral → data/coral.json y data/coral_<sur>.png  Estrés térmico en corales (NOAA Coral Reef Watch vía PacIOOS):
+                                el certificado de ese servidor no lo aceptan todos los navegadores.
   gdacs → data/gdacs.json       Alertas de GDACS que tocan la región (su protección antibots corta
                                 algunas lecturas desde el navegador).
 
 Lo ejecuta la tarea de GitHub Actions (.github/workflows/actualizar-datos.yml), pero
 también funciona a mano, sin claves ni dependencias:
   python actualizar_datos.py          # ambas
-  python actualizar_datos.py nhc      # solo una (nhc, tle, visibles, focos, gdacs, volcanes o historial)
+  python actualizar_datos.py nhc      # solo una (nhc, tle, visibles, focos, gdacs, volcanes, historial o coral)
 
 Nunca escribe datos dudosos: si la respuesta no tiene la forma esperada, deja el
 archivo anterior como estaba y termina con error, para que la tarea lo muestre.
@@ -258,6 +260,37 @@ def volcanes() -> str:
     return f"{len(reportes)} volcán(es) en la región (reporte del {publicado}) → {ruta.name}"
 
 
+CORAL_ERDDAP = "https://pae-paha.pacioos.hawaii.edu/erddap/griddap/dhw_5km"
+CORAL_OESTE, CORAL_ESTE = -92, -82
+CORAL_BANDAS = [(12, 14), (14, 16), (16, 18)]   # franjas de 2°: el error al estirarlas en Mercator queda bajo 0,3 km
+CORAL_PUNTO = (16.3, -86.5)                      # arrecife cerca de Roatán
+CORAL_NIVELES = ["sin estrés", "vigilancia", "aviso", "alerta 1", "alerta 2"]
+
+
+def coral() -> str:
+    """Las tres franjas del nivel de alerta (máximo de 7 días) como PNG transparentes y el valor cerca de Roatán."""
+    import urllib.parse as up
+    valor = f"CRW_BAA_7D_MAX[(last)][({CORAL_PUNTO[0]})][({CORAL_PUNTO[1]})]"
+    fila = json.loads(bajar(f"{CORAL_ERDDAP}.json?{up.quote(valor)}"))["table"]["rows"][0]
+    imagenes = {}
+    for sur, norte in CORAL_BANDAS:
+        q = up.quote(f"CRW_BAA_7D_MAX[(last)][({norte}):({sur})][({CORAL_OESTE}):({CORAL_ESTE})]") + "&.colorBar=Rainbow%7CD%7CLinear%7C-0.5%7C4.5%7C5"
+        req = urllib.request.Request(f"{CORAL_ERDDAP}.transparentPng?{q}", headers=AGENTE)
+        with urllib.request.urlopen(req, timeout=60) as r:
+            png = r.read()
+        if not png.startswith(b"\x89PNG"):
+            raise DatoInvalido("Coral Reef Watch no devolvió una imagen PNG")
+        imagenes[sur] = png
+    for sur, png in imagenes.items():
+        (SALIDA / f"coral_{sur}.png").write_bytes(png)
+    nivel = fila[3]
+    salida = {"fuente": "NOAA Coral Reef Watch 5 km (BAA, máximo de 7 días) vía ERDDAP de PacIOOS", "copiado_utc": ahora_utc(),
+              "fecha": str(fila[0])[:10], "oeste": CORAL_OESTE, "este": CORAL_ESTE, "bandas": CORAL_BANDAS,
+              "roatan": CORAL_NIVELES[int(nivel)] if nivel is not None and 0 <= int(nivel) < len(CORAL_NIVELES) else None}
+    (SALIDA / "coral.json").write_text(json.dumps(salida, ensure_ascii=False), encoding="utf-8")
+    return f"dato del {salida['fecha']}, cerca de Roatán: {salida['roatan']} → coral.json y {len(imagenes)} franjas"
+
+
 HISTORIAL_DIAS = 400
 LLUVIA_FUERTE_MM = 50      # el mismo nivel de referencia que «Riesgos de hoy» en la plataforma
 CICLON_CERCA_KM = 1500
@@ -332,7 +365,7 @@ def historial(ahora: float | None = None, origen: pathlib.Path | None = None) ->
     return f"{hoy}: {len(dias)} día(s) en el historial → {ruta.name}"
 
 
-TAREAS = {"nhc": nhc, "tle": tle, "visibles": visibles, "focos": focos, "gdacs": gdacs, "volcanes": volcanes, "historial": historial}
+TAREAS = {"nhc": nhc, "tle": tle, "visibles": visibles, "focos": focos, "gdacs": gdacs, "volcanes": volcanes, "historial": historial, "coral": coral}
 
 
 def main() -> int:

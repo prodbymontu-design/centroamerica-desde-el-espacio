@@ -2,9 +2,10 @@
 Centroamérica desde el espacio: oleaje actual en el mar (Open-Meteo Marine)
 ==========================================================================
 
-Guarda en data/olas.json la altura, la dirección y el periodo de las olas en la misma
-cuadrícula de 0,5° que el viento. Lo usa la capa «Oleaje» de plataforma.html para dibujar
-frentes de ola que avanzan hacia la costa del Pacífico (Golfo de Fonseca) y del Caribe.
+Guarda en data/olas.json la altura, la dirección y el periodo de las olas, y la corriente marina
+de superficie, en la misma cuadrícula de 0,5° que el viento. Lo usan las capas «Oleaje» (frentes de
+ola) y «Corrientes del mar» (partículas que siguen la corriente) de plataforma.html. Las dos variables
+de corriente van en el mismo pedido: no suman consultas.
 
 Lo corre la tarea «Actualizar datos» cada 6 horas; también a mano:
   python actualizar_olas.py
@@ -24,12 +25,13 @@ import urllib.error
 from actualizar_viento import DATOS, NORTE, OESTE, PASO, PAUSA_S, POR_PEDIDO, cuadricula, pedir
 
 URL = "https://marine-api.open-meteo.com/v1/marine"
-VARIABLES = {"current": "wave_height,wave_direction,wave_period"}
+VARIABLES = {"current": "wave_height,wave_direction,wave_period,ocean_current_velocity,ocean_current_direction"}
+KMH_A_MS = 1 / 3.6
 
 
 def main() -> int:
     columnas, filas, puntos = cuadricula()
-    altura, u, v, periodo, hora = [], [], [], [], None
+    altura, u, v, periodo, cu, cv, hora = [], [], [], [], [], [], None
     try:
         for i in range(0, len(puntos), POR_PEDIDO):
             if i:
@@ -38,6 +40,14 @@ def main() -> int:
                 act = d["current"]
                 hora = hora or act["time"]
                 h, dire, per = act["wave_height"], act["wave_direction"], act["wave_period"]
+                # La corriente sí va hacia donde indica su dirección (convención oceanográfica); llega en km/h.
+                vel, cdir = act.get("ocean_current_velocity"), act.get("ocean_current_direction")
+                if vel is None or cdir is None:
+                    cu.append(None); cv.append(None)
+                else:
+                    crad = math.radians(cdir)
+                    cu.append(round(vel * KMH_A_MS * math.sin(crad), 3))
+                    cv.append(round(vel * KMH_A_MS * math.cos(crad), 3))
                 if h is None or dire is None:
                     altura.append(None); u.append(None); v.append(None); periodo.append(None)
                     continue
@@ -65,8 +75,9 @@ def main() -> int:
         "fuente": "Open-Meteo Marine (CC BY 4.0), oleaje medio del modelo de pronóstico",
         "copiado_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
         "hora_utc": hora, "oeste": OESTE, "norte": NORTE, "paso": PASO, "columnas": columnas, "filas": filas,
-        "campos": {"altura": "m", "u": "dirección hacia donde van (unitario)", "v": "ídem", "periodo": "s"},
-        "altura": altura, "u": u, "v": v, "periodo": periodo,
+        "campos": {"altura": "m", "u": "dirección hacia donde van (unitario)", "v": "ídem", "periodo": "s",
+                   "corriente_u": "m/s hacia el este", "corriente_v": "m/s hacia el norte"},
+        "altura": altura, "u": u, "v": v, "periodo": periodo, "corriente_u": cu, "corriente_v": cv,
     }, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     print(f"{len(mar)} celdas de mar de {len(altura)}, ola máxima {max(mar):.1f} m ({hora} UTC) → {ruta.name}")
     return 0

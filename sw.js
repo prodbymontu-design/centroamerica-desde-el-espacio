@@ -1,13 +1,13 @@
 // Centroamérica desde el espacio: funciona sin internet (service worker).
 // Con conexión, siempre pide a la red lo más nuevo y guarda una copia; sin conexión, sirve la copia.
 // No guarda mosaicos de mapas base de terceros (Esri no permite usarlos sin conexión).
-const VERSION = "cde-v14";
+const VERSION = "cde-v15";
 const PAGINAS = ["./", "en", "plataforma", "honduras", "el_salvador", "valle-sula", "municipios", "cielo", "atlas.css", "manifest.webmanifest", "img/icono-192.png", "herramientas.js", "vivo.js", "muestras.js", "plataforma-en", "herramientas.en.js", "muestras.en.js",
   "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css",
   "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js",
   "https://cdnjs.cloudflare.com/ajax/libs/satellite.js/5.0.0/satellite.min.js",
   "https://cdnjs.cloudflare.com/ajax/libs/leaflet.markercluster/1.5.3/leaflet.markercluster.js",
-  "data/focos.json", "data/viento.json", "data/olas.json", "data/nhc_current.json", "data/gdacs.json", "data/volcanes_semana.json", "data/historial.json", "data/lluvia_horas.json", "data/iss_tle.txt", "data/visual_tle.txt",
+  "data/focos.json", "data/viento.json", "data/olas.json", "data/nhc_current.json", "data/gdacs.json", "data/volcanes_semana.json", "data/historial.json", "data/lluvia_horas.json", "data/coral.json", "data/iss_tle.txt", "data/visual_tle.txt",
   "data/municipios.geojson", "data/municipios.json", "data/lluvia_municipios.json", "data/osm_schools.json", "data/osm_health.json"];
 // Lo que se baja al pulsar «Guardar para usar sin internet» (capas más pesadas).
 const CAPAS = ["data/inundacion_sula.json", "data/inundacion_sula.png", "data/casas_inundables.json", "data/fallas_volcanes.json",
