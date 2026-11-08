@@ -172,9 +172,10 @@ const dia=d=>new Date(d+"T12:00:00Z").toLocaleDateString("es",{weekday:"long",da
 const sinTilde=s=>s.normalize("NFD").replace(/[̀-ͯ]/g,"").toLowerCase();
 async function json(url){ const r=await fetch(url,{cache:"no-cache"}); if(!r.ok) throw new Error(`${url} respondió ${r.status}`); return r.json(); }
 
-const map=L.map("map",{zoomSnap:.5,minZoom:6,maxZoom:13}).setView([14.4,-87.6],7);
+const map=L.map("map",{zoomSnap:1,minZoom:6,maxZoom:13}).setView([14.4,-87.6],7);
 map.attributionControl.setPrefix(false);
-L.tileLayer(ESRI_BASE,{maxNativeZoom:16,attribution:"Mapa base: Esri"}).addTo(map);
+// detectRetina: en pantallas de alta densidad pide un nivel más (calles nítidas); los nombres no, o se verían diminutos.
+L.tileLayer(ESRI_BASE,{maxNativeZoom:16,detectRetina:true,attribution:"Mapa base: Esri"}).addTo(map);
 map.createPane("labels"); map.getPane("labels").style.zIndex=450; map.getPane("labels").style.pointerEvents="none";
 L.tileLayer(ESRI_NOMBRES,{pane:"labels",maxNativeZoom:16,attribution:"Nombres: Esri, HERE, Garmin, © OpenStreetMap"}).addTo(map);
 

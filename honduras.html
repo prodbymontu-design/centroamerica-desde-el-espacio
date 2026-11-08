@@ -207,7 +207,7 @@ function items(t){ if(DATA) return DATA[t==="cities"?"cities":t==="protected"?"p
 const rad=(it,y)=>it.radiance?it.radiance[y]??null:null;
 
 // ================= Mapa =================
-const map=L.map("map",{zoomSnap:0.25,worldCopyJump:false,minZoom:5,maxZoom:11}).setView(CFG.center,CFG.zoom);
+const map=L.map("map",{zoomSnap:1,worldCopyJump:false,minZoom:5,maxZoom:11}).setView(CFG.center,CFG.zoom);
 // Elegir un lugar: el mapa vuela y un anillo late una vez donde aterriza (DESIGN.md, anexo del mapa).
 { const conAnillo=(volar)=>function(destino,...resto){ const r=volar.call(this,destino,...resto);
     if(!matchMedia("(prefers-reduced-motion: reduce)").matches&&document.visibilityState==="visible") this.once("moveend",()=>{

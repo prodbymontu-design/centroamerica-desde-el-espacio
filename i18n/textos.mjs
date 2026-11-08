@@ -24,7 +24,7 @@ const NO_ES_TEXTO = /^(https?:|data:|#|\.|\[|[a-z-]+:[^ ]|<\/?[a-z]+[^>]*>$)|^[\
 
 // Texto: tiene tildes o palabras comunes del español, o es una frase (con espacio) o empieza con mayúscula.
 // Lo que parezca código (eventos «move zoom», claves) lo deja igual quien traduce; las pruebas lo confirman.
-const PALABRAS_DE_CODIGO = new Set(["move", "zoom", "resize", "zoomstart", "zoomend", "movestart", "moveend", "click", "load", "change", "input", "ol", "ul", "li", "button", "div", "span", "a", "svg", "path"]);
+const PALABRAS_DE_CODIGO = new Set(["move", "zoom", "resize", "zoomstart", "zoomend", "movestart", "moveend", "layeradd", "layerremove", "click", "load", "change", "input", "ol", "ul", "li", "button", "div", "span", "a", "svg", "path"]);
 const PARECE_CODIGO = (s) => /[{};=]|^[A-Z_]+$|^[\w-]+:[\w#.-]+/.test(s)
   || s.split(" ").every((w) => PALABRAS_DE_CODIGO.has(w) || /^[a-z]+(-[a-z]+)+$/.test(w));
 const esTraducible = (t) => {

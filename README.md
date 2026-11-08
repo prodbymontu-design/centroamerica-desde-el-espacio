@@ -376,6 +376,14 @@ Las demás páginas (municipios, países, cielo, Eta e Iota) siguen en español;
 
 **Capas nuevas.** «Corrientes del mar» (Open-Meteo Marine, en el mismo pedido que el oleaje: sin consultas extra) y «Polvo del Sahara» ahora en bucle de 3 h.
 
+## 37. Nitidez (7 nov 2026)
+
+- **Zoom entero** (`zoomSnap: 1`) en las cinco páginas con mapa: con zoom fraccionario los mosaicos, el mapa base y los nombres se escalaban (p. ej. al 71 % en 7,5) y se veían suaves. Las vistas del recorrido se redondearon.
+- **Pantallas de alta densidad:** el mapa base pide un nivel más (`detectRetina`); la capa de nombres no, o las letras quedarían a la mitad. Texto claro sobre oscuro con suavizado en escala de grises.
+- **Mapas de datos al acercar:** pasado su detalle máximo, sus píxeles se muestran nítidos (`image-rendering: pixelated`, clase `.pixeles`); las fotos (GeoColor, color real, luces) y el mapa base siguen suavizados.
+- **Nubes y polvo** a su nivel nativo 7 (~1 km), salvo con ahorro de datos.
+- **Lluvia de 48 h:** se pinta en un lienzo del tamaño de la pantalla (`LienzoLluvia`) en vez de estirar una imagen de 280 px: a 1× mientras anima o se arrastra la barra (30–50 ms por hora), y a la densidad del dispositivo un momento después de detenerse.
+
 ## Verificar antes de presentar
 
 - Las capas de NASA GIBS (`VIIRS_Black_Marble`, `VIIRS_CityLights_2012`, `VIIRS_SNPP_DayNightBand_ENCC`) y los IDs de Earth Engine pueden cambiar. Si una imagen no aparece, revisa el nombre de la capa en https://nasa-gibs.github.io/gibs-api-docs/

@@ -183,7 +183,7 @@ async function json(url){
   return r.json();
 }
 function baseMap(id,opts){
-  const m=L.map(id,{zoomSnap:.5,minZoom:6,maxZoom:12,...opts});
+  const m=L.map(id,{zoomSnap:1,minZoom:6,maxZoom:12,...opts});
   m.attributionControl.setPrefix(false);
   m.createPane("labels"); m.getPane("labels").style.zIndex=450; m.getPane("labels").style.pointerEvents="none";
   L.tileLayer(ESRI_NOMBRES,{pane:"labels",maxNativeZoom:16,attribution:ATRIB_ESRI}).addTo(m);

@@ -81,6 +81,8 @@ select{font:inherit;font-size:.875rem;background:transparent;color:var(--tinta);
 .ll48{flex-wrap:wrap;max-width:min(560px,calc(100vw - 90px))}
 .ll48-barra{display:flex;align-items:center;flex:1;min-width:140px}
 .ll48-barra input{width:100%;min-height:44px;accent-color:var(--sodio)}
+.pixeles img{image-rendering:pixelated}
+.lienzo-lluvia{position:absolute;left:0;top:0;pointer-events:none}
 /* Huracán que recorre su trayectoria: la espiral gira y la etiqueta dice fecha y fuerza */
 .ciclon{position:relative;width:44px;height:44px;--c:#F5E35A}
 .ciclon svg{width:44px;height:44px;fill:none;stroke:var(--c);stroke-width:3;stroke-linecap:round;filter:drop-shadow(0 0 4px rgba(0,0,0,.8));animation:gira 1.1s linear infinite}
@@ -309,8 +311,9 @@ async function fetchOwnFirst(local, remote, opts={}){
 }
 
 // ================= Mapa =================
+// Zoom entero (zoomSnap 1): con zoom fraccionario los mosaicos y los nombres se escalan y se ven borrosos.
 // padding 1: el dibujo vectorial cubre una pantalla extra por lado, así al alejar el zoom no se ven sus bordes.
-const map=L.map("map",{zoomSnap:0.5,minZoom:5,maxZoom:17,worldCopyJump:true,renderer:L.svg({padding:1})}).setView([14.3,-87.6],7);
+const map=L.map("map",{zoomSnap:1,minZoom:5,maxZoom:17,worldCopyJump:true,renderer:L.svg({padding:1})}).setView([14.3,-87.6],7);
 const RM=matchMedia("(prefers-reduced-motion: reduce)").matches;
 map.attributionControl.setPrefix(false);
 map.createPane("labels"); map.getPane("labels").style.zIndex=450; map.getPane("labels").style.pointerEvents="none";
@@ -322,6 +325,12 @@ let bordePaises=null;
   L.polygon([[[-89,-179],[-89,179],[89,179],[89,-179]],...rings],{stroke:false,fillColor:"#000",fillOpacity:0.45,interactive:false,pane:"mask"}).addTo(map);
   bordePaises=L.polyline(rings.map(h=>[...h,h[0]]),{color:"#7FA2E0",weight:1.5,opacity:0.9,interactive:false}).addTo(map);
 })();
+// Al acercar más allá de la resolución de un mapa de datos, sus píxeles se ven nítidos en vez de difuminados.
+// Las fotos (GeoColor, color real, luces de noche) y el mapa base siguen suavizados: ahí el difuminado se ve mejor.
+const NITIDO_EXCLUIR=/GeoColor|CorrectedReflectance|ArcGIS|eox\.at|Black_Marble|DayNightBand/;
+function nitidez(){ const z=map.getZoom(); map.eachLayer(l=>{ if(!(l instanceof L.TileLayer)||!l._container||NITIDO_EXCLUIR.test(l._url)) return;
+  l._container.classList.toggle("pixeles",z>(l.options.maxNativeZoom??l.options.maxZoom)); }); }
+map.on("zoomend layeradd",nitidez);
 // Entrada de cine (vivo.js): desde el espacio hasta la vista inicial, con la frontera trazándose.
 VIVO.entrada(map,[14.3,-87.6],7,[bordePaises]);
 
@@ -440,6 +449,8 @@ function controlRepaso(alPulsar){
 // Bucles de imágenes de GIBS (nubes del GOES-Este, lluvia IMERG). GIBS publica con retraso y a veces falta
 // un cuadro: se pregunta cuál es el último (cabecera layer-time-actual) y se comprueba cada uno antes de pedirlo.
 // Con «reducir movimiento» o ahorro de datos solo baja el último; los demás, si quien mira lo pide.
+// GOES llega hasta el nivel 7 (~1 km): se usa entero salvo con ahorro de datos (cada nivel cuadruplica los mosaicos).
+const ZOOM_GOES=navigator.connection?.saveData?6:7;
 const BUCLE_CUADRO_MS=600, BUCLE_PAUSA_MS=1400, BUCLE_ESPERA_MS=12000, BUCLE_MIN_LISTOS=4;
 const isoMin=ms=>new Date(ms).toISOString().replace(".000Z","Z");
 const gibsURL=(capa,matriz,t)=>`${GIBS}${capa}/default/${t}/${matriz}/{z}/{y}/{x}.png`;
@@ -498,19 +509,52 @@ async function bucleGIBS(id,c){
 // Lluvia hora por hora de las próximas 48 h (data/lluvia_horas.json, actualizar_lluvia_horaria.py). Cada hora se
 // pinta en un <canvas> interpolando entre los puntos de la cuadrícula y se pone como imagen sobre el mapa.
 // Los colores son escalones (no degradado), los mismos de «Lluvia de hoy», para que se lean como cantidades.
-const LL48_PX=14, LL48_CUADRO_MS=650, LL48_PAUSA_MS=1500, LL48_MAX_H=9;
+const LL48_NITIDO_MS=250, LL48_CUADRO_MS=650, LL48_PAUSA_MS=1500, LL48_MAX_H=9;
 const LL48_ESCALA=[[.5,[159,211,255,90]],[2,[79,163,255,140]],[5,[46,107,255,175]],[10,[184,77,255,200]],[25,[255,77,166,225]]];
 const LL48_ESCALA_TOTAL=[[5,[159,211,255,90]],[20,[79,163,255,140]],[50,[46,107,255,175]],[100,[184,77,255,200]],[200,[255,77,166,225]]];
-function pintarRejilla(d,vals,escala){
-  const W=(d.columnas-1)*LL48_PX, H=(d.filas-1)*LL48_PX, c=document.createElement("canvas"); c.width=W; c.height=H;
-  const g=c.getContext("2d"), img=g.createImageData(W,H), v=(f,k)=>vals[f*d.columnas+k]??0;
-  for(let y=0;y<H;y++){ const fy=y/LL48_PX, f=Math.min(d.filas-2,Math.floor(fy)), ty=fy-f;
-    for(let x=0;x<W;x++){ const fx=x/LL48_PX, k=Math.min(d.columnas-2,Math.floor(fx)), tx=fx-k;
-      const mm=(v(f,k)*(1-tx)+v(f,k+1)*tx)*(1-ty)+(v(f+1,k)*(1-tx)+v(f+1,k+1)*tx)*ty;
-      let col=null; for(const [m,c_] of escala) if(mm>=m) col=c_;
-      if(col){ const i=(y*W+x)*4; img.data[i]=col[0]; img.data[i+1]=col[1]; img.data[i+2]=col[2]; img.data[i+3]=col[3]; } } }
-  g.putImageData(img,0,0); return c.toDataURL();
-}
+// La lluvia se pinta en un lienzo del tamaño de la pantalla cada vez que cambia la hora o la vista: los bordes de cada
+// escalón quedan nítidos a cualquier zoom. Mientras anima se pinta a 1× (4 veces menos píxeles, fluido en celulares);
+// quieta, a la densidad del dispositivo (hasta 2×), un momento después de detenerse. Dos lienzos se alternan
+// con fundido (CSS .cuadro-bucle). Por píxel: interpolación bilineal entre los puntos de la cuadrícula.
+const LienzoLluvia=L.Layer.extend({
+  initialize(d){ this.d=d; this.vals=null; this.escala=null; this.activo=0; this.animando=false; this.reloj=0; },
+  onAdd(map){
+    this.lienzos=[0,1].map(()=>L.DomUtil.create("canvas","cuadro-bucle lienzo-lluvia",map.getPane("raster")));
+    this.lienzos[1].style.opacity=0;
+    map.on("moveend resize",this.repintar,this); map.on("zoomstart",this.ocultar,this);
+    this.repintar();
+  },
+  onRemove(map){ this.lienzos.forEach(c=>L.DomUtil.remove(c)); map.off("moveend resize",this.repintar,this); map.off("zoomstart",this.ocultar,this); },
+  poner(vals,escala){ this.vals=vals; this.escala=escala; if(!this._map) return;
+    // Siempre rápido (1×): al arrastrar la barra o al animar no se traba; quieta, se afina un momento después.
+    const sig=1-this.activo; this.pintar(this.lienzos[sig],false); this.lienzos[sig].style.opacity=1; this.lienzos[this.activo].style.opacity=0; this.activo=sig;
+    if(!this.animando) this.quieto(); },
+  // Al detenerse, se repinta a la densidad del dispositivo.
+  quieto(){ this.animando=false; clearTimeout(this.reloj); this.reloj=setTimeout(()=>this.repintar(),LL48_NITIDO_MS); },
+  ocultar(){ this.lienzos?.forEach(c=>{ c.style.transition="none"; c.style.opacity=0; }); },
+  repintar(){ if(!this._map||!this.vals) return; const c=this.lienzos[this.activo];
+    this.pintar(c,!this.animando); this.lienzos.forEach(x=>x.style.transition=""); c.style.opacity=1; this.lienzos[1-this.activo].style.opacity=0; },
+  pintar(c,nitido){
+    const map=this._map, d=this.d, tam=map.getSize(), dpr=nitido?Math.min(2,devicePixelRatio||1):1, W=Math.round(tam.x*dpr), H=Math.round(tam.y*dpr);
+    c.width=W; c.height=H; c.style.width=tam.x+"px"; c.style.height=tam.y+"px";
+    L.DomUtil.setPosition(c,map.containerPointToLayerPoint([0,0]));
+    // Por columna: celda y peso (la longitud es lineal en x). Por fila: celda y peso (Mercator: no lineal en y).
+    const kx=new Int16Array(W), tx=new Float32Array(W), C=d.columnas, F=d.filas;
+    for(let x=0;x<W;x++){ const xx=(map.containerPointToLatLng([x/dpr,0]).lng-d.oeste)/d.paso; kx[x]=xx<0||xx>C-1?-1:Math.min(C-2,xx|0); tx[x]=xx-kx[x]; }
+    // Valores sin huecos y colores como enteros de 32 bits (un solo acceso por píxel).
+    const v=Float32Array.from(this.vals,x=>x||0), esc=this.escala, umbral=esc.map(e=>e[0]);
+    const color=new Uint32Array(esc.length+1); esc.forEach(([,c_],e)=>{ color[e+1]=(c_[3]<<24|c_[2]<<16|c_[1]<<8|c_[0])>>>0; });
+    const g=c.getContext("2d"), img=g.createImageData(W,H), px=new Uint32Array(img.data.buffer);
+    for(let y=0;y<H;y++){ const yy=(d.norte-map.containerPointToLatLng([0,y/dpr]).lat)/d.paso; if(yy<0||yy>F-1) continue;
+      const f=Math.min(F-2,yy|0), ty=yy-f, fila=y*W, a0=f*C, a1=a0+C;
+      for(let x=0;x<W;x++){ const k=kx[x]; if(k<0) continue; const t=tx[x];
+        const arriba=v[a0+k]+(v[a0+k+1]-v[a0+k])*t, abajo=v[a1+k]+(v[a1+k+1]-v[a1+k])*t, mm=arriba+(abajo-arriba)*ty;
+        if(mm<umbral[0]) continue;
+        let e=1; while(e<umbral.length&&mm>=umbral[e]) e++;
+        px[fila+x]=color[e]; } }
+    g.putImageData(img,0,0);
+  },
+});
 function controlLluvia48(d,alCambiar){
   const c=L.control({position:"bottomleft"}); let caja;
   c.onAdd=()=>{ caja=L.DomUtil.create("div","repaso-ctl ll48"); L.DomEvent.disableClickPropagation(caja); L.DomEvent.disableScrollPropagation(caja);
@@ -678,18 +722,15 @@ const LAYERS=[
     const d=await fetchJSON("data/lluvia_horas.json",{cache:"no-cache"});
     if(!Array.isArray(d?.mm)||d.mm.length!==d.horas||d.mm.some(h=>h.length!==d.columnas*d.filas)) throw new Error("la copia de la lluvia por hora no tiene la forma esperada");
     const edadH=(Date.now()-Date.parse(d.copiado_utc))/36e5, inicio=Date.parse(d.inicio_utc+"Z");
-    const limites=[[d.norte-(d.filas-1)*d.paso,d.oeste],[d.norte,d.oeste+(d.columnas-1)*d.paso]];
-    const imgs={}, imagen=k=>imgs[k]??=pintarRejilla(d,k==="total"?d.mm[0].map((_,i)=>d.mm.reduce((s_,h)=>s_+(h[i]||0),0)):d.mm[k],k==="total"?LL48_ESCALA_TOTAL:LL48_ESCALA);
-    // Dos imágenes que se alternan con fundido (CSS .cuadro-bucle): la lluvia se desliza de una hora a la otra.
-    const g=L.layerGroup(), opts=o=>({pane:"raster",opacity:o,interactive:false,className:"cuadro-bucle",attribution:"Lluvia: Open-Meteo (CC BY 4.0)"});
-    const capas=[L.imageOverlay(imagen(0),limites,opts(1)).addTo(g),L.imageOverlay(imagen(0),limites,opts(0)).addTo(g)];
-    let hora=0, animando=false, total=false, reloj=0, activa=0, urlActual=null;
+    const totales=d.mm[0].map((_,i)=>d.mm.reduce((s_,h)=>s_+(h[i]||0),0));
+    const lienzo=new LienzoLluvia(d), g=L.layerGroup([lienzo]);
+    let hora=0, animando=false, total=false, reloj=0, mostrada=null;
     const cuando=k=>new Date(inicio+k*36e5).toLocaleString("es-HN",{weekday:"short",hour:"numeric",timeZone:OM_TZ});
-    const ver=()=>{ const url=imagen(total?"total":hora);
-      if(url!==urlActual){ const sig=1-activa; capas[sig].setUrl(url); capas[sig].setOpacity(1); capas[activa].setOpacity(0); activa=sig; urlActual=url; }
+    const ver=()=>{ const clave=total?"total":hora;
+      if(clave!==mostrada){ lienzo.poner(total?totales:d.mm[hora],total?LL48_ESCALA_TOTAL:LL48_ESCALA); mostrada=clave; }
       ctl.mostrar({hora,animando,total,texto:total?`Total del ${cuando(0)} al ${cuando(d.horas-1)}`:`${cuando(hora)} (hora de Honduras)`}); };
-    const avanzar=()=>{ hora=(hora+1)%d.horas; ver(); reloj=setTimeout(avanzar,hora===d.horas-1?LL48_PAUSA_MS:LL48_CUADRO_MS); };
-    const parar=()=>{ animando=false; clearTimeout(reloj); };
+    const avanzar=()=>{ lienzo.animando=true; hora=(hora+1)%d.horas; ver(); reloj=setTimeout(avanzar,hora===d.horas-1?LL48_PAUSA_MS:LL48_CUADRO_MS); };
+    const parar=()=>{ animando=false; clearTimeout(reloj); lienzo.quieto(); };
     const ctl=controlLluvia48(d,({accion,hora:h})=>{
       if(h!=null){ parar(); hora=h; }
       else if(accion==="play"){ if(animando) parar(); else { animando=true; avanzar(); return; } }
@@ -844,7 +885,7 @@ const LAYERS=[
  {id:"clouds",group:"Riesgos",name:"Nubes en vivo (satélite)",kind:"Medido",
   src:'NOAA GOES-Este (ABI GeoColor, NOAA/CIRA) vía <a href="https://earthdata.nasa.gov/gibs">NASA GIBS</a>',lic:"Datos abiertos de NOAA y NASA",lim:"Imagen cada 10 min a ~2 km; GIBS la publica con cerca de 1 h de retraso. De noche, las nubes salen del infrarrojo y las ciudades de una imagen fija de luces. Muestra nubes, no cuánto llueve.",
   note:"Las últimas ~3 horas del satélite GOES-Este en bucle: se ven las tormentas moverse.",
-  make:id=>bucleGIBS(id,{capa:"GOES-East_ABI_GeoColor",matriz:"GoogleMapsCompatible_Level7",cuadros:9,pasoMin:20,huecoMin:10,zoomMax:6,opacidad:.75,panel:"nubes",
+  make:id=>bucleGIBS(id,{capa:"GOES-East_ABI_GeoColor",matriz:"GoogleMapsCompatible_Level7",cuadros:9,pasoMin:20,huecoMin:10,zoomMax:ZOOM_GOES,opacidad:.75,panel:"nubes",
     atrib:"Nubes: NOAA GOES-Este (CIRA GeoColor) vía "+GIBS_ATTR,quien:"Imágenes del GOES-Este",retraso:"NASA las publica con cerca de 1 h de retraso.",
     pausar:"Pausar las nubes",animarTxt:"Animar las últimas 3 horas"})},
  {id:"rainsat",group:"Riesgos",name:"Lluvia medida por satélite",kind:"Medido",
@@ -932,7 +973,7 @@ const LAYERS=[
   src:'NOAA GOES-Este ABI (producto RGB de polvo) vía <a href="https://earthdata.nasa.gov/gibs">NASA GIBS</a>',lic:"Datos abiertos de NOAA y NASA",lim:"Imagen de colores falsos cada 10 min, con ~1 h de retraso: el polvo sale en rosa o magenta, las nubes altas en rojo oscuro. De noche el contraste baja. Es una imagen para interpretar, no una medida.",
   note:"Las últimas ~3 horas en bucle: las nubes de polvo del Sahara cruzan el Atlántico en rosa.",
   legend:{html:`<small>Rosa o magenta: polvo. Rojo oscuro: nubes altas. Azul: aire limpio de día.</small>`},
-  make:id=>bucleGIBS(id,{capa:"GOES-East_ABI_Dust",matriz:"GoogleMapsCompatible_Level7",cuadros:9,pasoMin:20,huecoMin:10,zoomMax:6,opacidad:.7,panel:"nubes",
+  make:id=>bucleGIBS(id,{capa:"GOES-East_ABI_Dust",matriz:"GoogleMapsCompatible_Level7",cuadros:9,pasoMin:20,huecoMin:10,zoomMax:ZOOM_GOES,opacidad:.7,panel:"nubes",
     atrib:"Polvo: NOAA GOES-Este vía "+GIBS_ATTR,quien:"Imágenes de polvo del GOES-Este",retraso:"NASA las publica con cerca de 1 h de retraso.",
     pausar:"Pausar el polvo",animarTxt:"Animar las últimas 3 horas"})},
  {id:"sst",group:"Mar",name:"Temperatura del mar",kind:"Medido",
@@ -976,7 +1017,7 @@ const LAYERS=[
  {id:"roads",group:"Infraestructura",name:"Carreteras y límites",kind:"Mapa",on:true,
   src:'<a href="https://www.arcgis.com/home/item.html?id=358ec1e175ea41c3bf5c68f0da11ae2b">Esri Dark Gray Canvas</a> (Esri, HERE, Garmin, © OpenStreetMap)',lic:"Términos de uso de Esri; datos OSM bajo ODbL (verificar para uso institucional)",lim:"Mapa base; no indica estado de las vías.",
   note:"Mapa base oscuro.",
-  make:id=>watchTiles(id,L.tileLayer("https://services.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}",{maxNativeZoom:16,maxZoom:17,updateWhenZooming:false,keepBuffer:4,pane:"tilePane",attribution:'Mapa base: Esri, HERE, Garmin, &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'}),"Mapa base Esri.")},
+  make:id=>watchTiles(id,L.tileLayer("https://services.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}",{maxNativeZoom:16,maxZoom:17,detectRetina:true,updateWhenZooming:false,keepBuffer:4,pane:"tilePane",attribution:'Mapa base: Esri, HERE, Garmin, &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'}),"Mapa base Esri.")},
  {id:"names",group:"Infraestructura",name:"Nombres de lugares",kind:"Mapa",on:true,
   src:"Esri Dark Gray Reference",lic:"Términos de uso de Esri",lim:"—",note:"Nombres encima de todas las capas.",
   make:id=>watchTiles(id,L.tileLayer("https://services.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}",{maxNativeZoom:16,maxZoom:17,updateWhenZooming:false,keepBuffer:4,pane:"labels"}),"Nombres Esri.")},
