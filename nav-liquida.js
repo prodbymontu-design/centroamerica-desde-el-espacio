@@ -203,7 +203,7 @@ void main(){
       const thin = Math.min(sep / (2 * (s.q + T.r) || 1), 1);
       const r = T.r * (1 - 0.3 * thin);
       if (s.glc) {
-        const { gl: g, u } = s.glc, dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const { gl: g, u } = s.glc, dpr = Math.min(window.devicePixelRatio || 1, 1.5);
         g.viewport(0, 0, g.drawingBufferWidth, g.drawingBufferHeight);
         g.uniform2f(u.uRes, s.w + PAD * 2, s.h + PAD * 2);
         g.uniform1f(u.uDpr, dpr);
@@ -313,7 +313,7 @@ void main(){
         s.moving = true; s.split = false;
       }
       T.x = nx;
-      const dpr = Math.min(window.devicePixelRatio || 1, 2), W = s.w + PAD * 2, Hh = s.h + PAD * 2;
+      const dpr = Math.min(window.devicePixelRatio || 1, 1.5), W = s.w + PAD * 2, Hh = s.h + PAD * 2;
       if (canvas.width !== Math.round(W * dpr) || canvas.height !== Math.round(Hh * dpr)) {
         canvas.width = Math.round(W * dpr); canvas.height = Math.round(Hh * dpr);
         canvas.style.width = `${W}px`; canvas.style.height = `${Hh}px`;
@@ -379,5 +379,6 @@ void main(){
     }
     document.querySelectorAll("nav.nav").forEach(mejorar);
   }
-  document.readyState === "loading" ? document.addEventListener("DOMContentLoaded", iniciar) : iniciar();
+  const tarde = () => (window.requestIdleCallback ? requestIdleCallback(iniciar, { timeout: 1500 }) : setTimeout(iniciar, 300));
+  document.readyState === "loading" ? document.addEventListener("DOMContentLoaded", tarde) : tarde();
 })();

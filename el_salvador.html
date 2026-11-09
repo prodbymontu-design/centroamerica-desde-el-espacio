@@ -390,5 +390,6 @@ setLayer("bm2016"); refresh();
 fetch(`data/${CFG.id}_viirs.json`,{cache:"no-cache"}).then(r=>r.ok?r.json():null).then(d=>{ if(d) useData(d,"del sitio"); }).catch(()=>{});
 </script>
 <script src="nav-liquida.js" defer></script>
+<script src="motion.js" defer></script>
 </body>
 </html>

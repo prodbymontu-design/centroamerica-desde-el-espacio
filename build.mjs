@@ -105,3 +105,5 @@ console.log(`data/: ${datos.length} archivo(s) → ${datos.join(", ")}`);
 
 // Barra de navegación líquida (Waterline)
 await cp("nav-liquida.js", `${SALIDA}/nav-liquida.js`);
+
+await cp("motion.js", `${SALIDA}/motion.js`);
