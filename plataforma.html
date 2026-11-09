@@ -314,6 +314,8 @@ async function fetchOwnFirst(local, remote, opts={}){
 // Zoom entero (zoomSnap 1): con zoom fraccionario los mosaicos y los nombres se escalan y se ven borrosos.
 // padding 1: el dibujo vectorial cubre una pantalla extra por lado, así al alejar el zoom no se ven sus bordes.
 const map=L.map("map",{zoomSnap:1,minZoom:5,maxZoom:17,worldCopyJump:true,renderer:L.svg({padding:1})}).setView([14.3,-87.6],7);
+// Mosaicos de alta densidad solo en computadoras Retina: en celular cuadruplicaban las descargas del mapa base.
+const RETINA_BASE=devicePixelRatio>1&&innerWidth>=900;
 const RM=matchMedia("(prefers-reduced-motion: reduce)").matches;
 map.attributionControl.setPrefix(false);
 map.createPane("labels"); map.getPane("labels").style.zIndex=450; map.getPane("labels").style.pointerEvents="none";
@@ -1017,10 +1019,10 @@ const LAYERS=[
  {id:"roads",group:"Infraestructura",name:"Carreteras y límites",kind:"Mapa",on:true,
   src:'<a href="https://www.arcgis.com/home/item.html?id=358ec1e175ea41c3bf5c68f0da11ae2b">Esri Dark Gray Canvas</a> (Esri, HERE, Garmin, © OpenStreetMap)',lic:"Términos de uso de Esri; datos OSM bajo ODbL (verificar para uso institucional)",lim:"Mapa base; no indica estado de las vías.",
   note:"Mapa base oscuro.",
-  make:id=>watchTiles(id,L.tileLayer("https://services.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}",{maxNativeZoom:16,maxZoom:17,detectRetina:true,updateWhenZooming:false,keepBuffer:4,pane:"tilePane",attribution:'Mapa base: Esri, HERE, Garmin, &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'}),"Mapa base Esri.")},
+  make:id=>watchTiles(id,L.tileLayer("https://services.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}",{maxNativeZoom:16,maxZoom:17,detectRetina:RETINA_BASE,updateWhenZooming:false,keepBuffer:1,pane:"tilePane",attribution:'Mapa base: Esri, HERE, Garmin, &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'}),"Mapa base Esri.")},
  {id:"names",group:"Infraestructura",name:"Nombres de lugares",kind:"Mapa",on:true,
   src:"Esri Dark Gray Reference",lic:"Términos de uso de Esri",lim:"—",note:"Nombres encima de todas las capas.",
-  make:id=>watchTiles(id,L.tileLayer("https://services.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}",{maxNativeZoom:16,maxZoom:17,updateWhenZooming:false,keepBuffer:4,pane:"labels"}),"Nombres Esri.")},
+  make:id=>watchTiles(id,L.tileLayer("https://services.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}",{maxNativeZoom:16,maxZoom:17,updateWhenZooming:false,keepBuffer:1,pane:"labels"}),"Nombres Esri.")},
  {id:"health",group:"Infraestructura",name:"Hospitales y salud",kind:"Mapa colaborativo",minZoom:10,
   src:'© OpenStreetMap vía <a href="https://overpass-api.de/">Overpass API</a>',lic:"ODbL (citar OpenStreetMap)",lim:"Solo con zoom 10+. OSM puede estar incompleto o desactualizado; no es el registro de la Secretaría de Salud.",
   note:"Hospitales, clínicas y consultorios en OpenStreetMap, el mapa colaborativo: puede faltar alguno.",make:id=>osmLayer(id)},

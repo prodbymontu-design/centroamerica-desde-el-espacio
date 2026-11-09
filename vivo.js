@@ -648,9 +648,16 @@
       caminos.forEach((c) => Object.assign(c.style, { transition: "", strokeDasharray: "", strokeDashoffset: "" }));
       map.setMinZoom(minimo);
     };
-    const saltar = () => { if (listo) return; map.stop(); map.setView(destino, zoom, { animate: false }); fin(); };
+    const saltar = () => { if (listo) return; map.stop(); map.setView(destino, zoom, { animate: false }); if (typeof aterrizar === "function") aterrizar(true); fin(); };
     EVENTOS.forEach((e) => addEventListener(e, saltar, { capture: true, once: true }));
     map.once("zoomend", () => setTimeout(fin, 50));
+    // Durante el vuelo no se piden mosaicos de los zooms intermedios (se ven menos de un segundo y
+    // multiplicaban las descargas): se agranda la imagen del espacio y al aterrizar se carga la vista final.
+    const GL = L.GridLayer.prototype, actualizar = GL._update;
+    GL._update = function (c) { const m = this._map; if (m && m._vuelo && Math.round(m.getZoom()) > ZOOM_ESPACIO) return; return actualizar.call(this, c); };
+    map._vuelo = true;
+    const aterrizar = (forzar) => { if (!map._vuelo) return; if (forzar !== true && Math.abs(map.getZoom() - zoom) > 0.01) { map.once("zoomend", aterrizar); return; } map._vuelo = false; GL._update = actualizar; map.eachLayer((l) => { if (l instanceof L.GridLayer && l._map) l._update(); }); };
+    map.once("zoomend", aterrizar);
     map.flyTo(destino, zoom, { duration: ENTRADA_S, easeLinearity: 0.15 });
     // Red de seguridad: si el navegador frena la animación (pestaña en segundo plano), se llega igual.
     setTimeout(saltar, (ENTRADA_S + 2) * 1000);
