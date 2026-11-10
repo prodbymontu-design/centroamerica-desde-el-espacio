@@ -282,7 +282,6 @@ body:has(#visor) .visor .aviso-mapa{top:calc(var(--alto-barra,108px) - 30px)!imp
 .visor .cajon,.visor .hoja,.visor .hoja-cab{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:linear-gradient(180deg,rgba(255,255,255,.07),rgba(255,255,255,.02)),rgba(12,12,14,.93)!important;contain:paint}
 .visor .aviso-mapa,.visor .leaflet-control-attribution{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(12,12,14,.9)!important}
 body:has(#visor) .visor::after{display:none}
-.leaflet-container{will-change:transform}
 
 /* 3. Diseño emocional: el toque enciende el vidrio */
 .toque{position:relative;overflow:hidden;isolation:isolate}
@@ -310,11 +309,8 @@ body:has(#visor) .visor::after{display:none}
 @keyframes entra-fila{from{opacity:0;transform:translateX(-8px)}to{opacity:1;transform:none}}
 .row input[type=checkbox]{transition:transform .35s cubic-bezier(.3,1.6,.5,1)}
 .row input[type=checkbox]:checked{transform:scale(1.18)}
-.leaflet-marker-icon,.leaflet-interactive{transition:transform .3s cubic-bezier(.3,1.6,.5,1),opacity .3s}
-.leaflet-marker-icon:hover{transform:scale(1.25)!important}
-.leaflet-popup{animation:entra-panel .4s cubic-bezier(.2,.8,.2,1) both}
 .cifra,.hoja-cab b{transition:color .4s}
-@media (prefers-reduced-motion:reduce){.toque::after,.toque.pulsado,.vivo,.aparece,.visor .cajon,.visor .hoja,.visor .row,.leaflet-popup{animation:none!important;transition:none!important;opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.toque::after,.toque.pulsado,.vivo,.aparece,.visor .cajon,.visor .hoja,.visor .row{animation:none!important;transition:none!important;opacity:1;transform:none}}
 
 /* 5. Pulido: foco, hover y estados coherentes en todo el sitio */
 :where(button,a,input,[tabindex]):focus-visible{outline:2px solid #fff!important;outline-offset:3px!important;border-radius:inherit}

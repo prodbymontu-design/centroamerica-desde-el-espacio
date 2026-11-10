@@ -54,6 +54,16 @@
     row.style.setProperty("--tono", tonoDe(row)); row.classList.toggle("activa", cb.checked);
   }, { passive: true });
   const marcaActivas = () => document.querySelectorAll(".visor .row input[type=checkbox]:checked").forEach((cb) => { const row = cb.closest(".row"); if (row) { row.style.setProperty("--tono", tonoDe(row)); row.classList.add("activa"); } });
+  const rescata = () => document.querySelectorAll(".aparece:not(.visto)").forEach((el) => { if (el.getBoundingClientRect().top < innerHeight) { el.classList.add("visto"); io.unobserve(el); } });
+  setTimeout(rescata, 1500); addEventListener("load", () => setTimeout(rescata, 300)); addEventListener("hashchange", () => setTimeout(rescata, 100));
+  addEventListener("scrollend", rescata, { passive: true });
+  document.addEventListener("click", (e) => {
+    const a = e.target.closest && e.target.closest('a[href^="#"]'); if (!a || e.defaultPrevented) return;
+    const id = decodeURIComponent(a.getAttribute("href").slice(1)); const destino = id && document.getElementById(id);
+    if (!destino || !location.hash.includes("=")) return;
+    e.preventDefault(); destino.scrollIntoView({ behavior: quieto ? "auto" : "smooth", block: "start" });
+    if (!destino.hasAttribute("tabindex")) destino.setAttribute("tabindex", "-1"); destino.focus({ preventScroll: true });
+  });
   const arranca = () => { marcaActivas(); observa(); indexa(); document.querySelectorAll(SEL).forEach(prepara); };
   document.readyState === "loading" ? document.addEventListener("DOMContentLoaded", arranca) : arranca();
   new MutationObserver((cambios) => { if (cambios.every((c) => { const el = c.target.nodeType === 1 ? c.target : c.target.parentElement; return el && el.closest(".leaflet-container"); })) return; clearTimeout(window.__mt); window.__mt = setTimeout(() => { observa(); indexa(); marcaActivas(); }, 120); }).observe(document.body, { childList: true, subtree: true });

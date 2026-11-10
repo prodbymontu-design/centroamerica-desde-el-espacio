@@ -193,10 +193,13 @@ void main(){
       t: { x: 0, cy: 0, q: 0, r: 22 }, q: 0, mouse: { x: 0, y: 0, s: 0, on: false },
       moving: false, split: false, ready: false, w: 0, h: 0, visible: true,
       reduce: !!(window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches),
-      raf: 0, last: 0, time: 0, glc: initGL(canvas),
+      raf: 0, last: 0, time: 0, glc: null,
     };
-    if (!s.glc) pill.dataset.gl = "off";
-    canvas.addEventListener("webglcontextlost", (e) => { e.preventDefault(); s.glc = null; pill.dataset.gl = "off"; });
+    pill.dataset.gl = "off";
+    const encenderAgua = () => { try { s.glc = initGL(canvas); } catch (e) { s.glc = null; } pill.dataset.gl = s.glc ? "on" : "off"; s.ready = false; measure(); };
+    (window.requestIdleCallback ? (f) => requestIdleCallback(f, { timeout: 1500 }) : (f) => setTimeout(f, 300))(encenderAgua);
+    canvas.addEventListener("webglcontextlost", (e) => { e.preventDefault(); s.glc = null; pill.dataset.gl = "off"; loop(); });
+    canvas.addEventListener("webglcontextrestored", encenderAgua);
 
     function draw() {
       const T = s.t, sep = Math.abs(s.a.x - s.b.x);
@@ -371,14 +374,17 @@ void main(){
   }
 
   function iniciar() {
-    if (!document.getElementById("nimbus-css")) {
-      const st = document.createElement("style");
-      st.id = "nimbus-css";
-      st.textContent = CSS;
-      document.head.appendChild(st);
+    try {
+      if (!document.getElementById("nimbus-css")) {
+        const st = document.createElement("style");
+        st.id = "nimbus-css";
+        st.textContent = CSS;
+        document.head.appendChild(st);
+      }
+      document.querySelectorAll("nav.nav").forEach((n) => { try { mejorar(n); } catch (e) { console.error("nav-liquida", e); } });
+    } finally {
+      document.documentElement.classList.remove("nav-pendiente");
     }
-    document.querySelectorAll("nav.nav").forEach(mejorar);
   }
-  const tarde = () => (window.requestIdleCallback ? requestIdleCallback(iniciar, { timeout: 1500 }) : setTimeout(iniciar, 300));
-  document.readyState === "loading" ? document.addEventListener("DOMContentLoaded", tarde) : tarde();
+  document.readyState === "loading" ? document.addEventListener("DOMContentLoaded", iniciar) : iniciar();
 })();
