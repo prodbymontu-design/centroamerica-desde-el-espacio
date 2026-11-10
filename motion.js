@@ -56,5 +56,5 @@
   const marcaActivas = () => document.querySelectorAll(".visor .row input[type=checkbox]:checked").forEach((cb) => { const row = cb.closest(".row"); if (row) { row.style.setProperty("--tono", tonoDe(row)); row.classList.add("activa"); } });
   const arranca = () => { marcaActivas(); observa(); indexa(); document.querySelectorAll(SEL).forEach(prepara); };
   document.readyState === "loading" ? document.addEventListener("DOMContentLoaded", arranca) : arranca();
-  new MutationObserver(() => { clearTimeout(window.__mt); window.__mt = setTimeout(() => { observa(); indexa(); marcaActivas(); }, 120); }).observe(document.body, { childList: true, subtree: true });
+  new MutationObserver((cambios) => { if (cambios.every((c) => { const el = c.target.nodeType === 1 ? c.target : c.target.parentElement; return el && el.closest(".leaflet-container"); })) return; clearTimeout(window.__mt); window.__mt = setTimeout(() => { observa(); indexa(); marcaActivas(); }, 120); }).observe(document.body, { childList: true, subtree: true });
 })();

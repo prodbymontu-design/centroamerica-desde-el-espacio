@@ -199,6 +199,21 @@ th{font-weight:700;color:var(--tenue);font-size:.8125rem}
 .pop-list{margin:6px 0 4px;padding-left:16px}
 .gdacs-icono{width:28px;height:28px;margin:8px;border-radius:50%;background:var(--v);color:var(--t);font:800 14px/28px var(--familia);text-align:center;box-shadow:0 0 0 2px #04060A,0 0 0 3px rgba(255,255,255,.7)}
 </style>
+<style>
+/* Pantalla de carga del mapa */
+#carga{position:absolute;inset:0;z-index:1100;display:grid;place-items:center;background:radial-gradient(60% 60% at 50% 45%,rgba(18,22,32,.94),#000 75%);transition:opacity .7s cubic-bezier(.2,.8,.2,1),visibility .7s}
+#carga.listo{opacity:0;visibility:hidden;pointer-events:none}
+.carga-caja{display:flex;flex-direction:column;align-items:center;gap:18px;color:#fff;font:600 12px/1.4 Inter,system-ui,sans-serif;letter-spacing:.2em;text-transform:uppercase}
+.carga-orbita{width:76px;height:76px;border-radius:50%;border:1px solid rgba(255,255,255,.2);position:relative;animation:carga-giro 2.4s linear infinite}
+.carga-orbita::before{content:'';position:absolute;top:-4px;left:50%;width:8px;height:8px;margin-left:-4px;border-radius:50%;background:#fff;box-shadow:0 0 14px #fff}
+.carga-orbita::after{content:'';position:absolute;inset:22px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#2c3a58,#05070c);box-shadow:0 0 34px rgba(127,162,224,.35);animation:carga-giro 2.4s linear infinite reverse}
+@keyframes carga-giro{to{transform:rotate(360deg)}}
+.carga-barra{width:200px;height:3px;border-radius:3px;background:rgba(255,255,255,.12);overflow:hidden}
+.carga-barra i{display:block;height:100%;width:4%;background:linear-gradient(90deg,#7FA2E0,#fff);transition:width .35s cubic-bezier(.2,.8,.2,1)}
+#carga-pill{position:absolute;left:50%;bottom:calc(var(--alto-riel,0px) + 18px);z-index:1100;padding:8px 14px;border-radius:999px;background:rgba(12,12,14,.86);border:1px solid rgba(255,255,255,.16);box-shadow:inset 0 1px 0 rgba(255,255,255,.2);color:#fff;font:500 12px/1 Inter,system-ui,sans-serif;font-variant-numeric:tabular-nums;opacity:0;transform:translate(-50%,10px);transition:opacity .4s,transform .4s cubic-bezier(.2,.8,.2,1);pointer-events:none}
+#carga-pill.ve{opacity:1;transform:translate(-50%,0)}
+@media (prefers-reduced-motion:reduce){.carga-orbita,.carga-orbita::after{animation:none}}
+</style>
 </head>
 <body>
 <header class="placa sitio">
@@ -213,6 +228,7 @@ th{font-weight:700;color:var(--tenue);font-size:.8125rem}
 </header>
 <!-- Visor: el mapa ocupa la pantalla; herramientas.js arma encima el riel de íconos, el cajón y la hoja de resultados (DESIGN.md, anexo 2). -->
 <main class="visor" id="visor" aria-label="Mapa">
+<div id="carga" role="status" aria-live="polite"><div class="carga-caja"><div class="carga-orbita" aria-hidden="true"></div><span>Preparando el mapa</span><div class="carga-barra" aria-hidden="true"><i id="carga-i"></i></div></div></div><div id="carga-pill" aria-hidden="true"></div>
   <div id="map"></div>
   <p class="mapnote" id="mapnote">Marca capas en la lista. Hospitales y escuelas aparecen al acercarte (zoom 10 o más).</p>
   <aside class="panel" aria-label="Capas del mapa" id="menu"></aside>
@@ -312,8 +328,23 @@ async function fetchOwnFirst(local, remote, opts={}){
 
 // ================= Mapa =================
 // Zoom entero (zoomSnap 1): con zoom fraccionario los mosaicos y los nombres se escalan y se ven borrosos.
-// padding 1: el dibujo vectorial cubre una pantalla extra por lado, así al alejar el zoom no se ven sus bordes.
-const map=L.map("map",{zoomSnap:1,minZoom:5,maxZoom:17,worldCopyJump:true,renderer:L.svg({padding:1})}).setView([14.3,-87.6],7);
+// padding 0.5: el dibujo vectorial cubre media pantalla extra por lado (con 1 era 3×3 pantallas y se trababa al mover), así al alejar el zoom no se ven sus bordes.
+const map=L.map("map",{zoomSnap:1,minZoom:5,maxZoom:17,worldCopyJump:true,renderer:L.svg({padding:0.5})}).setView([14.3,-87.6],7);
+// Pantalla de carga: se va cuando llega la primera imagen del mapa base; luego una píldora sigue el avance hasta la vista final.
+(function(){
+  const ov=document.getElementById("carga"), barra=document.getElementById("carga-i"), pill=document.getElementById("carga-pill");
+  if(!ov) return;
+  let pedidos=0, listos=0, fase=0;
+  const pinta=()=>{ const p=pedidos?Math.min(100,Math.round(listos/pedidos*100)):0; barra.style.width=Math.max(4,p)+"%"; if(fase===1) pill.textContent="Cargando mapa · "+p+" %"; };
+  const fin=()=>{ if(fase===2) return; fase=2; pill.classList.remove("ve"); };
+  const quitar=()=>{ if(fase) return; fase=1; ov.classList.add("listo"); pill.classList.add("ve"); pinta(); if(!map._vuelo) setTimeout(fin,500); };
+  map.on("layeradd",e=>{ const l=e.layer; if(!(l instanceof L.TileLayer)||!/arcgisonline/.test(l._url||"")) return;
+    l.on("tileloadstart",()=>{ pedidos++; pinta(); });
+    l.on("tileload tileerror tileabort",()=>{ listos++; pinta(); });
+    l.on("load",()=>{ if(fase===0) quitar(); else if(!map._vuelo) fin(); }); });
+  setTimeout(quitar,7000); setTimeout(fin,16000);
+})();
+
 // Mosaicos de alta densidad solo en computadoras Retina: en celular cuadruplicaban las descargas del mapa base.
 const RETINA_BASE=devicePixelRatio>1&&innerWidth>=900;
 const RM=matchMedia("(prefers-reduced-motion: reduce)").matches;
