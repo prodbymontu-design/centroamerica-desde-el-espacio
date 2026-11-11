@@ -347,11 +347,14 @@
   $("cajon-cerrar").onclick = () => cerrarCajon(true);
   document.addEventListener("keydown", (e) => { if (e.key === "Escape" && abierto) cerrarCajon(true); });
   // Una herramienta de datos a la vez (DESIGN.md, anexo 2): encender una apaga la anterior.
-  const EXCLUSIVAS = ["t-resumen", "t-laderas", "t-inunda", "t-casas", "t-lagos", "t-fonseca", "t-fondo", "t-bosque", "t-altura", "t-seco", "t-calor", "t-noche", "t-apagon", "t-antes", "t-fallas", "t-preguntas", "t-expuestos"];
+  const EXCLUSIVAS = ["t-resumen", "t-laderas", "t-inunda", "t-casas", "t-lagos", "t-fonseca", "t-fondo", "t-bosque", "t-altura", "t-seco", "t-calor", "t-noche", "t-apagon", "t-antes", "t-fallas", "t-preguntas", "t-expuestos", "t-sismos", "t-recorrido", "t-medir", "t-aqui", "t-cercana"];
   barra.addEventListener("click", (e) => {
     const b = e.target.closest(".btn"); if (!b) return;
     if (EXCLUSIVAS.includes(b.id) && b.getAttribute("aria-pressed") !== "true")
       EXCLUSIVAS.forEach((id) => { if (id !== b.id && $(id).getAttribute("aria-pressed") === "true") $(id).click(); });
+    // El titulo de la hoja es el nombre de la herramienta, y el resultado empieza arriba
+    const cab = hoja.querySelector(".hoja-cab b");
+    if (cab && b.hasAttribute("aria-pressed")) { const on = b.getAttribute("aria-pressed") !== "true"; cab.textContent = on ? b.textContent.trim() : "Resultado"; hoja.querySelector(".hoja-cuerpo").scrollTop = 0; }
     if (enCelular()) setTimeout(() => cerrarCajon(), 0); // en el celular, el resultado necesita la pantalla
   }, true);
   // Hoja: visible cuando hay un texto o un panel encendido; el punto del riel marca el grupo activo.
