@@ -331,3 +331,12 @@ body:has(#visor) .visor::after{display:none}
 .nimbus-nav .nimbus-item:active{transform:scale(.94)}
 .visor .riel button:focus-visible{outline-offset:2px!important}
 ::selection{background:#fff;color:#000}
+
+/* Menú en celular: marca y English en la primera línea, la barra de agua completa debajo
+   (antes se cortaba a 375 px; todos los botones quedan de 44 px como mínimo) */
+@media (max-width:719px){
+  .nav.ancho.nav-liquida{flex-wrap:wrap!important;overflow:visible!important;justify-content:flex-start;row-gap:8px}
+  .nav.nav-liquida .marca{flex:1 1 auto;min-width:0;min-height:44px;order:0}
+  .nav.nav-liquida > a[hreflang]{order:1;flex:0 0 auto;padding:0 4px;white-space:nowrap}
+  .nav.nav-liquida .nimbus-nav{order:2;max-width:100%}
+}
