@@ -1176,5 +1176,21 @@
  "Preparando el mapa": "Preparing the map",
  "Cargando mapa · ": "Loading map · ",
  "tileload tileerror tileabort": "tileload tileerror tileabort",
- "Resultado": "Result"
+ "Resultado": "Result",
+ "Mexico": "Mexico",
+ "México": "México",
+ "Belize": "Belize",
+ "Panama": "Panama",
+ "Panamá": "Panamá",
+ "Dominican Republic": "Dominican Republic",
+ "República Dominicana": "República Dominicana",
+ "Haiti": "Haiti",
+ "Haití": "Haití",
+ "Cayman Islands": "Cayman Islands",
+ "Islas Caimán": "Islas Caimán",
+ "a {0} km al {1} de ": "a {0} km al {1} de ",
+ "frente a la costa de ": "frente a la costa de ",
+ "cerca de la costa de ": "cerca de la costa de ",
+ "1 activa, la mayor {0}": "1 active, the highest {0}",
+ "{0} activas, la mayor {1}": "{0} active, the highest {1}"
 }

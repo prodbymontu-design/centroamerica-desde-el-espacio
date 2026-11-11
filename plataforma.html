@@ -715,14 +715,14 @@ const LAYERS=[
     const feats=d.features||[]; quakesLast=feats;
     const g=L.geoJSON(feats,{pointToLayer:(f,ll)=>{const m=f.properties.mag||0;
       return L.circleMarker(ll,{radius:3+m*2.2,color:"#fff",weight:1,fillColor:m>=5?"#FF4D4D":m>=4?"#FF8A45":"#F5D06B",fillOpacity:.8});},
-      onEachFeature:(f,l)=>{const p=f.properties;l.bindPopup(`<b>M ${p.mag?.toFixed(1)}</b>, ${esc(p.place||"")}<br>${fmtDate(new Date(p.time))}<br>Profundidad: ${f.geometry.coordinates[2]?.toFixed(0)} km<br><a href="${esc(p.url)}" target="_blank" rel="noopener">Ficha USGS</a>`);}});
+      onEachFeature:(f,l)=>{const p=f.properties;l.bindPopup(`<b>M ${p.mag?.toFixed(1)}</b>, ${esc((window.lugarES||String)(p.place||""))}<br>${fmtDate(new Date(p.time))}<br>Profundidad: ${f.geometry.coordinates[2]?.toFixed(0)} km<br><a href="${esc(p.url)}" target="_blank" rel="noopener">Ficha USGS</a>`);}});
     // Los de la última semana laten (vivo.js): ondas más grandes con más magnitud, más vivas si son recientes.
     const recientes=feats.map(f=>({lat:f.geometry.coordinates[1],lon:f.geometry.coordinates[0],mag:f.properties.mag||0,horas:(Date.now()-f.properties.time)/36e5}));
     let ondas=null; g.on("add",()=>{ ondas=VIVO.sismos(map,recientes); }); g.on("remove",()=>{ ondas?.quitar(); ondas=null; });
     const dia=recientes.filter(s=>s.horas<24).length, semana=recientes.filter(s=>s.horas<168).length;
     setStatus(id,"ok",feats.length?`${feats.length} sismos M2,5+ en 30 días; ${semana} en la última semana y ${dia} en las últimas 24 h.`:"Sin sismos M2,5+ en 30 días según USGS.");
     listCard(id,"Sismos más fuertes (30 días)","Fuente: USGS. Toca uno para verlo en el mapa.",feats.length?`<ul class="list">${feats.slice(0,12).map(f=>{const p=f.properties,[lon,lat]=f.geometry.coordinates;
-      return `<li><button data-lat="${lat}" data-lon="${lon}"><span>${esc(p.place||"Sin nombre")}</span><span class="v">M ${p.mag?.toFixed(1)}</span><small>${fmtDate(new Date(p.time))}</small></button></li>`;}).join("")}</ul>`:`<div class="empty">USGS no registra sismos de magnitud 2,5 o más en la región en los últimos 30 días.</div>`);
+      return `<li><button data-lat="${lat}" data-lon="${lon}"><span>${esc((window.lugarES||String)(p.place||"Sin nombre"))}</span><span class="v">M ${p.mag?.toFixed(1)}</span><small>${fmtDate(new Date(p.time))}</small></button></li>`;}).join("")}</ul>`:`<div class="empty">USGS no registra sismos de magnitud 2,5 o más en la región en los últimos 30 días.</div>`);
     g.on("remove",()=>dropCard(id));
     return g;
   }},

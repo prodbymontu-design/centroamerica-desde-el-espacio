@@ -1,3 +1,16 @@
+// Nombres de lugares de USGS y GDACS en español (solo en la página en español; la inglesa los deja igual)
+window.lugarES = (s) => {
+  if (!s || !/^es/i.test(document.documentElement.lang)) return s || "";
+  const R = { N: "norte", S: "sur", E: "este", W: "oeste", NE: "noreste", NW: "noroeste", SE: "sureste", SW: "suroeste", NNE: "nor-noreste", ENE: "este-noreste", ESE: "este-sureste", SSE: "sur-sureste", SSW: "sur-suroeste", WSW: "oeste-suroeste", WNW: "oeste-noroeste", NNW: "nor-noroeste" };
+  const P = { "Mexico": "México", "Belize": "Belice", "Panama": "Panamá", "Dominican Republic": "República Dominicana", "Haiti": "Haití", "Cayman Islands": "Islas Caimán" };
+  let t = String(s)
+    .replace(/^(\d+(?:\.\d+)?) km ([NSEW]{1,3}) of /, (_, k, d) => `a ${k.replace(".", ",")} km al ${R[d] || d} de `)
+    .replace(/^offshore /i, "frente a la costa de ").replace(/^near the coast of /i, "cerca de la costa de ")
+    .replace(/^(Drought|Flood|Earthquake|Tropical Cyclone|Volcano|Forest fires?|Wildfire) in /i, "");
+  for (const k in P) t = t.replace(new RegExp(`\\b${k}\\b`, "g"), P[k]);
+  return t;
+};
+
 // Herramientas de plataforma.html: compartir esta vista, ¿qué hay aquí?, sismos fuertes
 // desde 1900, descargar las capas visibles e imprimir. Usa window.PLATAFORMA, que la
 // página define al final de su script (mapa, registro de capas y toggle).
@@ -750,7 +763,7 @@
       const [lon, lat, prof] = f.geometry.coordinates, M = f.properties.mag, y = new Date(f.properties.time).getFullYear();
       const c = L.circleMarker([lat, lon], { radius: 3 + (M - 5.5) * 6, color: NOCHE, weight: 1, opacity: 0.5, fillColor: y >= 2000 ? "#FF4D4D" : y >= 1950 ? "#F5A623" : "#9AA8C0", fillOpacity: 0.8 });
       c.feature = { properties: { time: f.properties.time } };
-      return c.bindTooltip(`M ${M.toFixed(1)}, ${y}, ${Math.round(prof)} km de profundidad<br>${esc(f.properties.place || "")}`);
+      return c.bindTooltip(`M ${M.toFixed(1)}, ${y}, ${Math.round(prof)} km de profundidad<br>${esc(lugarES(f.properties.place || ""))}`);
     })).addTo(map);
     // Solo la primera vez entran en orden de fecha; mover la barra de años redibuja sin animar.
     if (primeraVez) { entrar("historicos", capaSismos.getLayers()); primeraVez = false; }
@@ -1072,7 +1085,7 @@
     if (Array.isArray(sis?.features)) {
       const f = sis.features[0], p = f?.properties;
       filas.push({ capa: "quakes", t: "Sismos", v: `${sis.features.length} en ${SISMOS_DIAS} días`, alto: p?.mag >= 5,
-        d: f ? `El mayor: M ${num(p.mag, 1)}, ${p.place || "sin nombre"}, ${cuandoFue(new Date(p.time).toISOString())}. USGS, magnitud 2,5 o más.` : "USGS no registra sismos de magnitud 2,5 o más en la región.", en: f && [f.geometry.coordinates[1], f.geometry.coordinates[0]] });
+        d: f ? `El mayor: M ${num(p.mag, 1)}, ${lugarES(p.place) || "sin nombre"}, ${cuandoFue(new Date(p.time).toISOString())}. USGS, magnitud 2,5 o más.` : "USGS no registra sismos de magnitud 2,5 o más en la región.", en: f && [f.geometry.coordinates[1], f.geometry.coordinates[0]] });
     } else filas.push({ capa: "quakes", t: "Sismos", v: "sin dato", d: "El USGS no respondió." });
     // Ciclones: los activos a menos de 1500 km del centro de la región
     if (Array.isArray(nhc?.activeStorms)) {
@@ -1087,8 +1100,8 @@
     const gd = await P.eventosGDACS().catch(() => null);
     if (gd) {
       const e = [...gd].sort((a_, b_) => (NIVEL[b_.properties.alertlevel] || 0) - (NIVEL[a_.properties.alertlevel] || 0))[0], p = e?.properties;
-      filas.push({ capa: "gdacs", t: "Alertas GDACS", v: gd.length ? `${gd.length} activa(s), la mayor ${P.GDACS_NIVEL[p.alertlevel] || p.alertlevel}` : "ninguna", alto: gd.some((x) => x.properties.alertlevel !== "Green"),
-        d: e ? `${P.GDACS_TIPO[p.eventtype]?.[0] || p.eventtype}: ${p.name}. Alerta automática de la ONU y la UE, no oficial del país.` : "GDACS no tiene eventos activos que toquen la región.", en: e && [e.geometry.coordinates[1], e.geometry.coordinates[0]] });
+      filas.push({ capa: "gdacs", t: "Alertas GDACS", v: gd.length ? (gd.length === 1 ? `1 activa, la mayor ${P.GDACS_NIVEL[p.alertlevel] || p.alertlevel}` : `${gd.length} activas, la mayor ${P.GDACS_NIVEL[p.alertlevel] || p.alertlevel}`) : "ninguna", alto: gd.some((x) => x.properties.alertlevel !== "Green"),
+        d: e ? `${P.GDACS_TIPO[p.eventtype]?.[0] || p.eventtype}: ${lugarES(p.name)}. Alerta automática de la ONU y la UE, no oficial del país.` : "GDACS no tiene eventos activos que toquen la región.", en: e && [e.geometry.coordinates[1], e.geometry.coordinates[0]] });
     } else filas.push({ capa: "gdacs", t: "Alertas GDACS", v: "sin dato", d: "GDACS no respondió." });
     return filas;
   }
