@@ -1193,5 +1193,6 @@
  "cerca de la costa de ": "cerca de la costa de ",
  "1 activa, la mayor {0}": "1 active, the highest {0}",
  "{0} activas, la mayor {1}": "{0} active, the highest {1}",
- "Desactualizado. ": "Out of date. "
+ "Desactualizado. ": "Out of date. ",
+ "(pointer: coarse)": "(pointer: coarse)"
 }

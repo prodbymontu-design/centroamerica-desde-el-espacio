@@ -342,7 +342,10 @@ window.lugarES = (s) => {
     barra.querySelectorAll(".grupo").forEach((d) => { d.hidden = +d.dataset.g !== g; });
     cajon.hidden = false; visor.classList.add("con-cajon");
     cajon.scrollTop = 0;
-    (cajon.querySelector(g === null ? "#menu input, #menu button" : `.grupo[data-g="${g}"] .btn`) || $("cajon-cerrar")).focus({ preventScroll: true });
+    // En pantallas tactiles no enfocar el buscador de capas: abria el teclado sin pedirlo
+    const tactil = matchMedia("(pointer: coarse)").matches, tit = $("cajon-tit");
+    if (tactil && g === null) { tit.setAttribute("tabindex", "-1"); tit.focus({ preventScroll: true }); }
+    else (cajon.querySelector(g === null ? "#menu input, #menu button" : `.grupo[data-g="${g}"] .btn`) || $("cajon-cerrar")).focus({ preventScroll: true });
   }
   function cerrarCajon(devolverFoco) {
     if (!abierto) return;
