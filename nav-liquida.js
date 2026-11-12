@@ -143,13 +143,14 @@ void main(){
   const clavePagina = (href) => {
     const u = new URL(href, location.href);
     const f = u.pathname.split("/").pop().replace(/\.html$/, "");
-    return f === "" || f === "index" ? "inicio" : f;
+    return f === "" || f === "index" || f === "en" ? "inicio" : f.replace(/-en$/, "");
   };
 
   function mejorar(nav) {
     if (nav.dataset.liquida) return;
     nav.dataset.liquida = "1";
-    const links = [...nav.querySelectorAll("a")].filter((a) => !a.classList.contains("marca") && !a.hasAttribute("hreflang"));
+    // El botón de idioma es el enlace con atributo lang; los que solo llevan hreflang son páginas que existen en un solo idioma
+    const links = [...nav.querySelectorAll("a")].filter((a) => !a.classList.contains("marca") && !a.hasAttribute("lang"));
     if (!links.length) return;
     const marca = nav.querySelector("a.marca");
     const tone = nav.dataset.tone || "dark";
@@ -166,7 +167,14 @@ void main(){
     const hrefInicio = marca ? marca.getAttribute("href") : "./";
     const inicio = document.createElement("a");
     inicio.href = hrefInicio;
-    inicio.textContent = "Inicio";
+    const ingles = /^en/i.test(document.documentElement.lang || "");
+    inicio.textContent = ingles ? "Home" : "Inicio";
+    // En las páginas en inglés, los enlaces van a la versión en inglés cuando existe
+    if (ingles) [inicio, ...links].forEach((a) => {
+      const h = a.getAttribute("href") || "";
+      if (h === "./" || h === "index.html" || h === "/") a.setAttribute("href", "en");
+      else if (/^plataforma(\.html)?$/.test(h)) a.setAttribute("href", "plataforma-en");
+    });
     [inicio, ...links].forEach((a) => {
       const key = clavePagina(a.href);
       const [icon, fx] = ICONOS[key] || [null, "pop"];
@@ -182,7 +190,15 @@ void main(){
     let current = Math.max(0, items.findIndex((a) => clavePagina(a.href) === actual));
     items.forEach((a, i) => (i === current ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current")));
 
-    const en = nav.querySelector("a[hreflang]");
+    const en = nav.querySelector("a[lang]");
+    if (en) {
+      if (ingles && /^en/i.test(en.getAttribute("lang"))) {   // página en inglés con el botón copiado del español
+        const aqui = location.pathname.split("/").pop().replace(/\.html$/, "");
+        en.setAttribute("href", aqui === "en" || aqui === "" ? "./" : aqui.replace(/-en$/, ""));
+        en.setAttribute("lang", "es"); en.setAttribute("hreflang", "es"); en.textContent = "Español";
+      }
+      en.addEventListener("click", () => { if (location.hash.includes("=")) en.href = en.href.split("#")[0] + location.hash; });   // conserva la vista del mapa
+    }
     nav.insertBefore(pill, en || null);
     nav.classList.add("nav-liquida");
 
