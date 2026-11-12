@@ -1247,7 +1247,8 @@ function buildMenu(){
   // Filtro: busca en el nombre, la nota y la fuente, sin tildes; los grupos sin coincidencias se ocultan.
   const sinTilde=t=>t.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
   $("filtro-capas").addEventListener("input",e=>{ const q=sinTilde(e.target.value.trim()); let n=0;
-    LAYERS.forEach(l=>{ const fila=$("chk-"+l.id).closest(".row"), si=!q||sinTilde(`${l.name} ${l.note} ${l.src} ${l.group}`).includes(q); fila.hidden=!si; if(si) n++; });
+    const enNombre=LAYERS.filter(l=>sinTilde(`${l.name} ${l.group}`).includes(q)), enTodo=LAYERS.filter(l=>sinTilde(`${l.name} ${l.note} ${l.src} ${l.group}`).includes(q)), elegidas=new Set(enNombre.length?enNombre:enTodo); // primero el nombre; si no hay, la descripcion
+    LAYERS.forEach(l=>{ const fila=$("chk-"+l.id).closest(".row"), si=!q||elegidas.has(l); fila.hidden=!si; if(si) n++; });
     $("menu").querySelectorAll("fieldset").forEach(f=>{ const filas=f.querySelectorAll(".row"); if(filas.length) f.hidden=[...filas].every(r=>r.hidden); });
     $("filtro-msg").textContent=q?`${n} capa(s) con «${e.target.value.trim()}».`:""; });
   $("meteoVar").onchange=e=>{meteoVar=e.target.value; if(REG.meteo.layer){toggle("meteo",false);toggle("meteo",true);} else {$("chk-meteo").checked=true;toggle("meteo",true);}};
