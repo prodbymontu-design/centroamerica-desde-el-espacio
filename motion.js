@@ -68,3 +68,43 @@
   document.readyState === "loading" ? document.addEventListener("DOMContentLoaded", arranca) : arranca();
   new MutationObserver((cambios) => { if (cambios.every((c) => { const el = c.target.nodeType === 1 ? c.target : c.target.parentElement; return el && el.closest(".leaflet-container"); })) return; clearTimeout(window.__mt); window.__mt = setTimeout(() => { observa(); indexa(); marcaActivas(); }, 120); }).observe(document.body, { childList: true, subtree: true });
 })();
+
+// Plurales en español: «3 municipio(s)» → «3 municipios», «1 ciclón(es)» → «1 ciclón».
+// Cada palabra concuerda con el número que la precede (también si el número está en la etiqueta anterior, como <b>12</b>).
+(() => {
+  const aeiou = { "á": "a", "é": "e", "í": "i", "ó": "o", "ú": "u" };
+  window.pluralES = (s, nInicial) => {
+    if (typeof s !== "string" || s.indexOf("(") < 0) return s;
+    let n = nInicial ?? null;
+    return s.replace(/(\d[\d.,]*)|([A-Za-zÁÉÍÓÚÑáéíóúñü]+)\((s|es)\)/g, (m, num, w, suf) => {
+      if (num) { n = Number(num.replace(/\.(?=\d{3}\b)/g, "").replace(",", ".")); return m; }
+      if (n === 1) return w;
+      if (suf === "es") w = w.replace(/[áéíóú](?=[nsl]?$)/, (c) => aeiou[c]);
+      return w + suf;
+    });
+  };
+  if (!/^es/i.test(document.documentElement.lang || "")) return;
+  const ZONAS_MAPA = ".leaflet-tile-pane, .leaflet-overlay-pane, .leaflet-marker-pane, .leaflet-shadow-pane";
+  const ultimo = (t) => { const m = String(t || "").match(/(\d[\d.,]*)\D*$/); return m ? Number(m[1].replace(/\.(?=\d{3}\b)/g, "").replace(",", ".")) : null; };
+  const NO_TOCAR = /^(SCRIPT|STYLE|NOSCRIPT|TEXTAREA|CODE|PRE)$/;   // nunca reescribir código: «esc(s)» se volvería «escs»
+  const arreglaNodo = (t) => {
+    if (!/\((?:s|es)\)/.test(t.nodeValue) || !t.parentElement || NO_TOCAR.test(t.parentElement.nodeName)) return;
+    const antes = t.nodeValue.split(/\((?:s|es)\)/)[0];   // si no hay número antes de la palabra, se usa el de la etiqueta anterior
+    const previo = /\d/.test(antes) ? null : ultimo(t.previousSibling && t.previousSibling.textContent);
+    t.nodeValue = window.pluralES(t.nodeValue, previo);
+  };
+  const arregla = (raiz) => {
+    const el = raiz && (raiz.nodeType === 1 ? raiz : raiz.parentElement);
+    if (!el || el.closest(ZONAS_MAPA)) return;   // mosaicos y vectores: cientos de nodos sin texto
+    if (raiz.nodeType === 3) return arreglaNodo(raiz);
+    const w = document.createTreeWalker(raiz, NodeFilter.SHOW_TEXT); let t;
+    while ((t = w.nextNode())) arreglaNodo(t);
+  };
+  const vigila = () => {
+    new MutationObserver((ms) => ms.forEach((m) => {
+      if (m.type === "characterData") arregla(m.target); else m.addedNodes.forEach(arregla);
+    })).observe(document.body, { childList: true, subtree: true, characterData: true });
+    arregla(document.body);
+  };
+  document.body ? vigila() : document.addEventListener("DOMContentLoaded", vigila);
+})();
