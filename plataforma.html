@@ -1365,7 +1365,15 @@ function goPlace(texto){
   const info=placeInfo(p);
   L.popup().setLatLng([p.lat,p.lon]).setContent(`<b>${esc(p.name)}</b><br>${esc(p.tipo)}, ${esc(p.pais)}<br><small>Coordenada aproximada: ${p.lat.toFixed(2)}, ${p.lon.toFixed(2)}</small>${p.note?`<br><small>${esc(p.note)}</small>`:""}${info.length?`<ul class="pop-list">${info.map(i=>`<li>${i}</li>`).join("")}</ul>`:`<br><small>Activá capas (lluvia, aire, sismos) para ver datos de este lugar.</small>`}${p.pag?`<br><a href="${p.pag}">Contaminación lumínica en ${esc(p.pais)}</a>`:""}`).openOn(map);
 }
-document.querySelector(".search form").onsubmit=e=>{e.preventDefault(); goPlace($("q").value);};
+// Los 569 municipios y distritos entran a la busqueda la primera vez que se usa (archivo pequeno, sin descargar el mapa de municipios)
+let municipiosCargados=null;
+function cargarMunicipios(){ if(municipiosCargados) return municipiosCargados;
+  municipiosCargados=fetchJSON("data/lugares_municipios.json").then(lista=>{ const ya=new Set(PLACES.map(p=>norm(p.name)+"|"+p.pais)), dl=$("q-list");
+    lista.forEach(m=>{ const pais=m.p==="SV"?"El Salvador":"Honduras", k=norm(m.n)+"|"+pais; if(ya.has(k)) return; ya.add(k);
+      PLACES.push({name:m.n,lat:m.lat,lon:m.lon,tipo:"Municipio",pais}); const o=document.createElement("option"); o.value=m.n; o.textContent=`Municipio, ${pais}`; dl.append(o); });
+  }).catch(()=>{}); return municipiosCargados; }
+$("q").addEventListener("focus",cargarMunicipios,{once:true});
+document.querySelector(".search form").onsubmit=async e=>{e.preventDefault(); await cargarMunicipios(); goPlace($("q").value);};
 $("q").addEventListener("change",e=>{ if(PLACES.some(p=>p.name===e.target.value)) goPlace(e.target.value); });
 
 // ================= Hoja de ruta =================
