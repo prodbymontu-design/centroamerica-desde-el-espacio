@@ -978,7 +978,7 @@ const LAYERS=[
     let humo=null; g.on("add",()=>{ humo=VIVO.humo(map,sem.reportes.map(r=>({lat:r.lat,lon:r.lon,fuerte:r.nueva}))); }); g.on("remove",()=>{ humo?.quitar(); humo=null; });
     const dias=(Date.now()-Date.parse(sem.publicado))/864e5, fecha=new Date(Date.parse(sem.publicado)).toLocaleDateString("es-HN",{day:"numeric",month:"long"});
     const nombres=sem.reportes.map(r=>`${r.nombre} (${r.pais})`).join(", "), propios=sem.reportes.filter(r=>/Honduras|El Salvador/.test(r.pais)).length;
-    setStatus(id,dias>VOLCANES_MAX_D?"warn":"ok",`${sem.reportes.length?`Reporte del ${fecha}: actividad en ${nombres}.`:`Reporte del ${fecha}: sin volcanes activos en la región.`}${propios?"":" Ninguno de Honduras o El Salvador."}${dias>VOLCANES_MAX_D?` El Smithsonian no ha publicado otro desde hace ${Math.round(dias)} días.`:""}`);
+    setStatus(id,dias>VOLCANES_MAX_D?"warn":"ok",`${dias>VOLCANES_MAX_D?"Desactualizado. ":""}${sem.reportes.length?`Reporte del ${fecha}: actividad en ${nombres}.`:`Reporte del ${fecha}: sin volcanes activos en la región.`}${propios?"":" Ninguno de Honduras o El Salvador."}${dias>VOLCANES_MAX_D?` El Smithsonian no ha publicado otro desde hace ${Math.round(dias)} días.`:""}`);
     return g;
   }},
  {id:"soil",group:"Riesgos",name:"Humedad del suelo (experimental)",kind:"Calculado con satélite",
