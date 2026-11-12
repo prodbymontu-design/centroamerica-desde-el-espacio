@@ -340,3 +340,8 @@ body:has(#visor) .visor::after{display:none}
   .nav.nav-liquida > a[hreflang]{order:1;flex:0 0 auto;padding:0 4px;white-space:nowrap}
   .nav.nav-liquida .nimbus-nav{order:2;max-width:100%}
 }
+
+/* Filas de Riesgos de hoy: no son píldoras; el texto ya no toca el borde redondeado */
+.visor .hoja .resumen button{border-radius:14px!important;padding:10px 16px!important}
+/* Barra inferior en el celular: 8 botones de al menos 44 px de ancho desde 360 px */
+@media (max-width:700px){.visor .riel{padding:4px!important;gap:0!important}}
