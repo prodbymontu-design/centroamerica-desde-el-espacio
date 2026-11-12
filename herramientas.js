@@ -361,6 +361,8 @@ window.lugarES = (s) => {
   document.addEventListener("keydown", (e) => { if (e.key === "Escape" && abierto) cerrarCajon(true); });
   // Una herramienta de datos a la vez (DESIGN.md, anexo 2): encender una apaga la anterior.
   const EXCLUSIVAS = ["t-resumen", "t-laderas", "t-inunda", "t-casas", "t-lagos", "t-fonseca", "t-fondo", "t-bosque", "t-altura", "t-seco", "t-calor", "t-noche", "t-apagon", "t-antes", "t-fallas", "t-preguntas", "t-expuestos", "t-sismos", "t-recorrido", "t-medir", "t-aqui", "t-cercana"];
+  // Para la busqueda de lugares: apaga la herramienta activa con su propia limpieza
+  window.cerrarHerramientas = () => EXCLUSIVAS.forEach((id) => { const x = $(id); if (x && x.getAttribute("aria-pressed") === "true") x.click(); });
   barra.addEventListener("click", (e) => {
     const b = e.target.closest(".btn"); if (!b) return;
     if (EXCLUSIVAS.includes(b.id) && b.getAttribute("aria-pressed") !== "true")

@@ -1357,6 +1357,7 @@ function goPlace(texto){
   const p=PLACES.find(x=>norm(x.name)===t)||PLACES.find(x=>norm(x.name).startsWith(t))||PLACES.find(x=>norm(x.name).includes(t));
   const msg=$("q-msg");
   if(!p){ msg.textContent=`No encontré «${texto}» entre los lugares del proyecto.`; return; }
+  window.cerrarHerramientas?.(); // el resultado de otra herramienta no debe quedarse en la hoja
   msg.textContent=`${p.name}: ${p.tipo}, ${p.pais}.`;
   const rm=matchMedia("(prefers-reduced-motion: reduce)").matches;
   map.flyTo([p.lat,p.lon],p.tipo.startsWith("Río")?10:11,{duration:rm?0:.8});
