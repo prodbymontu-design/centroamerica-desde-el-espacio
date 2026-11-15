@@ -321,7 +321,7 @@ window.lugarES = (s) => {
   const cajon = document.createElement("section");
   cajon.className = "cajon"; cajon.id = "cajon"; cajon.hidden = true;
   cajon.setAttribute("aria-labelledby", "cajon-tit");
-  cajon.innerHTML = `<div class="cajon-cab"><h2 id="cajon-tit"></h2><button type="button" class="cerrar" id="cajon-cerrar" aria-label="Cerrar el panel">Cerrar</button></div><div id="cajon-capas"></div>`;
+  cajon.innerHTML = `<div class="cajon-cab"><h2 id="cajon-tit">Capas</h2><button type="button" class="cerrar" id="cajon-cerrar" aria-label="Cerrar el panel">Cerrar</button></div><div id="cajon-capas"></div>`;
   cajon.querySelector("#cajon-capas").append(nota, $("menu"));
   cajon.append(barra);
   const hoja = document.createElement("section");

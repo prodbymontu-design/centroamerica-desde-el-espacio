@@ -345,3 +345,6 @@ body:has(#visor) .visor::after{display:none}
 .visor .hoja .resumen button{border-radius:14px!important;padding:10px 16px!important}
 /* Barra inferior en el celular: 8 botones de al menos 44 px de ancho desde 360 px */
 @media (max-width:700px){.visor .riel{padding:4px!important;gap:0!important}}
+
+/* Barra inferior a 320 px: los 8 botones no caben a 44 px, así que la barra se desliza de lado */
+@media (max-width:359px){.visor .riel{overflow-x:auto;justify-content:flex-start;scrollbar-width:none}.visor .riel::-webkit-scrollbar{display:none}.visor .riel button{flex:0 0 44px;min-width:44px}}

@@ -91,10 +91,10 @@ dl.ficha dd{margin:0;font-weight:700;text-align:right}
 <header class="placa top-mapa">
   <nav class="nav ancho" aria-label="Sitio">
     <a class="marca" href="./">Centroamérica desde el espacio</a>
-    <a href="valle-sula.html">Eta e Iota</a>
-    <a href="plataforma.html">Plataforma</a>
-    <a href="municipios.html" aria-current="page">Mi municipio</a>
-    <a href="cielo.html">El cielo</a>
+    <a href="valle-sula">Eta e Iota</a>
+    <a href="plataforma">Plataforma</a>
+    <a href="municipios" aria-current="page">Mi municipio</a>
+    <a href="cielo">El cielo</a>
   </nav>
 </header>
 <main>
@@ -227,7 +227,7 @@ function mostrar(id){
     </dl>
     <h3 class="nota" style="margin-top:24px">Hoy en el municipio</h3>
     <dl class="ficha" id="hoy" aria-busy="true"><dt>Calculando</dt><dd class="muted">Juntando satélites, sismos y alertas…</dd></dl>
-    <p class="small"><a href="plataforma.html">Ver ríos, sismos y satélite en la plataforma</a></p>`;
+    <p class="small"><a href="plataforma">Ver ríos, sismos y satélite en la plataforma</a></p>`;
   document.getElementById("fav").addEventListener("click",()=>{ guardarFavorito(favorito()===id?null:id); mostrar(id); });
   hoyEn(id,f);
 }
