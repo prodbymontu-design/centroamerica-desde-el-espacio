@@ -30,6 +30,10 @@ DECIMALES = 4
 AGENTE = {"User-Agent": "centroamerica-desde-el-espacio (UNAH)"}
 
 
+# El Smithsonian escribe los nombres sin tildes
+TILDES = {"San Cristobal": "San Cristóbal", "Concepcion": "Concepción", "Cosiguina": "Cosigüina", "Atitlan": "Atitlán", "Toliman": "Tolimán", "Santa Maria": "Santa María", "Tacana": "Tacaná", "Poas": "Poás", "Irazu": "Irazú", "Rincon de la Vieja": "Rincón de la Vieja", "Usulutan": "Usulután"}
+
+
 def bajar(url):
     with urllib.request.urlopen(urllib.request.Request(url, headers=AGENTE), timeout=300) as r:
         return json.load(r)
@@ -48,7 +52,7 @@ def main():
     volcanes = []
     for f in bajar(VOLCANES)["features"]:
         p = f["properties"]
-        volcanes.append({"n": p["Volcano_Name"], "pais": p["Country"], "tipo": p["Primary_Volcano_Type"],
+        volcanes.append({"n": TILDES.get(p["Volcano_Name"], p["Volcano_Name"]), "pais": p["Country"], "tipo": p["Primary_Volcano_Type"],
                          "ultima": p.get("Last_Eruption_Year"), "alt": p.get("Elevation"),
                          "lat": round(p["Latitude"], 3), "lon": round(p["Longitude"], 3), "id": p["Volcano_Number"]})
     print(f"  {len(volcanes)} volcanes", flush=True)
