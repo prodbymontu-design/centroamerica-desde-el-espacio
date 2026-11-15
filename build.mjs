@@ -10,7 +10,7 @@ import { extraerJS, extraerPagina, traducirJS, traducirPagina } from "./i18n/tex
 
 const SALIDA = "dist";
 const SITIO = "https://centroamerica-desde-el-espacio.prodbymontu.workers.dev/";
-const PAGINAS = ["index.html", "en.html", "honduras.html", "el_salvador.html", "plataforma.html", "valle-sula.html", "municipios.html", "cielo.html"];
+const PAGINAS = ["index.html", "en.html", "honduras.html", "el_salvador.html", "plataforma.html", "valle-sula.html", "municipios.html", "cielo.html", "404.html"];
 // Hojas de estilo y scripts compartidos por varias páginas (se publican comprimidos).
 const RECURSOS = ["atlas.css", "herramientas.js", "vivo.js", "muestras.js", "sw.js"];
 // Imágenes propias del sitio (ya optimizadas): se copian tal cual.
@@ -107,3 +107,7 @@ console.log(`data/: ${datos.length} archivo(s) → ${datos.join(", ")}`);
 await cp("nav-liquida.js", `${SALIDA}/nav-liquida.js`);
 
 await cp("motion.js", `${SALIDA}/motion.js`);
+
+// Ícono para navegadores y buscadores que piden /favicon.ico
+await cp("favicon.ico", `${SALIDA}/favicon.ico`);
+await cp("favicon.svg", `${SALIDA}/favicon.svg`);
