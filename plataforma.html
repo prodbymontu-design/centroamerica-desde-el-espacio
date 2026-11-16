@@ -1287,7 +1287,7 @@ const LEGENDS={
   ndvi:{img:"https://gibs.earthdata.nasa.gov/legends/MODIS_NDVI_H.svg"},
   health:{html:steps([["#FF5A7A","Hospital, clínica o consultorio (OSM)"]])},
   schools:{html:steps([["#7FB2FF","Escuela o universidad (OSM)"]])},
-  iss:{html:`<small>🛰️ posición actual; línea punteada: próximos 90 min.</small>`},
+  iss:{html:`<small><span class="iss-icon" style="display:inline-block;width:10px;height:10px;vertical-align:-1px;margin:0 6px 0 2px"></span>posición actual; línea punteada: próximos 90 min.</small>`},
 };
 LAYERS.forEach(l=>{ if(!l.legend&&LEGENDS[l.id]) l.legend=LEGENDS[l.id]; if(REG[l.id]) REG[l.id].legend=l.legend; });
 
