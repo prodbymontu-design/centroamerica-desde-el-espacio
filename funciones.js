@@ -1,0 +1,292 @@
+/* funciones.js — cuatro funciones nuevas para la plataforma:
+   1) Tarjeta para WhatsApp: «Hoy en tu municipio» como imagen lista para compartir.
+   2) Modo crisis automático: aviso con acciones cuando la lluvia, un sismo o una tormenta lo justifican.
+   3) ¿Qué pasó aquí?: la historia de un punto (sismos fuertes desde 1900 y huracanes cercanos).
+   4) Repetición: los sismos de las últimas 24 h o 7 días, en el orden en que ocurrieron.
+   Independiente del resto del código: toma el mapa de Leaflet al crearse y lee los datos con adaptadores
+   que toleran formatos distintos (si no reconoce un archivo, lo omite sin romper nada).
+   Debe cargarse después de leaflet.js y antes del script que crea el mapa. */
+(() => {
+  "use strict";
+  if (!window.L || window.__funcionesCDE) return;
+  window.__funcionesCDE = true;
+  L.Map.addInitHook(function () { if (!window.__mapaCDE) window.__mapaCDE = this; });
+
+  const ES = !/^en/i.test(document.documentElement.lang || "es");
+  const T = (es, en) => (ES ? es : en);
+  const QUIETO = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const NUM = (n, d = 0) => Number(n).toLocaleString(ES ? "es" : "en-US", { maximumFractionDigits: d, minimumFractionDigits: d });
+  const fetchJ = (u) => fetch(u, { cache: "no-cache" }).then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); });
+  const km = (a, b, c, d) => { const R = 6371, r = Math.PI / 180, x = Math.sin(((c - a) * r) / 2) ** 2 + Math.cos(a * r) * Math.cos(c * r) * Math.sin(((d - b) * r) / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(x)); };
+  const el = (tag, attrs = {}, hijos = []) => { const e = document.createElement(tag); for (const k in attrs) { if (k === "texto") e.textContent = attrs[k]; else if (k.startsWith("on")) e.addEventListener(k.slice(2), attrs[k]); else e.setAttribute(k, attrs[k]); } [].concat(hijos).forEach((h) => h && e.append(h)); return e; };
+  const REGION = { s: 11.5, n: 17.5, o: -91.5, e: -82.0 };   // Honduras, El Salvador y alrededores
+  const enRegion = (lat, lon) => lat >= REGION.s && lat <= REGION.n && lon >= REGION.o && lon <= REGION.e;
+  const USGS = (rango) => `https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/2.5_${rango}.geojson`;
+  const hoy = () => new Date().toLocaleDateString(ES ? "es-HN" : "en-US", { weekday: "long", day: "numeric", month: "long" });
+
+  /* ---------- datos, con caché y adaptadores ---------- */
+  const cache = {};
+  const una = (k, f) => (cache[k] ||= f().catch((e) => { delete cache[k]; throw e; }));
+  const datos = {
+    municipios: () => una("mun", async () => {
+      const g = await fetchJ("data/municipios.geojson"), out = [];
+      for (const f of g.features || []) {
+        const geo = f.geometry; if (!geo) continue;
+        const polys = geo.type === "MultiPolygon" ? geo.coordinates : [geo.coordinates];
+        const ring = polys.map((p) => p[0]).sort((a, b) => b.length - a.length)[0] || [];
+        const lon = ring.reduce((s, c) => s + c[0], 0) / (ring.length || 1), lat = ring.reduce((s, c) => s + c[1], 0) / (ring.length || 1);
+        out.push({ id: String(f.id ?? f.properties?.id ?? ""), n: f.properties?.n || "", p: f.properties?.p || "", lat, lon });
+      }
+      return out;
+    }),
+    lluvia: () => una("lluvia", async () => { const d = await fetchJ("data/lluvia_municipios.json"); return { fechas: d.fechas || [], m: d.municipios || {} }; }),
+    focos: () => una("focos", async () => {
+      const d = await fetchJ("data/focos.json"), lista = Array.isArray(d) ? d : d.focos || d.features || [];
+      const campos = d.campos || [], iT = campos.findIndex((c) => /hora|fecha|time|date/i.test(c));
+      const hora = (v) => { if (v == null) return null; const t = typeof v === "number" ? (v < 1e11 ? v * 1000 : v) : Date.parse(/Z|[+-]\d\d:?\d\d$/.test(v) ? v : String(v).replace(" ", "T") + "Z"); return isFinite(t) ? t : null; };
+      return lista.map((x) => Array.isArray(x) ? { lat: +x[0], lon: +x[1], t: iT >= 0 ? hora(x[iT]) : null } : x.geometry ? { lat: +x.geometry.coordinates[1], lon: +x.geometry.coordinates[0], t: hora(x.properties && (x.properties.time || x.properties.hora_utc)) } : { lat: +(x.lat ?? x.latitude), lon: +(x.lon ?? x.longitude), t: hora(x.hora_utc || x.time) }).filter((f) => isFinite(f.lat) && isFinite(f.lon));
+    }),
+    tormentas: () => una("nhc", async () => {
+      const d = await fetchJ("data/nhc_current.json"), lista = d.activeStorms || d.storms || [];
+      return lista.map((s) => ({ nombre: s.name || s.nombre || "", lat: +(s.latitudeNumeric ?? s.lat), lon: +(s.longitudeNumeric ?? s.lon), tipo: s.classification || "" })).filter((s) => isFinite(s.lat) && isFinite(s.lon));
+    }),
+    sismos: (rango) => una("usgs" + rango, async () => {
+      const d = await fetchJ(USGS(rango));
+      return (d.features || []).map((f) => ({ lat: f.geometry.coordinates[1], lon: f.geometry.coordinates[0], mag: f.properties.mag, t: f.properties.time, lugar: (window.lugarES || String)(f.properties.place || "") })).filter((s) => enRegion(s.lat, s.lon));
+    }),
+    huracanes: () => una("hur", async () => {
+      const d = await fetchJ("data/huracanes.json"), out = [];
+      if (Array.isArray(d.features)) {   // GeoJSON: coordenadas [lon, lat]
+        for (const f of d.features) {
+          const geo = f.geometry, p = f.properties || {};
+          const lineas = !geo ? [] : geo.type === "LineString" ? [geo.coordinates] : geo.type === "MultiLineString" ? geo.coordinates : [];
+          const puntos = lineas.flat().filter((c) => Array.isArray(c)).map((c) => [c[1], c[0]]);
+          if (puntos.length) out.push({ nombre: p.name || p.nombre || p.NAME || "", anio: p.year || p.season || p.anio || p.SEASON || "", puntos });
+        }
+      } else {   // formato propio (IBTrACS del proyecto): el orden de las columnas viene en «campos_punto»
+        const campos = d.campos_punto || d.campos || ["lat", "lon"], iLat = Math.max(0, campos.indexOf("lat")), iLon = campos.indexOf("lon") >= 0 ? campos.indexOf("lon") : 1;
+        const iFecha = campos.findIndex((c) => /fecha|hora|time|date/i.test(c));
+        const lista = Object.values(d).find((v) => Array.isArray(v) && v.length && typeof v[0] === "object" && !Array.isArray(v[0])) || [];
+        for (const t of lista) {
+          const pts = Object.values(t).find((v) => Array.isArray(v) && v.length && Array.isArray(v[0]) && isFinite(+v[0][iLat]));
+          if (!pts) continue;
+          const anio = t.temporada || t.anio || t.year || t.season || (iFecha >= 0 ? String(pts[0][iFecha] || "").slice(0, 4) : "");
+          out.push({ nombre: t.nombre || t.name || t.n || "", anio, puntos: pts.map((c) => [+c[iLat], +c[iLon]]) });
+        }
+      }
+      return out.length ? out : null;   // formato no reconocido: mejor no decir nada que decir «ninguno»
+    }),
+  };
+
+  /* ---------- estilos (vidrio, como el resto del sitio) ---------- */
+  document.head.append(el("style", { texto: `
+.fn-panel{position:fixed;z-index:1300;left:50%;bottom:calc(var(--alto-riel,0px) + 16px);transform:translateX(-50%);width:min(440px,calc(100vw - 24px));max-height:min(70vh,560px);overflow:auto;padding:18px;border-radius:20px;color:#fff;
+  background:linear-gradient(180deg,rgba(255,255,255,.08),rgba(255,255,255,.02)),rgba(12,12,14,.94);border:1px solid rgba(255,255,255,.16);box-shadow:inset 0 1px 1px rgba(255,255,255,.3),0 24px 60px -20px rgba(0,0,0,.9);
+  font:400 15px/1.5 var(--familia,Inter,system-ui,sans-serif);animation:fn-entra .45s cubic-bezier(.2,.8,.2,1) both}
+@keyframes fn-entra{from{opacity:0;transform:translate(-50%,14px)}to{opacity:1;transform:translate(-50%,0)}}
+.fn-panel h3{margin:0 0 6px;font-size:1.15rem;font-weight:650;letter-spacing:-.02em}.fn-panel p{margin:6px 0;color:#C9CBD1}
+.fn-panel .fn-cerrar{position:absolute;top:8px;right:8px;width:44px;height:44px;border:0;border-radius:12px;background:transparent;color:#fff;font-size:22px;cursor:pointer}
+.fn-panel .fn-fila{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+.fn-boton{min-height:44px;padding:0 18px;border:0;border-radius:999px;color:#fff;font:600 15px var(--familia,Inter,system-ui,sans-serif);cursor:pointer;
+  background:linear-gradient(-75deg,rgba(255,255,255,.05),rgba(255,255,255,.18),rgba(255,255,255,.05));box-shadow:inset 0 -.125em .125em rgba(255,255,255,.4),inset 0 0 0 1px rgba(255,255,255,.28)}
+.fn-boton:hover{background:rgba(255,255,255,.16)}
+.fn-campo{width:100%;min-height:44px;margin-top:10px;padding:0 14px;border-radius:12px;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.05);color:#fff;font:inherit;box-sizing:border-box}
+.fn-lista{list-style:none;margin:8px 0 0;padding:0}.fn-lista li{padding:8px 0;border-top:1px solid rgba(255,255,255,.08)}.fn-lista b{color:#fff}
+#fn-crisis{position:fixed;z-index:1250;left:50%;top:calc(var(--alto-barra,108px) - 10px);transform:translateX(-50%);width:min(760px,calc(100vw - 24px));padding:14px 16px 14px 18px;border-radius:18px;color:#fff;
+  background:linear-gradient(160deg,rgba(255,90,95,.32),rgba(255,90,95,.10) 60%),rgba(20,10,12,.92);border:1px solid rgba(255,107,94,.6);box-shadow:0 18px 50px -18px rgba(255,90,95,.55);
+  display:flex;gap:12px;align-items:center;flex-wrap:wrap;font:500 15px/1.4 var(--familia,Inter,system-ui,sans-serif);animation:fn-baja .6s cubic-bezier(.2,.8,.2,1) both}
+@keyframes fn-baja{from{opacity:0;transform:translate(-50%,-14px)}to{opacity:1;transform:translate(-50%,0)}}
+#fn-crisis .fn-punto{width:12px;height:12px;border-radius:50%;background:#FF5A5F;flex:none;animation:fn-late 1.6s ease-in-out infinite}
+@keyframes fn-late{0%,100%{box-shadow:0 0 0 0 rgba(255,90,95,.6)}50%{box-shadow:0 0 0 10px rgba(255,90,95,0)}}
+#fn-crisis .fn-texto{flex:1 1 260px}#fn-crisis a{color:#fff}
+.fn-reloj{position:fixed;z-index:1300;left:50%;top:calc(var(--alto-barra,108px) + 6px);transform:translateX(-50%);padding:10px 16px;border-radius:14px;background:rgba(12,12,14,.9);border:1px solid rgba(255,255,255,.2);color:#fff;font:600 15px var(--familia,Inter,system-ui,sans-serif);font-variant-numeric:tabular-nums}
+.fn-onda{fill:none;stroke:#FFD27A;stroke-width:2;transform-box:fill-box;transform-origin:center;animation:fn-onda 1.6s ease-out forwards}
+@keyframes fn-onda{from{opacity:1;transform:scale(.2)}to{opacity:0;transform:scale(1.6)}}
+@media (prefers-reduced-motion:reduce){.fn-panel,#fn-crisis,#fn-crisis .fn-punto,.fn-onda{animation:none}}
+` }));
+
+  let panelAbierto = null;
+  const panel = (titulo, contenido) => {
+    if (panelAbierto) panelAbierto.remove();
+    const p = el("section", { class: "fn-panel", role: "dialog", "aria-label": titulo }, [
+      el("button", { class: "fn-cerrar", type: "button", "aria-label": T("Cerrar", "Close"), texto: "×", onclick: () => { p.remove(); panelAbierto = null; } }),
+      el("h3", { texto: titulo }), ...[].concat(contenido)]);
+    document.body.append(p); panelAbierto = p; p.querySelector("button, input")?.focus({ preventScroll: true });
+    return p;
+  };
+
+  /* ======================= 1) Tarjeta para WhatsApp ======================= */
+  async function resumenDe(m) {
+    const [ll, focos, sis, torm] = await Promise.all([datos.lluvia().catch(() => null), datos.focos().catch(() => []), datos.sismos("day").catch(() => []), datos.tormentas().catch(() => [])]);
+    const serie = ll && ll.m[m.id] || [];
+    return {
+      lluviaHoy: serie[0] ? +serie[0][0] : null, lluvia48: serie.slice(0, 2).reduce((s, x) => s + (+x[0] || 0), 0) || (serie.length ? 0 : null),
+      focos25: focos.filter((f) => km(m.lat, m.lon, f.lat, f.lon) <= 25).length,
+      sismos: sis.filter((s) => km(m.lat, m.lon, s.lat, s.lon) <= 150).sort((a, b) => b.mag - a.mag),
+      tormenta: torm.map((t) => ({ ...t, d: km(m.lat, m.lon, t.lat, t.lon) })).sort((a, b) => a.d - b.d)[0] || null,
+    };
+  }
+  function dibujarTarjeta(m, r) {
+    const c = el("canvas"); c.width = 1080; c.height = 1350; const x = c.getContext("2d");
+    const g = x.createLinearGradient(0, 0, 0, 1350); g.addColorStop(0, "#05070c"); g.addColorStop(1, "#000"); x.fillStyle = g; x.fillRect(0, 0, 1080, 1350);
+    for (let i = 0; i < 160; i++) { x.fillStyle = `rgba(255,255,255,${(Math.random() * 0.5 + 0.1).toFixed(2)})`; x.fillRect(Math.random() * 1080, Math.random() * 520, 2, 2); }
+    const F = (peso, tam) => `${peso} ${tam}px Inter, -apple-system, system-ui, sans-serif`;
+    x.fillStyle = "#A8A9AF"; x.font = F(600, 30); x.fillText(T("HOY EN", "TODAY IN").split("").join(String.fromCharCode(8202)), 80, 140);
+    x.fillStyle = "#fff"; x.font = F(700, m.n.length > 16 ? 76 : 96); x.fillText(m.n, 80, 250, 920);
+    x.fillStyle = "#C9CBD1"; x.font = F(400, 36); x.fillText(`${m.p === "SV" ? "El Salvador" : "Honduras"} · ${hoy()}`, 80, 310, 920);
+    const filas = [
+      ["#4CC3FF", T("Lluvia hoy", "Rain today"), r.lluviaHoy == null ? T("sin dato", "no data") : `${NUM(r.lluviaHoy, 1)} mm`, r.lluviaHoy >= 50],
+      ["#4CC3FF", T("Lluvia en 48 h", "Rain in 48 h"), r.lluvia48 == null ? T("sin dato", "no data") : `${NUM(r.lluvia48, 1)} mm`, r.lluvia48 >= 80],
+      ["#FFD27A", T("Sismos a menos de 150 km (24 h)", "Quakes within 150 km (24 h)"), r.sismos.length ? `${r.sismos.length} · M ${NUM(r.sismos[0].mag, 1)}` : T("ninguno", "none"), r.sismos.some((s) => s.mag >= 5)],
+      ["#FF8A3D", T("Focos de calor a 25 km", "Hotspots within 25 km"), String(r.focos25), r.focos25 >= 10],
+      ["#B9A4FF", T("Tormenta más cercana", "Nearest storm"), r.tormenta ? `${r.tormenta.nombre} · ${NUM(r.tormenta.d)} km` : T("ninguna activa", "none active"), r.tormenta && r.tormenta.d < 600],
+    ];
+    filas.forEach(([color, et, val, alerta], i) => {
+      const y = 420 + i * 150;
+      x.fillStyle = alerta ? "rgba(255,90,95,.16)" : "rgba(255,255,255,.06)"; x.beginPath(); x.roundRect(60, y, 960, 126, 28); x.fill();
+      x.strokeStyle = alerta ? "rgba(255,107,94,.7)" : "rgba(255,255,255,.14)"; x.lineWidth = 2; x.stroke();
+      x.fillStyle = color; x.beginPath(); x.arc(110, y + 63, 12, 0, 6.283); x.fill();
+      x.fillStyle = "#C9CBD1"; x.font = F(500, 32); x.fillText(et, 146, y + 74, 520);
+      x.fillStyle = "#fff"; x.font = F(700, 44); x.textAlign = "right"; x.fillText(val, 990, y + 78, 330); x.textAlign = "left";
+    });
+    x.fillStyle = "#A8A9AF"; x.font = F(400, 28);
+    x.fillText(T("No es un sistema oficial de alerta. En una emergencia, sigue a COPECO", "Not an official alert system. In an emergency, follow COPECO"), 80, 1210, 920);
+    x.fillText(T("o a Protección Civil.", "or Civil Protection."), 80, 1250, 920);
+    x.fillStyle = "#fff"; x.font = F(600, 30); x.fillText("centroamerica-desde-el-espacio.prodbymontu.workers.dev", 80, 1310, 920);
+    return c;
+  }
+  async function abrirTarjeta() {
+    const lugares = await fetchJ("data/lugares_municipios.json").catch(() => []);
+    const lista = el("datalist", { id: "fn-mun-lista" }, lugares.map((l) => el("option", { value: l.n, texto: l.p === "SV" ? "El Salvador" : "Honduras" })));
+    const campo = el("input", { class: "fn-campo", list: "fn-mun-lista", placeholder: T("Escribe tu municipio", "Type your municipality"), "aria-label": T("Municipio", "Municipality") });
+    const estado = el("p", { role: "status", "aria-live": "polite" });
+    const sin = (s) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+    const crear = async () => {
+      estado.textContent = T("Preparando la tarjeta…", "Preparing the card…");
+      const muni = await datos.municipios().catch(() => []);
+      const m = muni.find((x) => sin(x.n) === sin(campo.value)) || muni.find((x) => sin(x.n).startsWith(sin(campo.value)));
+      if (!m || !campo.value.trim()) { estado.textContent = T("No encontré ese municipio.", "I couldn't find that municipality."); return; }
+      const c = dibujarTarjeta(m, await resumenDe(m)), blob = await new Promise((ok) => c.toBlob(ok, "image/png"));
+      const archivo = new File([blob], `hoy-${sin(m.n).replace(/\s+/g, "-")}.png`, { type: "image/png" });
+      const texto = T(`Hoy en ${m.n}, según datos satelitales:`, `Today in ${m.n}, from satellite data:`) + " https://centroamerica-desde-el-espacio.prodbymontu.workers.dev/municipios";
+      if (navigator.canShare && navigator.canShare({ files: [archivo] })) {
+        try { await navigator.share({ files: [archivo], text: texto }); estado.textContent = T("Listo.", "Done."); return; } catch (e) { if (e.name === "AbortError") { estado.textContent = ""; return; } }
+      }
+      const url = URL.createObjectURL(blob), a = el("a", { href: url, download: archivo.name }); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 4000);
+      estado.textContent = T("Imagen descargada. Adjúntala en WhatsApp.", "Image downloaded. Attach it in WhatsApp.");
+    };
+    campo.addEventListener("keydown", (e) => { if (e.key === "Enter") crear(); });
+    panel(T("Compartir por WhatsApp", "Share on WhatsApp"), [el("p", { texto: T("Una imagen con la lluvia, los sismos, los focos de calor y las tormentas de hoy en tu municipio.", "An image with today's rain, quakes, hotspots and storms in your municipality.") }), lista, campo,
+      el("div", { class: "fn-fila" }, [el("button", { class: "fn-boton", type: "button", texto: T("Crear y compartir", "Create and share"), onclick: crear })]), estado]);
+  }
+
+  /* ======================= 2) Modo crisis automático ======================= */
+  async function revisarCrisis() {
+    const clave = "fn-crisis-" + new Date().toISOString().slice(0, 10);
+    try { if (sessionStorage.getItem(clave)) return; } catch (e) {}
+    const [ll, sis, torm] = await Promise.all([datos.lluvia().catch(() => null), datos.sismos("day").catch(() => []), datos.tormentas().catch(() => [])]);
+    const motivos = [];
+    let lluviosos = [];
+    if (ll) { lluviosos = Object.entries(ll.m).filter(([, s]) => s[0] && +s[0][0] >= 50).sort((x, y) => y[1][0][0] - x[1][0][0]); const fuertes = lluviosos.length; if (fuertes) motivos.push(T(`${fuertes} ${fuertes === 1 ? "municipio con" : "municipios con"} más de 50 mm de lluvia hoy`, `${fuertes} ${fuertes === 1 ? "municipality" : "municipalities"} with more than 50 mm of rain today`)); }
+    const fuerte = sis.filter((s) => s.mag >= 5).sort((a, b) => b.mag - a.mag)[0];
+    if (fuerte) motivos.push(T(`sismo de magnitud ${NUM(fuerte.mag, 1)} ${fuerte.lugar}`, `magnitude ${NUM(fuerte.mag, 1)} quake ${fuerte.lugar}`));
+    const cerca = torm.find((t) => km(14.6, -87, t.lat, t.lon) < 600);
+    if (cerca) motivos.push(T(`${cerca.tipo || "tormenta"} ${cerca.nombre} a ${NUM(km(14.6, -87, cerca.lat, cerca.lon))} km`, `${cerca.tipo || "storm"} ${cerca.nombre}, ${NUM(km(14.6, -87, cerca.lat, cerca.lon))} km away`));
+    if (!motivos.length) return;
+    const banda = el("div", { id: "fn-crisis", role: "alert" }, [
+      el("span", { class: "fn-punto", "aria-hidden": "true" }),
+      el("span", { class: "fn-texto" }, [el("b", { texto: T("Modo crisis: ", "Crisis mode: ") }), motivos.join(" · ") + ". ",
+        el("a", { href: "https://copeco.gob.hn/", target: "_blank", rel: "noopener", texto: "COPECO" }), " · ",
+        el("a", { href: "https://www.proteccioncivil.gob.sv/", target: "_blank", rel: "noopener", texto: T("Protección Civil", "Civil Protection") })]),
+      document.getElementById("t-cercana") && el("button", { class: "fn-boton", type: "button", texto: T("Ayuda más cercana", "Nearest help"), onclick: () => document.getElementById("t-cercana").click() }),
+      el("button", { class: "fn-boton", type: "button", texto: T("Compartir", "Share"), onclick: abrirTarjeta }),
+      el("button", { class: "fn-boton", type: "button", "aria-label": T("Ocultar el aviso por hoy", "Hide for today"), texto: "×", onclick: () => { banda.remove(); try { sessionStorage.setItem(clave, "1"); } catch (e) {} } }),
+    ]);
+    document.body.append(banda);
+    // Los nombres de los municipios más lluviosos llegan después, sin frenar la carga del mapa
+    if (lluviosos.length) (window.requestIdleCallback || ((f) => setTimeout(f, 1500)))(async () => {
+      const muni = await datos.municipios().catch(() => []), nombre = Object.fromEntries(muni.map((m) => [m.id, m.n]));
+      const top = lluviosos.slice(0, 3).map(([id, s]) => nombre[id] && `${nombre[id]} ${NUM(s[0][0])} mm`).filter(Boolean);
+      if (top.length && banda.isConnected) banda.querySelector(".fn-texto").append(el("span", { class: "fn-detalle", texto: " " + T("Los más lluviosos: ", "Wettest: ") + top.join(", ") + "." }));
+    });
+  }
+
+  /* ======================= 3) ¿Qué pasó aquí? ======================= */
+  let capaHistoria = null, esperandoClic = false;
+  async function historia(lat, lon) {
+    const map = window.__mapaCDE; if (!map) return;
+    capaHistoria?.remove();
+    capaHistoria = L.layerGroup([L.circle([lat, lon], { radius: 100000, color: "#FFD27A", weight: 1.5, fill: true, fillOpacity: 0.05, dashArray: "6 6" }), L.circleMarker([lat, lon], { radius: 7, color: "#fff", weight: 2, fillColor: "#FFD27A", fillOpacity: 1 })]).addTo(map);
+    const lista = el("ul", { class: "fn-lista" }), estado = el("p", { texto: T("Consultando el catálogo de USGS y los huracanes…", "Checking the USGS catalog and hurricanes…") });
+    panel(T("¿Qué pasó aquí?", "What happened here?"), [el("p", { texto: `${NUM(lat, 2)}°, ${NUM(lon, 2)}° · ${T("radio de 100 km", "100 km radius")}` }), estado, lista]);
+    const url = `https://earthquake.usgs.gov/fdsnws/event/1/query?format=geojson&latitude=${lat.toFixed(3)}&longitude=${lon.toFixed(3)}&maxradiuskm=100&minmagnitude=5&starttime=1900-01-01&orderby=magnitude&limit=200`;
+    const [sis, hur] = await Promise.all([fetchJ(url).then((d) => d.features || []).catch(() => null), datos.huracanes().catch(() => null)]);
+    estado.remove();
+    if (sis) {
+      const fuerte = sis[0];
+      lista.append(el("li", {}, [el("b", { texto: T(`${sis.length} ${sis.length === 1 ? "sismo" : "sismos"} de magnitud 5 o más desde 1900`, `${sis.length} magnitude 5+ ${sis.length === 1 ? "quake" : "quakes"} since 1900`) }),
+        fuerte ? ` · ${T("el mayor", "largest")}: M ${NUM(fuerte.properties.mag, 1)}, ${new Date(fuerte.properties.time).getFullYear()}` : ""]));
+      sis.slice(0, 40).forEach((f) => capaHistoria.addLayer(L.circleMarker([f.geometry.coordinates[1], f.geometry.coordinates[0]], { radius: 3 + (f.properties.mag - 5) * 3, color: "#FFD27A", weight: 1, fillOpacity: 0.35 })));
+    } else lista.append(el("li", { texto: T("No se pudo consultar el catálogo de sismos de USGS.", "Couldn't reach the USGS earthquake catalog.") }));
+    if (hur && hur.length) {
+      const cerca = hur.map((h) => ({ ...h, d: Math.min(...h.puntos.map((c) => km(lat, lon, c[0], c[1]))) })).filter((h) => h.d <= 100).sort((a, b) => (+b.anio || 0) - (+a.anio || 0));
+      lista.append(el("li", {}, [el("b", { texto: T(`${cerca.length} ${cerca.length === 1 ? "ciclón pasó" : "ciclones pasaron"} a menos de 100 km`, `${cerca.length} ${cerca.length === 1 ? "cyclone passed" : "cyclones passed"} within 100 km`) }),
+        cerca.length ? ` · ${cerca.slice(0, 5).map((h) => `${h.nombre} ${h.anio}`.trim()).join(", ")}` : ""]));
+    } else if (hur) lista.append(el("li", { texto: T("No hay huracanes registrados en el archivo.", "No hurricanes in the file.") }));
+    map.flyToBounds(L.latLng(lat, lon).toBounds(220000), { duration: QUIETO ? 0 : 0.8 });
+  }
+  function modoHistoria() {
+    const map = window.__mapaCDE; if (!map) return;
+    esperandoClic = true; map.getContainer().style.cursor = "crosshair";
+    panel(T("¿Qué pasó aquí?", "What happened here?"), [el("p", { texto: T("Toca cualquier punto del mapa para ver su historia: sismos fuertes desde 1900 y huracanes que pasaron cerca.", "Tap anywhere on the map to see its history: strong quakes since 1900 and nearby hurricanes.") })]);
+    map.once("click", (e) => { esperandoClic = false; map.getContainer().style.cursor = ""; historia(e.latlng.lat, e.latlng.lng); });
+  }
+
+  /* ======================= 4) Repetición ======================= */
+  let repitiendo = false;
+  async function repetir(rango) {
+    const map = window.__mapaCDE; if (!map || repitiendo) return;
+    const ini = Date.now() - (rango === "day" ? 864e5 : 6048e5), fin = Date.now();
+    const [sis, focos] = await Promise.all([datos.sismos(rango).catch(() => []), datos.focos().catch(() => [])]);
+    const ev = [...sis.map((s) => ({ ...s, tipo: "s" })), ...focos.filter((f) => f.t && f.t >= ini && f.t <= fin && enRegion(f.lat, f.lon)).map((f) => ({ ...f, tipo: "f" }))].sort((a, b) => a.t - b.t);
+    if (!ev.length) { panel(T("Repetición", "Replay"), [el("p", { texto: T("No hubo sismos de magnitud 2,5 o más ni focos de calor con hora en este periodo.", "No magnitude 2.5+ quakes or timed hotspots in this period.") })]); return; }
+    panelAbierto?.remove(); panelAbierto = null; repitiendo = true;
+    const DUR = QUIETO ? 1 : 12000, reloj = el("div", { class: "fn-reloj", role: "status", "aria-live": "off" }); document.body.append(reloj);
+    const capa = L.layerGroup().addTo(map); let i = 0, nS = 0, nF = 0; const t0 = performance.now();
+    const cuenta = () => [nS ? `${nS} ${T(nS === 1 ? "sismo" : "sismos", nS === 1 ? "quake" : "quakes")}` : "", nF ? `${NUM(nF)} ${T(nF === 1 ? "foco de calor" : "focos de calor", nF === 1 ? "hotspot" : "hotspots")}` : ""].filter(Boolean).join(" · ") || T("sin eventos aún", "no events yet");
+    const cuadro = (ahora) => {
+      const u = Math.min(1, (ahora - t0) / DUR), t = ini + (fin - ini) * u;
+      while (i < ev.length && ev[i].t <= t) {
+        const e = ev[i++];
+        if (e.tipo === "f") { nF++; capa.addLayer(L.circleMarker([e.lat, e.lon], { radius: 3, stroke: false, fillColor: "#FF8A3D", fillOpacity: 0.85, interactive: false })); continue; }
+        nS++; const r = 4 + (e.mag - 2.5) * 4;
+        capa.addLayer(L.circleMarker([e.lat, e.lon], { radius: r, color: "#FFD27A", weight: 1.5, fillColor: "#FFD27A", fillOpacity: 0.45 }).bindTooltip(`M ${NUM(e.mag, 1)} · ${e.lugar}`));
+        if (!QUIETO) { const onda = L.circleMarker([e.lat, e.lon], { radius: r * 2.2, className: "fn-onda" }).addTo(capa); setTimeout(() => capa.removeLayer(onda), 1700); }
+      }
+      reloj.textContent = new Date(t).toLocaleString(ES ? "es" : "en-US", { weekday: "short", hour: "2-digit", minute: "2-digit" }) + " · " + cuenta();
+      if (u < 1) requestAnimationFrame(cuadro);
+      else { repitiendo = false; reloj.textContent = cuenta() + " · " + T("repetición terminada", "replay finished"); setTimeout(() => reloj.remove(), 4000); setTimeout(() => map.removeLayer(capa), 30000); }
+    };
+    requestAnimationFrame(cuadro);
+  }
+  function abrirRepeticion() {
+    panel(T("Repetición", "Replay"), [el("p", { texto: T("Los sismos (USGS, en vivo) y los focos de calor (NASA FIRMS) aparecen en el orden en que ocurrieron.", "Quakes (live USGS) and hotspots (NASA FIRMS) appear in the order they happened.") }),
+      el("div", { class: "fn-fila" }, [el("button", { class: "fn-boton", type: "button", texto: T("Últimas 24 horas", "Last 24 hours"), onclick: () => repetir("day") }),
+        el("button", { class: "fn-boton", type: "button", texto: T("Últimos 7 días", "Last 7 days"), onclick: () => repetir("week") })])]);
+  }
+
+  /* ---------- botones en el grupo «Herramientas» (o flotantes si no existe) ---------- */
+  function instalar() {
+    const BOTONES = [["fn-tarjeta", T("Compartir por WhatsApp", "Share on WhatsApp"), abrirTarjeta], ["fn-historia", T("¿Qué pasó aquí?", "What happened here?"), modoHistoria], ["fn-repetir", T("Repetir las últimas horas", "Replay recent hours"), abrirRepeticion]];
+    const ancla = document.getElementById("t-aqui");
+    BOTONES.forEach(([id, nombre, fn]) => {
+      if (document.getElementById(id)) return;
+      const b = el("button", { id, type: "button", class: ancla ? ancla.className : "fn-boton", texto: nombre, onclick: fn });
+      if (ancla && ancla.parentElement) ancla.parentElement.append(b);
+    });
+    addEventListener("keydown", (e) => { if (e.key === "Escape" && panelAbierto) { panelAbierto.remove(); panelAbierto = null; } });
+    setTimeout(revisarCrisis, 2500);
+  }
+  window.fnCDE = { abrirTarjeta, modoHistoria, historia, abrirRepeticion, repetir, revisarCrisis };
+  document.readyState === "loading" ? document.addEventListener("DOMContentLoaded", instalar) : setTimeout(instalar, 0);
+})();

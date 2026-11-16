@@ -111,3 +111,6 @@ await cp("motion.js", `${SALIDA}/motion.js`);
 // Ícono para navegadores y buscadores que piden /favicon.ico
 await cp("favicon.ico", `${SALIDA}/favicon.ico`);
 await cp("favicon.svg", `${SALIDA}/favicon.svg`);
+
+// Funciones nuevas (tarjeta, modo crisis, historia, repeticion)
+await cp("funciones.js", `${SALIDA}/funciones.js`);
