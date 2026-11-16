@@ -275,6 +275,55 @@
         el("button", { class: "fn-boton", type: "button", texto: T("Últimos 7 días", "Last 7 days"), onclick: () => repetir("week") })])]);
   }
 
+
+  /* ======================= 5) Mapa despejado ======================= */
+  // Buscador que se pliega en una lupa, créditos plegados en «Fuentes», aviso compacto abajo y zoom abajo a la derecha.
+  document.head.append(el("style", { texto: `
+.fn-lupa{width:44px;height:44px;flex:none;display:inline-grid;place-items:center;border:0;border-radius:12px;cursor:pointer;color:#fff;
+  background:linear-gradient(180deg,rgba(255,255,255,.12),rgba(255,255,255,.04)),rgba(12,12,14,.82);box-shadow:inset 0 1px 0 rgba(255,255,255,.35),inset 0 0 0 1px rgba(255,255,255,.18);transition:transform .25s cubic-bezier(.3,1.5,.5,1)}
+.fn-lupa:hover{transform:scale(1.06)}.fn-lupa:active{transform:scale(.94)}
+.search.fn-con-lupa{display:flex!important;align-items:flex-start;gap:8px}
+.search.fn-con-lupa form{transition:max-width .5s cubic-bezier(.2,.8,.2,1),opacity .35s ease;max-width:440px;opacity:1;overflow:hidden}
+.search.fn-plegado form{max-width:0!important;opacity:0;pointer-events:none}
+.search.fn-plegado .search-msg:empty{display:none}
+.leaflet-control-attribution.fn-plegada{font-size:0!important;padding:0!important;background:transparent!important;box-shadow:none!important}
+.fn-fuentes{font:500 12px/1 var(--familia,Inter,system-ui,sans-serif);min-height:32px;padding:0 12px;border:0;border-radius:10px;cursor:pointer;color:#fff;margin:0 0 0 6px;
+  background:rgba(12,12,14,.86);box-shadow:inset 0 0 0 1px rgba(255,255,255,.18);transition:background .2s}
+.fn-fuentes:hover{background:rgba(40,40,46,.9)}
+.leaflet-control-attribution:not(.fn-plegada){max-width:min(560px,calc(100vw - 24px));line-height:1.45;animation:fn-abre .35s cubic-bezier(.2,.8,.2,1)}
+@keyframes fn-abre{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+@media (pointer:coarse){.leaflet-control-zoom{display:none!important}}
+@media (prefers-reduced-motion:reduce){.search.fn-con-lupa form,.fn-lupa{transition:none}.leaflet-control-attribution{animation:none!important}}
+` }));
+  function despejar() {
+    const map = window.__mapaCDE;
+    // 1) Buscador plegable
+    const caja = document.querySelector(".search"), form = caja && caja.querySelector("form"), q = document.getElementById("q");
+    if (caja && form && q && !caja.querySelector(".fn-lupa")) {
+      const lupa = el("button", { type: "button", class: "fn-lupa", "aria-label": T("Buscar un lugar", "Search a place"), "aria-expanded": "false" });
+      lupa.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></svg>';
+      caja.classList.add("fn-con-lupa", "fn-plegado"); caja.insertBefore(lupa, caja.firstChild);
+      const abrir = (si) => { caja.classList.toggle("fn-plegado", !si); lupa.setAttribute("aria-expanded", String(si)); if (si) setTimeout(() => q.focus({ preventScroll: true }), 120); };
+      lupa.addEventListener("click", () => abrir(caja.classList.contains("fn-plegado")));
+      q.addEventListener("keydown", (e) => { if (e.key === "Escape") { abrir(false); lupa.focus(); } });
+      document.addEventListener("pointerdown", (e) => { if (!caja.contains(e.target) && !q.value.trim()) abrir(false); });
+    }
+    // 2) Créditos plegados en «Fuentes»; Leaflet reescribe este control al cambiar de capa, así que el botón se repone
+    const attr = document.querySelector(".leaflet-control-attribution");
+    if (attr && !attr.dataset.fn) {
+      attr.dataset.fn = "1"; attr.classList.add("fn-plegada");
+      const poner = () => {
+        if (attr.querySelector(".fn-fuentes")) return;
+        const b = el("button", { type: "button", class: "fn-fuentes", "aria-expanded": String(!attr.classList.contains("fn-plegada")) , texto: attr.classList.contains("fn-plegada") ? T("Fuentes ▸", "Sources ▸") : T("Fuentes ▾", "Sources ▾") });
+        b.addEventListener("click", (e) => { e.preventDefault(); attr.classList.toggle("fn-plegada"); b.remove(); poner(); });
+        attr.insertBefore(b, attr.firstChild);
+      };
+      poner(); new MutationObserver(poner).observe(attr, { childList: true });
+    }
+    // 3) Zoom abajo a la derecha (en pantallas táctiles se oculta: se hace zoom pellizcando)
+    if (map && map.zoomControl && map.zoomControl.getPosition() !== "bottomright") map.zoomControl.setPosition("bottomright");
+  }
+
   /* ---------- botones en el grupo «Herramientas» (o flotantes si no existe) ---------- */
   function instalar() {
     const BOTONES = [["fn-tarjeta", T("Compartir por WhatsApp", "Share on WhatsApp"), abrirTarjeta], ["fn-historia", T("¿Qué pasó aquí?", "What happened here?"), modoHistoria], ["fn-repetir", T("Repetir las últimas horas", "Replay recent hours"), abrirRepeticion]];
@@ -286,6 +335,7 @@
     });
     addEventListener("keydown", (e) => { if (e.key === "Escape" && panelAbierto) { panelAbierto.remove(); panelAbierto = null; } });
     setTimeout(revisarCrisis, 2500);
+    despejar(); setTimeout(despejar, 1500);   // por si el mapa o el buscador se crean un poco después
   }
   window.fnCDE = { abrirTarjeta, modoHistoria, historia, abrirRepeticion, repetir, revisarCrisis };
   document.readyState === "loading" ? document.addEventListener("DOMContentLoaded", instalar) : setTimeout(instalar, 0);
