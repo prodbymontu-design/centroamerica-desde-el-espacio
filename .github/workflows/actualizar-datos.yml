@@ -50,6 +50,10 @@ jobs:
             *)              que="${{ inputs.que || 'todo' }}" ;;
           esac
           echo "que=$que" >> "$GITHUB_OUTPUT"
+          # GitHub a veces se salta horarios: si los focos tienen mas de 2,5 h, se bajan en cualquier ejecucion
+          vencido=$(python3 -c 'import json,datetime as d; t=json.load(open("data/focos.json")).get("copiado_utc",""); h=(d.datetime.now(d.timezone.utc)-d.datetime.fromisoformat(t.replace("Z","+00:00"))).total_seconds()/3600 if t else 99; print("true" if h>2.5 else "false")' 2>/dev/null || echo true)
+          echo "focos_vencido=$vencido" >> "$GITHUB_OUTPUT"
+          echo "Focos vencidos: $vencido"
           echo "Esta ejecución actualiza: $que"
 
       - name: Ciclones del NHC
@@ -78,17 +82,17 @@ jobs:
         run: python3 actualizar_datos.py volcanes
 
       - name: Focos de calor (NASA FIRMS)
-        if: steps.plan.outputs.que == 'focos' || steps.plan.outputs.que == 'todo'
+        if: steps.plan.outputs.que == 'focos' || steps.plan.outputs.focos_vencido == 'true' || steps.plan.outputs.que == 'todo'
         continue-on-error: true
         run: python3 actualizar_datos.py focos
 
       - name: Viento en cuadrícula (Open-Meteo)
-        if: steps.plan.outputs.que == 'focos' || steps.plan.outputs.que == 'viento' || steps.plan.outputs.que == 'todo'
+        if: steps.plan.outputs.que == 'focos' || steps.plan.outputs.focos_vencido == 'true' || steps.plan.outputs.que == 'viento' || steps.plan.outputs.que == 'todo'
         continue-on-error: true
         run: python3 actualizar_viento.py
 
       - name: Lluvia de las próximas 48 horas (Open-Meteo)
-        if: steps.plan.outputs.que == 'focos' || steps.plan.outputs.que == 'lluvia48' || steps.plan.outputs.que == 'todo'
+        if: steps.plan.outputs.que == 'focos' || steps.plan.outputs.focos_vencido == 'true' || steps.plan.outputs.que == 'lluvia48' || steps.plan.outputs.que == 'todo'
         continue-on-error: true
         run: python3 actualizar_lluvia_horaria.py
 
