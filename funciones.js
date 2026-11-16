@@ -44,7 +44,8 @@
       const d = await fetchJ("data/focos.json"), lista = Array.isArray(d) ? d : d.focos || d.features || [];
       const campos = d.campos || [], iT = campos.findIndex((c) => /hora|fecha|time|date/i.test(c));
       const hora = (v) => { if (v == null) return null; const t = typeof v === "number" ? (v < 1e11 ? v * 1000 : v) : Date.parse(/Z|[+-]\d\d:?\d\d$/.test(v) ? v : String(v).replace(" ", "T") + "Z"); return isFinite(t) ? t : null; };
-      return lista.map((x) => Array.isArray(x) ? { lat: +x[0], lon: +x[1], t: iT >= 0 ? hora(x[iT]) : null } : x.geometry ? { lat: +x.geometry.coordinates[1], lon: +x.geometry.coordinates[0], t: hora(x.properties && (x.properties.time || x.properties.hora_utc)) } : { lat: +(x.lat ?? x.latitude), lon: +(x.lon ?? x.longitude), t: hora(x.hora_utc || x.time) }).filter((f) => isFinite(f.lat) && isFinite(f.lon));
+      const iF = campos.findIndex((c) => /frp/i.test(c));
+      return lista.map((x) => Array.isArray(x) ? { lat: +x[0], lon: +x[1], t: iT >= 0 ? hora(x[iT]) : null, frp: iF >= 0 ? +x[iF] : null } : x.geometry ? { lat: +x.geometry.coordinates[1], lon: +x.geometry.coordinates[0], t: hora(x.properties && (x.properties.time || x.properties.hora_utc)) } : { lat: +(x.lat ?? x.latitude), lon: +(x.lon ?? x.longitude), t: hora(x.hora_utc || x.time) }).filter((f) => isFinite(f.lat) && isFinite(f.lon));
     }),
     tormentas: () => una("nhc", async () => {
       const d = await fetchJ("data/nhc_current.json"), lista = d.activeStorms || d.storms || [];
@@ -52,7 +53,7 @@
     }),
     sismos: (rango) => una("usgs" + rango, async () => {
       const d = await fetchJ(USGS(rango));
-      return (d.features || []).map((f) => ({ lat: f.geometry.coordinates[1], lon: f.geometry.coordinates[0], mag: f.properties.mag, t: f.properties.time, lugar: (window.lugarES || String)(f.properties.place || "") })).filter((s) => enRegion(s.lat, s.lon));
+      return (d.features || []).map((f) => ({ lat: f.geometry.coordinates[1], lon: f.geometry.coordinates[0], prof: f.geometry.coordinates[2], mag: f.properties.mag, t: f.properties.time, lugar: (window.lugarES || String)(f.properties.place || "") })).filter((s) => enRegion(s.lat, s.lon));
     }),
     huracanes: () => una("hur", async () => {
       const d = await fetchJ("data/huracanes.json"), out = [];
@@ -324,8 +325,74 @@
     if (map && map.zoomControl && map.zoomControl.getPosition() !== "bottomright") map.zoomControl.setPosition("bottomright");
   }
 
+
+  /* ======================= 6) En vivo: solo lo que pasa ahora se mueve ======================= */
+  document.head.append(el("style", { texto: `
+.fn-glifo{background:none;border:0}
+.fn-llama{transform-origin:50% 90%;animation:fn-titila 1.4s ease-in-out infinite alternate;filter:drop-shadow(0 0 4px rgba(255,138,61,.75))}
+@keyframes fn-titila{0%{transform:scale(.94,1) rotate(-2deg)}50%{transform:scale(1.03,1.06)}100%{transform:scale(.98,.95) rotate(2deg)}}
+.fn-onda-viva{position:absolute;inset:0;border:2px solid var(--c,#FFD27A);border-radius:50%;opacity:0;animation:fn-ondea 2.6s ease-out infinite}
+@keyframes fn-ondea{0%{transform:scale(.15);opacity:.95}100%{transform:scale(1);opacity:0}}
+.fn-centro{position:absolute;left:50%;top:50%;width:8px;height:8px;margin:-4px 0 0 -4px;border-radius:2px;background:var(--c,#FFD27A);transform:rotate(45deg);box-shadow:0 0 8px var(--c,#FFD27A)}
+.fn-espiral{animation:fn-gira 6s linear infinite;filter:drop-shadow(0 0 6px rgba(185,164,255,.8))}
+@keyframes fn-gira{to{transform:rotate(-360deg)}}
+.fn-nombre-tormenta{position:absolute;left:50%;top:100%;transform:translateX(-50%);margin-top:2px;white-space:nowrap;font:700 12px/1 var(--familia,Inter,system-ui,sans-serif);color:#fff;text-shadow:0 1px 3px #000}
+.fn-entra{animation:fn-aparece .5s cubic-bezier(.3,1.5,.5,1) both}
+@keyframes fn-aparece{from{opacity:0;transform:scale(.3)}to{opacity:1;transform:none}}
+.fn-leyenda-viva{position:fixed;z-index:1200;left:12px;bottom:calc(var(--alto-riel,0px) + 56px);padding:10px 12px;border-radius:14px;color:#fff;font:500 13px/1.5 var(--familia,Inter,system-ui,sans-serif);
+  background:rgba(12,12,14,.88);border:1px solid rgba(255,255,255,.16);box-shadow:inset 0 1px 0 rgba(255,255,255,.2);animation:fn-entra-l .45s cubic-bezier(.2,.8,.2,1) both}
+@keyframes fn-entra-l{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+.fn-leyenda-viva b{display:block;font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:#C9CBD1;margin-bottom:4px}
+.fn-leyenda-viva span{display:flex;align-items:center;gap:8px}
+@media (prefers-reduced-motion:reduce){.fn-llama,.fn-onda-viva,.fn-espiral,.fn-entra,.fn-leyenda-viva{animation:none!important}.fn-onda-viva{opacity:.5;transform:scale(.6)}}
+` }));
+  const SVG_LLAMA = (t) => `<svg class="fn-llama" width="${t}" height="${t * 1.25}" viewBox="0 0 20 25" aria-hidden="true"><path d="M10 1c1.5 4 6.5 7 6.5 13.2A6.5 6.5 0 0 1 3.5 14.2C3.5 10.6 6 9 6.3 6.2c1.6 1.6 2.3 3.2 2.1 5.2C10.3 9.4 10.9 5.6 10 1z" fill="#FF8A3D" stroke="#3a1505" stroke-width="1"/><path d="M10 13.5c1 1.6 2.6 2.7 2.6 4.6a2.6 2.6 0 0 1-5.2 0c0-1.3.8-2 1.3-3 .4.6.8 1 .9 1.6.4-1 .6-2 .4-3.2z" fill="#FFE08A"/></svg>`;
+  const SVG_ESPIRAL = `<svg class="fn-espiral" width="40" height="40" viewBox="0 0 40 40" aria-hidden="true"><g fill="none" stroke="#B9A4FF" stroke-width="3.2" stroke-linecap="round"><path d="M20 20c0-6 5-10 11-9"/><path d="M20 20c0 6-5 10-11 9"/></g><circle cx="20" cy="20" r="4" fill="#fff" stroke="#3b2d6b" stroke-width="1.5"/></svg>`;
+  let capaViva = null, leyendaViva = null, relojVivo = 0;
+  const hace = (t) => { const m = Math.max(1, Math.round((Date.now() - t) / 60000)); return m < 60 ? T(`hace ${m} min`, `${m} min ago`) : T(`hace ${Math.round(m / 60)} h`, `${Math.round(m / 60)} h ago`); };
+  async function dibujarVivo() {
+    const map = window.__mapaCDE; if (!map) return;
+    const [focos, sis, torm] = await Promise.all([datos.focos().catch(() => []), datos.sismos("day").catch(() => []), datos.tormentas().catch(() => [])]);
+    const ahora = Date.now(), nuevaCapa = L.layerGroup(); let n = 0;
+    // Fuego: el último paso del satélite (los VIIRS pasan ~2 veces al día), no una ventana fija que casi siempre queda vacía
+    const ultimoPaso = Math.max(0, ...focos.map((f) => f.t || 0)), recientes = focos.filter((f) => f.t && f.t >= ultimoPaso - 3 * 36e5 && ahora - ultimoPaso <= 36 * 36e5);
+    recientes.sort((a, b) => b.t - a.t).slice(0, 200).forEach((f) => {
+      const t = f.frp == null ? 14 : f.frp < 10 ? 13 : f.frp < 50 ? 17 : 22;   // tres tamaños, no continuo
+      const m = L.marker([f.lat, f.lon], { icon: L.divIcon({ className: "fn-glifo", html: `<div class="fn-entra" style="animation-delay:${(n++ % 40) * 12}ms">${SVG_LLAMA(t).replace('class="fn-llama"', `class="fn-llama" style="animation-delay:-${(Math.random() * 1.4).toFixed(2)}s"`)}</div>`, iconSize: [t, t * 1.25], iconAnchor: [t / 2, t * 1.2] }), keyboard: false });
+      m.bindTooltip(`${T("Foco de calor", "Hotspot")} · ${hace(f.t)}${f.frp != null ? ` · ${NUM(f.frp, 0)} MW` : ""}`, { direction: "top" }); nuevaCapa.addLayer(m);
+    });
+    sis.filter((s) => ahora - s.t <= 864e5).forEach((s) => {
+      const tam = s.mag < 4 ? 36 : s.mag < 5 ? 56 : 84, color = s.prof < 70 ? "#FFB347" : s.prof < 300 ? "#FFD27A" : "#7FD3FF";
+      const ondas = [0, 0.85, 1.7].slice(0, s.mag < 4 ? 1 : s.mag < 5 ? 2 : 3).map((d) => `<span class="fn-onda-viva" style="animation-delay:${d}s"></span>`).join("");
+      const m = L.marker([s.lat, s.lon], { icon: L.divIcon({ className: "fn-glifo", html: `<div class="fn-entra" style="position:relative;width:${tam}px;height:${tam}px;--c:${color}">${ondas}<span class="fn-centro"></span></div>`, iconSize: [tam, tam], iconAnchor: [tam / 2, tam / 2] }), keyboard: false });
+      m.bindTooltip(`M ${NUM(s.mag, 1)} · ${s.lugar} · ${hace(s.t)} · ${T("profundidad", "depth")} ${NUM(s.prof || 0, 0)} km`, { direction: "top" }); nuevaCapa.addLayer(m);
+    });
+    torm.forEach((t) => {
+      const m = L.marker([t.lat, t.lon], { icon: L.divIcon({ className: "fn-glifo", html: `<div class="fn-entra" style="position:relative;width:40px;height:40px">${SVG_ESPIRAL}<span class="fn-nombre-tormenta">${t.nombre}</span></div>`, iconSize: [40, 40], iconAnchor: [20, 20] }), keyboard: false });
+      m.bindTooltip(`${t.tipo || T("Tormenta", "Storm")} ${t.nombre} · NHC`, { direction: "top" }); nuevaCapa.addLayer(m);
+    });
+    capaViva?.remove(); capaViva = nuevaCapa.addTo(map);
+    const nF = recientes.length, nS = sis.filter((s) => ahora - s.t <= 864e5).length, paso = ultimoPaso ? hace(ultimoPaso) : "";
+    leyendaViva?.remove();
+    leyendaViva = el("div", { class: "fn-leyenda-viva", role: "status" });
+    leyendaViva.innerHTML = `<b>${T("En vivo", "Live")}</b>
+      <span>${SVG_LLAMA(12)} ${NUM(nF)} ${T(nF === 1 ? "foco de calor" : "focos de calor", nF === 1 ? "hotspot" : "hotspots")}${paso ? ` · ${T("último paso del satélite", "last satellite pass")} ${paso}` : ""}</span>
+      <span><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><rect x="4" y="4" width="6" height="6" transform="rotate(45 7 7)" fill="#FFD27A"/></svg> ${NUM(nS)} ${T(nS === 1 ? "sismo (24 h)" : "sismos (24 h)", nS === 1 ? "quake (24 h)" : "quakes (24 h)")}</span>
+      <span><svg width="14" height="14" viewBox="0 0 40 40" aria-hidden="true"><g fill="none" stroke="#B9A4FF" stroke-width="5"><path d="M20 20c0-6 5-10 11-9"/><path d="M20 20c0 6-5 10-11 9"/></g></svg> ${NUM(torm.length)} ${T(torm.length === 1 ? "tormenta activa" : "tormentas activas", torm.length === 1 ? "active storm" : "active storms")}</span>`;
+    document.body.append(leyendaViva);
+  }
+  function alternarVivo(b) {
+    const on = b.getAttribute("aria-pressed") !== "true";
+    b.setAttribute("aria-pressed", String(on));
+    if (on) { dibujarVivo(); relojVivo = setInterval(dibujarVivo, 10 * 60000); }
+    else { clearInterval(relojVivo); capaViva?.remove(); capaViva = null; leyendaViva?.remove(); leyendaViva = null; }
+  }
+
   /* ---------- botones en el grupo «Herramientas» (o flotantes si no existe) ---------- */
   function instalar() {
+    const vivoBtn = el("button", { id: "fn-vivo", type: "button", "aria-pressed": "false", class: (document.getElementById("t-aqui") || {}).className || "fn-boton", texto: T("En vivo: lo que pasa ahora", "Live: what's happening now") });
+    vivoBtn.addEventListener("click", () => alternarVivo(vivoBtn));
+    if (document.getElementById("t-aqui") && !document.getElementById("fn-vivo")) document.getElementById("t-aqui").parentElement.append(vivoBtn);
     const BOTONES = [["fn-tarjeta", T("Compartir por WhatsApp", "Share on WhatsApp"), abrirTarjeta], ["fn-historia", T("¿Qué pasó aquí?", "What happened here?"), modoHistoria], ["fn-repetir", T("Repetir las últimas horas", "Replay recent hours"), abrirRepeticion]];
     const ancla = document.getElementById("t-aqui");
     BOTONES.forEach(([id, nombre, fn]) => {
@@ -337,6 +404,6 @@
     setTimeout(revisarCrisis, 2500);
     despejar(); setTimeout(despejar, 1500);   // por si el mapa o el buscador se crean un poco después
   }
-  window.fnCDE = { abrirTarjeta, modoHistoria, historia, abrirRepeticion, repetir, revisarCrisis };
+  window.fnCDE = { dibujarVivo, alternarVivo, abrirTarjeta, modoHistoria, historia, abrirRepeticion, repetir, revisarCrisis };
   document.readyState === "loading" ? document.addEventListener("DOMContentLoaded", instalar) : setTimeout(instalar, 0);
 })();
