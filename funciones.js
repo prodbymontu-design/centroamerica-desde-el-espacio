@@ -88,7 +88,7 @@
 .fn-panel h3{margin:0 0 6px;font-size:1.15rem;font-weight:650;letter-spacing:-.02em}.fn-panel p{margin:6px 0;color:#C9CBD1}
 .fn-panel .fn-cerrar{position:absolute;top:8px;right:8px;width:44px;height:44px;border:0;border-radius:12px;background:transparent;color:#fff;font-size:22px;cursor:pointer}
 .fn-panel .fn-fila{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
-.fn-boton{min-height:44px;padding:0 18px;border:0;border-radius:999px;color:#fff;font:600 15px var(--familia,Inter,system-ui,sans-serif);cursor:pointer;
+.fn-boton{min-height:44px;padding:0 18px;border:0;border-radius:12px;color:#fff;font:600 15px var(--familia,Inter,system-ui,sans-serif);cursor:pointer;
   background:linear-gradient(-75deg,rgba(255,255,255,.05),rgba(255,255,255,.18),rgba(255,255,255,.05));box-shadow:inset 0 -.125em .125em rgba(255,255,255,.4),inset 0 0 0 1px rgba(255,255,255,.28)}
 .fn-boton:hover{background:rgba(255,255,255,.16)}
 .fn-campo{width:100%;min-height:44px;margin-top:10px;padding:0 14px;border-radius:12px;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.05);color:#fff;font:inherit;box-sizing:border-box}
@@ -97,7 +97,7 @@
   background:linear-gradient(160deg,rgba(255,90,95,.32),rgba(255,90,95,.10) 60%),rgba(20,10,12,.92);border:1px solid rgba(255,107,94,.6);box-shadow:0 18px 50px -18px rgba(255,90,95,.55);
   display:flex;gap:12px;align-items:center;flex-wrap:wrap;font:500 15px/1.4 var(--familia,Inter,system-ui,sans-serif);animation:fn-baja .6s cubic-bezier(.2,.8,.2,1) both}
 @keyframes fn-baja{from{opacity:0;transform:translate(-50%,-14px)}to{opacity:1;transform:translate(-50%,0)}}
-#fn-crisis .fn-punto{width:12px;height:12px;border-radius:50%;background:#FF5A5F;flex:none;animation:fn-late 1.6s ease-in-out infinite}
+#fn-crisis .fn-punto{width:12px;height:12px;border-radius:3px;background:#FF5A5F;flex:none;animation:fn-late 1.6s ease-in-out infinite}
 @keyframes fn-late{0%,100%{box-shadow:0 0 0 0 rgba(255,90,95,.6)}50%{box-shadow:0 0 0 10px rgba(255,90,95,0)}}
 #fn-crisis .fn-texto{flex:1 1 260px}#fn-crisis a{color:#fff}
 .fn-reloj{position:fixed;z-index:1300;left:50%;top:calc(var(--alto-barra,108px) + 6px);transform:translateX(-50%);padding:10px 16px;border-radius:14px;background:rgba(12,12,14,.9);border:1px solid rgba(255,255,255,.2);color:#fff;font:600 15px var(--familia,Inter,system-ui,sans-serif);font-variant-numeric:tabular-nums}
@@ -212,12 +212,18 @@
     });
   }
 
+
+  // Glifos comunes (sin círculos): rombo con ondas cuadradas para sismos, llama para fuego
+  const glifoSismo = (lat, lon, mag, una, color = "#FFD27A") => { const tam = mag < 4 ? 30 : mag < 5 ? 46 : mag < 6 ? 64 : 84;
+    return L.marker([lat, lon], { keyboard: false, icon: L.divIcon({ className: "fn-glifo", iconSize: [tam, tam], html: `<div class="fn-entra" style="position:relative;width:${tam}px;height:${tam}px;--c:${color}">${QUIETO ? "" : `<span class="fn-onda-viva${una ? " fn-una" : ""}"></span>`}<span class="fn-centro"></span></div>` }) }); };
+  const glifoPunto = (lat, lon, color = "#fff") => L.marker([lat, lon], { keyboard: false, interactive: false, icon: L.divIcon({ className: "fn-glifo", iconSize: [16, 16], html: `<div style="position:relative;width:16px;height:16px;--c:${color}"><span class="fn-centro" style="width:10px;height:10px;margin:-5px 0 0 -5px"></span></div>` }) });
+
   /* ======================= 3) ¿Qué pasó aquí? ======================= */
   let capaHistoria = null, esperandoClic = false;
   async function historia(lat, lon) {
     const map = window.__mapaCDE; if (!map) return;
     capaHistoria?.remove();
-    capaHistoria = L.layerGroup([L.circle([lat, lon], { radius: 100000, color: "#FFD27A", weight: 1.5, fill: true, fillOpacity: 0.05, dashArray: "6 6" }), L.circleMarker([lat, lon], { radius: 7, color: "#fff", weight: 2, fillColor: "#FFD27A", fillOpacity: 1 })]).addTo(map);
+    capaHistoria = L.layerGroup([L.circle([lat, lon], { radius: 100000, color: "#FFD27A", weight: 1.5, fill: true, fillOpacity: 0.05, dashArray: "6 6" }), glifoPunto(lat, lon, "#FFD27A")]).addTo(map);
     const lista = el("ul", { class: "fn-lista" }), estado = el("p", { texto: T("Consultando el catálogo de USGS y los huracanes…", "Checking the USGS catalog and hurricanes…") });
     panel(T("¿Qué pasó aquí?", "What happened here?"), [el("p", { texto: `${NUM(lat, 2)}°, ${NUM(lon, 2)}° · ${T("radio de 100 km", "100 km radius")}` }), estado, lista]);
     const url = `https://earthquake.usgs.gov/fdsnws/event/1/query?format=geojson&latitude=${lat.toFixed(3)}&longitude=${lon.toFixed(3)}&maxradiuskm=100&minmagnitude=5&starttime=1900-01-01&orderby=magnitude&limit=200`;
@@ -227,7 +233,7 @@
       const fuerte = sis[0];
       lista.append(el("li", {}, [el("b", { texto: T(`${sis.length} ${sis.length === 1 ? "sismo" : "sismos"} de magnitud 5 o más desde 1900`, `${sis.length} magnitude 5+ ${sis.length === 1 ? "quake" : "quakes"} since 1900`) }),
         fuerte ? ` · ${T("el mayor", "largest")}: M ${NUM(fuerte.properties.mag, 1)}, ${new Date(fuerte.properties.time).getFullYear()}` : ""]));
-      sis.slice(0, 40).forEach((f) => capaHistoria.addLayer(L.circleMarker([f.geometry.coordinates[1], f.geometry.coordinates[0]], { radius: 3 + (f.properties.mag - 5) * 3, color: "#FFD27A", weight: 1, fillOpacity: 0.35 })));
+      sis.slice(0, 40).forEach((f) => capaHistoria.addLayer(glifoSismo(f.geometry.coordinates[1], f.geometry.coordinates[0], f.properties.mag, true).bindTooltip(`M ${NUM(f.properties.mag, 1)} · ${new Date(f.properties.time).getFullYear()}`)));
     } else lista.append(el("li", { texto: T("No se pudo consultar el catálogo de sismos de USGS.", "Couldn't reach the USGS earthquake catalog.") }));
     if (hur && hur.length) {
       const cerca = hur.map((h) => ({ ...h, d: Math.min(...h.puntos.map((c) => km(lat, lon, c[0], c[1]))) })).filter((h) => h.d <= 100).sort((a, b) => (+b.anio || 0) - (+a.anio || 0));
@@ -259,10 +265,8 @@
       const u = Math.min(1, (ahora - t0) / DUR), t = ini + (fin - ini) * u;
       while (i < ev.length && ev[i].t <= t) {
         const e = ev[i++];
-        if (e.tipo === "f") { nF++; capa.addLayer(L.circleMarker([e.lat, e.lon], { radius: 3, stroke: false, fillColor: "#FF8A3D", fillOpacity: 0.85, interactive: false })); continue; }
-        nS++; const r = 4 + (e.mag - 2.5) * 4;
-        capa.addLayer(L.circleMarker([e.lat, e.lon], { radius: r, color: "#FFD27A", weight: 1.5, fillColor: "#FFD27A", fillOpacity: 0.45 }).bindTooltip(`M ${NUM(e.mag, 1)} · ${e.lugar}`));
-        if (!QUIETO) { const onda = L.circleMarker([e.lat, e.lon], { radius: r * 2.2, className: "fn-onda" }).addTo(capa); setTimeout(() => capa.removeLayer(onda), 1700); }
+        if (e.tipo === "f") { nF++; capa.addLayer(L.marker([e.lat, e.lon], { keyboard: false, interactive: false, icon: L.divIcon({ className: "fn-glifo", iconSize: [9, 11], html: SVG_LLAMA(9) }) })); continue; }
+        nS++; capa.addLayer(glifoSismo(e.lat, e.lon, e.mag, true).bindTooltip(`M ${NUM(e.mag, 1)} · ${e.lugar}`));
       }
       reloj.textContent = new Date(t).toLocaleString(ES ? "es" : "en-US", { weekday: "short", hour: "2-digit", minute: "2-digit" }) + " · " + cuenta();
       if (u < 1) requestAnimationFrame(cuadro);
@@ -331,12 +335,13 @@
 .fn-glifo{background:none;border:0}
 .fn-llama{transform-origin:50% 90%;animation:fn-titila 1.4s ease-in-out infinite alternate;filter:drop-shadow(0 0 4px rgba(255,138,61,.75))}
 @keyframes fn-titila{0%{transform:scale(.94,1) rotate(-2deg)}50%{transform:scale(1.03,1.06)}100%{transform:scale(.98,.95) rotate(2deg)}}
-.fn-onda-viva{position:absolute;inset:0;border:2px solid var(--c,#FFD27A);border-radius:50%;opacity:0;animation:fn-ondea 2.6s ease-out infinite}
+.fn-onda-viva{position:absolute;inset:0;border:2px solid var(--c,#FFD27A);border-radius:30%;opacity:0;animation:fn-ondea 2.6s ease-out infinite}
 @keyframes fn-ondea{0%{transform:scale(.15);opacity:.95}100%{transform:scale(1);opacity:0}}
 .fn-centro{position:absolute;left:50%;top:50%;width:8px;height:8px;margin:-4px 0 0 -4px;border-radius:2px;background:var(--c,#FFD27A);transform:rotate(45deg);box-shadow:0 0 8px var(--c,#FFD27A)}
 .fn-espiral{animation:fn-gira 6s linear infinite;filter:drop-shadow(0 0 6px rgba(185,164,255,.8))}
 @keyframes fn-gira{to{transform:rotate(-360deg)}}
 .fn-nombre-tormenta{position:absolute;left:50%;top:100%;transform:translateX(-50%);margin-top:2px;white-space:nowrap;font:700 12px/1 var(--familia,Inter,system-ui,sans-serif);color:#fff;text-shadow:0 1px 3px #000}
+.fn-una{animation-iteration-count:1!important;animation-fill-mode:forwards}
 .fn-entra{animation:fn-aparece .5s cubic-bezier(.3,1.5,.5,1) both}
 @keyframes fn-aparece{from{opacity:0;transform:scale(.3)}to{opacity:1;transform:none}}
 .fn-leyenda-viva{position:fixed;z-index:1200;left:12px;bottom:calc(var(--alto-riel,0px) + 56px);padding:10px 12px;border-radius:14px;color:#fff;font:500 13px/1.5 var(--familia,Inter,system-ui,sans-serif);
@@ -388,6 +393,108 @@
     else { clearInterval(relojVivo); capaViva?.remove(); capaViva = null; leyendaViva?.remove(); leyendaViva = null; }
   }
 
+
+  /* ======================= 7) Frescura de los datos ======================= */
+  // Cada fuente trae la hora en que se copió; se compara con cada cuánto debería actualizarse.
+  const FUENTES_VIVAS = [
+    ["data/focos.json", T("Focos de calor (NASA FIRMS)", "Hotspots (NASA FIRMS)"), 3],
+    ["data/lluvia_municipios.json", T("Lluvia por municipio (Open-Meteo)", "Rain by municipality (Open-Meteo)"), 6],
+    ["data/nhc_current.json", T("Tormentas activas (NOAA NHC)", "Active storms (NOAA NHC)"), 1],
+    ["data/gdacs.json", T("Alertas GDACS", "GDACS alerts"), 1],
+  ];
+  const haceCuanto = (min) => min < 1 ? T("hace un momento", "just now") : min < 60 ? T(`hace ${Math.round(min)} min`, `${Math.round(min)} min ago`) : min < 2880 ? T(`hace ${Math.round(min / 60)} h`, `${Math.round(min / 60)} h ago`) : T(`hace ${Math.round(min / 1440)} días`, `${Math.round(min / 1440)} days ago`);
+  document.head.append(el("style", { texto: `
+#fn-frescura{position:fixed;z-index:1090;left:calc(env(safe-area-inset-left,0px) + 140px);bottom:16px;display:flex;flex-direction:column;align-items:flex-start;gap:8px;font:500 13px/1.3 var(--familia,Inter,system-ui,sans-serif);color:#fff}
+@media (max-width:700px){#fn-frescura{left:12px;bottom:calc(var(--alto-riel,64px) + 12px)}}
+#fn-frescura .fn-pastilla{display:inline-flex;align-items:center;gap:8px;min-height:36px;padding:0 12px;border:0;border-radius:12px;color:#fff;font:inherit;cursor:pointer;
+  background:rgba(12,12,14,.86);box-shadow:inset 0 0 0 1px rgba(255,255,255,.16);transition:background .2s}
+#fn-frescura .fn-pastilla:hover{background:rgba(36,36,42,.92)}
+#fn-frescura .fn-vivo{width:8px;height:8px;border-radius:2px;background:#3DDC97;animation:fn-respira 2.4s ease-in-out infinite}
+#fn-frescura.fn-tarde .fn-vivo{background:#F2B045}
+@keyframes fn-respira{0%,100%{opacity:1;box-shadow:0 0 0 0 rgba(61,220,151,.5)}50%{opacity:.55;box-shadow:0 0 0 6px rgba(61,220,151,0)}}
+#fn-frescura .fn-lista-f{margin:0;padding:10px 14px;list-style:none;border-radius:14px;background:rgba(12,12,14,.94);box-shadow:inset 0 0 0 1px rgba(255,255,255,.16),0 18px 40px -16px rgba(0,0,0,.9);animation:fn-abre .35s cubic-bezier(.2,.8,.2,1)}
+#fn-frescura .fn-lista-f li{display:flex;justify-content:space-between;gap:18px;padding:5px 0}
+#fn-frescura .fn-lista-f .fn-mal{color:#F2B045}
+@media (prefers-reduced-motion:reduce){#fn-frescura .fn-vivo{animation:none}}
+` }));
+  async function frescura() {
+    if (document.getElementById("fn-frescura")) return;
+    const filas = await Promise.all(FUENTES_VIVAS.map(async ([url, nombre, horas]) => {
+      try { const d = await fetchJ(url); const t = Date.parse(d.copiado_utc || d.generado || d.actualizado || ""); if (!isFinite(t)) return null;
+        const min = (Date.now() - t) / 6e4; return { nombre, min, tarde: min > horas * 2 * 60 }; } catch (e) { return null; }
+    }));
+    const ok = filas.filter(Boolean); if (!ok.length) return;
+    const masNueva = Math.min(...ok.map((f) => f.min)), tardes = ok.filter((f) => f.tarde);
+    const caja = el("div", { id: "fn-frescura", class: tardes.length ? "fn-tarde" : "" });
+    const lista = el("ul", { class: "fn-lista-f", hidden: "" }, ok.map((f) => el("li", { class: f.tarde ? "fn-mal" : "" }, [el("span", { texto: f.nombre }), el("span", { texto: haceCuanto(f.min) + (f.tarde ? " · " + T("atrasado", "late") : "") })])));
+    const boton = el("button", { type: "button", class: "fn-pastilla", "aria-expanded": "false", "aria-label": T("Frescura de los datos", "Data freshness") }, [el("span", { class: "fn-vivo", "aria-hidden": "true" }),
+      el("span", { texto: tardes.length ? T(`${tardes.length} ${tardes.length === 1 ? "fuente atrasada" : "fuentes atrasadas"}`, `${tardes.length} late ${tardes.length === 1 ? "source" : "sources"}`) : T(`En vivo · ${haceCuanto(masNueva)}`, `Live · ${haceCuanto(masNueva)}`) })]);
+    boton.addEventListener("click", () => { const abrir = lista.hidden; lista.hidden = !abrir; boton.setAttribute("aria-expanded", String(abrir)); });
+    caja.append(lista, boton); document.body.append(caja);
+  }
+
+  /* ======================= 8) Onda al llegar a un lugar buscado ======================= */
+  function ondaAlLlegar() {
+    const map = window.__mapaCDE, form = document.querySelector(".search form"); if (!map || !form || form.dataset.fnOnda) return;
+    form.dataset.fnOnda = "1";
+    form.addEventListener("submit", () => {
+      map.once("moveend", () => {
+        if (QUIETO) return;
+        const c = map.getCenter(), g = L.layerGroup().addTo(map);
+        [0, 350, 700].forEach((ms) => setTimeout(() => g.addLayer(L.marker(c, { keyboard: false, interactive: false, icon: L.divIcon({ className: "fn-glifo", iconSize: [70, 70], html: '<div style="position:relative;width:70px;height:70px;--c:#fff"><span class="fn-onda-viva fn-una"></span></div>' }) })), ms));
+        setTimeout(() => map.removeLayer(g), 2600);
+      });
+    });
+  }
+
+  /* ======================= 9) Atajos de teclado ======================= */
+  function atajos() {
+    if (window.__fnAtajos) return; window.__fnAtajos = true;
+    addEventListener("keydown", (e) => {
+      const t = e.target, escribiendo = t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
+      if (escribiendo || e.metaKey || e.ctrlKey || e.altKey) return;
+      if (e.key === "/") { const lupa = document.querySelector(".fn-lupa"), q = document.getElementById("q"); if (!q) return; e.preventDefault(); if (lupa && lupa.getAttribute("aria-expanded") !== "true") lupa.click(); else q.focus(); }
+      else if (e.key === "?") { e.preventDefault(); panel(T("Atajos de teclado", "Keyboard shortcuts"), [el("ul", { class: "fn-lista" }, [
+        [T("/", "/"), T("Buscar un lugar", "Search a place")], ["Esc", T("Cerrar el panel o el buscador", "Close the panel or the search")], ["+ / −", T("Acercar o alejar el mapa", "Zoom in or out")],
+        [T("Flechas", "Arrows"), T("Mover el mapa", "Move the map")], ["?", T("Ver esta ayuda", "Show this help")]].map(([k, v]) => el("li", {}, [el("b", { texto: k }), " · " + v])))]); }
+    });
+  }
+
+  /* ======================= 10) Guía de primer uso ======================= */
+  document.head.append(el("style", { texto: `
+.fn-guia{position:fixed;z-index:1400;max-width:280px;padding:14px 16px;border-radius:14px;color:#fff;font:400 14px/1.45 var(--familia,Inter,system-ui,sans-serif);
+  background:rgba(14,14,18,.96);box-shadow:inset 0 0 0 1px rgba(255,255,255,.2),0 20px 50px -18px rgba(0,0,0,.95);animation:fn-abre .4s cubic-bezier(.2,.8,.2,1)}
+.fn-guia b{display:block;margin-bottom:4px;font-size:15px}.fn-guia .fn-fila{margin-top:10px}
+.fn-guia .fn-boton{min-height:36px;font-size:14px;padding:0 14px}
+.fn-foco{position:fixed;z-index:1390;border-radius:14px;pointer-events:none;box-shadow:0 0 0 2px #fff,0 0 0 9999px rgba(0,0,0,.45);transition:all .45s cubic-bezier(.2,.8,.2,1)}
+@media (prefers-reduced-motion:reduce){.fn-guia{animation:none}.fn-foco{transition:none}}
+` }));
+  function guia(forzar) {
+    try { if (!forzar && localStorage.getItem("fn-guia-vista")) return; } catch (e) {}
+    const pasos = [[".riel, .visor .riel", T("Capas por tema", "Layers by topic"), T("Aquí eliges qué ver: riesgo, agua, bosque, la noche y más. Cada capa dice su fuente y su fecha.", "Choose what to see: risk, water, forest, night and more. Every layer shows its source and date.")],
+      [".fn-lupa, .search", T("Busca un lugar", "Search a place"), T("Escribe una ciudad, un río o cualquiera de los 569 municipios, con o sin tildes.", "Type a city, a river or any of the 569 municipalities, with or without accents.")],
+      ["#fn-tarjeta, #t-aqui", T("Herramientas nuevas", "New tools"), T("Comparte tu municipio por WhatsApp, mira la historia de un lugar o repite las últimas horas.", "Share your municipality on WhatsApp, see a place's history or replay the last hours.")]]
+      .map(([sel, t, d]) => [document.querySelector(sel), t, d]).filter(([e]) => e && e.getBoundingClientRect().width > 0);
+    if (!pasos.length) return;
+    const foco = el("div", { class: "fn-foco", "aria-hidden": "true" }); let i = 0, caja = null;
+    const fin = () => { foco.remove(); caja && caja.remove(); try { localStorage.setItem("fn-guia-vista", "1"); } catch (e) {} };
+    const mostrar = () => {
+      caja && caja.remove(); if (i >= pasos.length) return fin();
+      const [elem, titulo, texto] = pasos[i], r = elem.getBoundingClientRect();
+      Object.assign(foco.style, { left: r.left - 6 + "px", top: r.top - 6 + "px", width: r.width + 12 + "px", height: r.height + 12 + "px" });
+      caja = el("div", { class: "fn-guia", role: "dialog", "aria-label": titulo }, [el("b", { texto: titulo }), el("span", { texto }),
+        el("div", { class: "fn-fila" }, [el("button", { class: "fn-boton", type: "button", texto: i < pasos.length - 1 ? T(`Siguiente (${i + 1}/${pasos.length})`, `Next (${i + 1}/${pasos.length})`) : T("Listo", "Done"), onclick: () => { i++; mostrar(); } }),
+          el("button", { class: "fn-boton", type: "button", texto: T("Saltar", "Skip"), onclick: fin })])]);
+      document.body.append(caja);
+      const w = caja.offsetWidth, h = caja.offsetHeight, derecha = r.right + 16 + w < innerWidth;
+      caja.style.left = Math.max(12, Math.min(innerWidth - w - 12, derecha ? r.right + 16 : r.left)) + "px";
+      caja.style.top = Math.max(12, Math.min(innerHeight - h - 12, derecha ? r.top : r.bottom + 14)) + "px";
+      caja.querySelector("button").focus({ preventScroll: true });
+    };
+    document.body.append(foco); mostrar();
+    addEventListener("keydown", function esc(e) { if (e.key === "Escape" && foco.isConnected) { fin(); removeEventListener("keydown", esc); } });
+  }
+
   /* ---------- botones en el grupo «Herramientas» (o flotantes si no existe) ---------- */
   function instalar() {
     const vivoBtn = el("button", { id: "fn-vivo", type: "button", "aria-pressed": "false", class: (document.getElementById("t-aqui") || {}).className || "fn-boton", texto: T("En vivo: lo que pasa ahora", "Live: what's happening now") });
@@ -403,6 +510,8 @@
     addEventListener("keydown", (e) => { if (e.key === "Escape" && panelAbierto) { panelAbierto.remove(); panelAbierto = null; } });
     setTimeout(revisarCrisis, 2500);
     despejar(); setTimeout(despejar, 1500);   // por si el mapa o el buscador se crean un poco después
+    setTimeout(() => { ondaAlLlegar(); atajos(); frescura(); }, 1600);
+    setTimeout(() => guia(false), 4000);   // después de la entrada de cine
   }
   window.fnCDE = { dibujarVivo, alternarVivo, abrirTarjeta, modoHistoria, historia, abrirRepeticion, repetir, revisarCrisis };
   document.readyState === "loading" ? document.addEventListener("DOMContentLoaded", instalar) : setTimeout(instalar, 0);
