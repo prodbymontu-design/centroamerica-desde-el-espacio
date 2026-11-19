@@ -1,0 +1,24 @@
+{
+  "nota": "Agregar una ciudad: copia una entrada, ajusta id, nombre, municipio, recuadro [sur, oeste, norte, este] y centro [lat, lon], y corre: python3 exportar_ciudades.py <id>",
+  "ciudades": [
+    {
+      "id": "tegucigalpa",
+      "nombre": "Tegucigalpa y Comayagüela",
+      "municipio": "Distrito Central",
+      "pais": "HN",
+      "recuadro": [13.98, -87.30, 14.16, -87.10],
+      "centro": [14.08, -87.20],
+      "zoom": 13
+    },
+    {
+      "id": "san-pedro-sula",
+      "nombre": "San Pedro Sula",
+      "municipio": "San Pedro Sula",
+      "pais": "HN",
+      "recuadro": [15.42, -88.10, 15.60, -87.93],
+      "centro": [15.505, -88.025],
+      "zoom": 13,
+      "agua_satelite": "data/inundacion_sula.json"
+    }
+  ]
+}

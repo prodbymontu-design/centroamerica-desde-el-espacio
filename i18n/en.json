@@ -1197,5 +1197,7 @@
  "(pointer: coarse)": "(pointer: coarse)",
  "Municipio, {0}": "Municipality, {0}",
  "<div class=\"cajon-cab\"><h2 id=\"cajon-tit\">Capas</h2><button type=\"button\" class=\"cerrar\" id=\"cajon-cerrar\" aria-label=\"Cerrar el panel\">Cerrar</button></div><div id=\"cajon-capas\"></div>": "<div class=\"cajon-cab\"><h2 id=\"cajon-tit\">Layers</h2><button type=\"button\" class=\"cerrar\" id=\"cajon-cerrar\" aria-label=\"Close the panel\">Close</button></div><div id=\"cajon-capas\"></div>",
- "<small><span class=\"iss-icon\" style=\"display:inline-block;width:10px;height:10px;vertical-align:-1px;margin:0 6px 0 2px\"></span>posición actual; línea punteada: próximos 90 min.</small>": "<small><span class=\"iss-icon\" style=\"display:inline-block;width:10px;height:10px;vertical-align:-1px;margin:0 6px 0 2px\"></span>current position; dotted line: next 90 min.</small>"
+ "<small><span class=\"iss-icon\" style=\"display:inline-block;width:10px;height:10px;vertical-align:-1px;margin:0 6px 0 2px\"></span>posición actual; línea punteada: próximos 90 min.</small>": "<small><span class=\"iss-icon\" style=\"display:inline-block;width:10px;height:10px;vertical-align:-1px;margin:0 6px 0 2px\"></span>current position; dotted line: next 90 min.</small>",
+ "Mi ciudad, colonia por colonia": "My city, neighborhood by neighborhood",
+ "Mi ciudad": "My city"
 }

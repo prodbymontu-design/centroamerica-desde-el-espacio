@@ -1,0 +1,43 @@
+{
+ "id": "san-pedro-sula",
+ "nombre": "San Pedro Sula",
+ "generado": "2026-11-17T17:23:56Z",
+ "fuente": "© colaboradores de OpenStreetMap, vía Overpass API",
+ "licencia": "ODbL 1.0 (opendatacommons.org/licenses/odbl): los archivos derivados conservan esta licencia y atribución",
+ "conteos": {
+  "colonias_con_limite": 100,
+  "colonias_sin_limite": 194,
+  "rios_tramos": 142,
+  "vias_tramos": 413,
+  "puentes": 173,
+  "hospitales": 24,
+  "salud": 31,
+  "escuelas": 169,
+  "bomberos": 4,
+  "policia": 14,
+  "albergues_osm": 4
+ },
+ "bytes": {
+  "colonias": 41270,
+  "sin-limite": 29447,
+  "rios": 50774,
+  "vias": 107745,
+  "servicios": 42681
+ },
+ "pendiente": {
+  "pct_area": {
+   "media": 25.8,
+   "alta": 8.5
+  },
+  "colonias_con_25pct_o_mas_alta": 0,
+  "fuente": "Copernicus DEM GLO-30 (ESA / Unión Europea), vía AWS Open Data",
+  "nota": "Susceptibilidad indicativa por pendiente, no es una zona de riesgo oficial. Calculada de un modelo de superficie (incluye edificios y árboles) promediado a unos 90 m. Siga las indicaciones de COPECO."
+ },
+ "poblacion": {
+  "total_recuadro": 856000,
+  "total_colonias": 125500,
+  "anio": "2020",
+  "fuente": "WorldPop (www.worldpop.org), población estimada 2020, cuadrícula de 100 m",
+  "nota": "Población estimada por un modelo (censo e imágenes de satélite), no es un conteo. Úsese como orden de magnitud; los valores se redondean a la centena."
+ }
+}

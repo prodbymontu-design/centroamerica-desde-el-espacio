@@ -1,0 +1,147 @@
+{
+ "ciudades": {
+  "tegucigalpa": {
+   "nombre": "Tegucigalpa y Comayagüela",
+   "municipio": "Distrito Central",
+   "municipio_id": "27666195B1179860840093",
+   "pais": "HN",
+   "recuadro": [
+    13.98,
+    -87.3,
+    14.16,
+    -87.1
+   ],
+   "centro": [
+    14.08,
+    -87.2
+   ],
+   "zoom": 13,
+   "agua_satelite": null,
+   "capas": {
+    "colonias": {
+     "archivo": "data/ciudad-tegucigalpa-colonias.geojson",
+     "fuente": "© colaboradores de OpenStreetMap, vía Overpass API",
+     "actualizado": "2026-11-17T17:17:22Z"
+    },
+    "sin-limite": {
+     "archivo": "data/ciudad-tegucigalpa-sin-limite.geojson",
+     "fuente": "© colaboradores de OpenStreetMap, vía Overpass API",
+     "actualizado": "2026-11-17T17:17:22Z"
+    },
+    "rios": {
+     "archivo": "data/ciudad-tegucigalpa-rios.geojson",
+     "fuente": "© colaboradores de OpenStreetMap, vía Overpass API",
+     "actualizado": "2026-11-17T17:17:22Z"
+    },
+    "vias": {
+     "archivo": "data/ciudad-tegucigalpa-vias.geojson",
+     "fuente": "© colaboradores de OpenStreetMap, vía Overpass API",
+     "actualizado": "2026-11-17T17:17:22Z"
+    },
+    "servicios": {
+     "archivo": "data/ciudad-tegucigalpa-servicios.geojson",
+     "fuente": "© colaboradores de OpenStreetMap, vía Overpass API",
+     "actualizado": "2026-11-17T17:17:22Z"
+    },
+    "pendiente": {
+     "archivo": "data/ciudad-tegucigalpa-pendiente.png",
+     "meta": "data/ciudad-tegucigalpa-pendiente.json",
+     "fuente": "Copernicus DEM GLO-30 (ESA / Unión Europea), vía AWS Open Data",
+     "actualizado": "2026-11-17T17:28:09Z"
+    },
+    "poblacion": {
+     "archivo": "data/ciudad-tegucigalpa-poblacion.png",
+     "meta": "data/ciudad-tegucigalpa-poblacion.json",
+     "fuente": "WorldPop (www.worldpop.org), población estimada 2020, cuadrícula de 100 m",
+     "actualizado": "2026-11-17T17:31:35Z"
+    }
+   },
+   "conteos": {
+    "colonias_con_limite": 238,
+    "colonias_sin_limite": 129,
+    "rios_tramos": 559,
+    "vias_tramos": 665,
+    "puentes": 414,
+    "hospitales": 33,
+    "salud": 65,
+    "escuelas": 307,
+    "bomberos": 5,
+    "policia": 40,
+    "albergues_osm": 5,
+    "poblacion_estimada": 1162100
+   }
+  },
+  "san-pedro-sula": {
+   "nombre": "San Pedro Sula",
+   "municipio": "San Pedro Sula",
+   "municipio_id": "27666195B7809661399251",
+   "pais": "HN",
+   "recuadro": [
+    15.42,
+    -88.1,
+    15.6,
+    -87.93
+   ],
+   "centro": [
+    15.505,
+    -88.025
+   ],
+   "zoom": 13,
+   "agua_satelite": "data/inundacion_sula.json",
+   "capas": {
+    "colonias": {
+     "archivo": "data/ciudad-san-pedro-sula-colonias.geojson",
+     "fuente": "© colaboradores de OpenStreetMap, vía Overpass API",
+     "actualizado": "2026-11-17T17:23:56Z"
+    },
+    "sin-limite": {
+     "archivo": "data/ciudad-san-pedro-sula-sin-limite.geojson",
+     "fuente": "© colaboradores de OpenStreetMap, vía Overpass API",
+     "actualizado": "2026-11-17T17:23:56Z"
+    },
+    "rios": {
+     "archivo": "data/ciudad-san-pedro-sula-rios.geojson",
+     "fuente": "© colaboradores de OpenStreetMap, vía Overpass API",
+     "actualizado": "2026-11-17T17:23:56Z"
+    },
+    "vias": {
+     "archivo": "data/ciudad-san-pedro-sula-vias.geojson",
+     "fuente": "© colaboradores de OpenStreetMap, vía Overpass API",
+     "actualizado": "2026-11-17T17:23:56Z"
+    },
+    "servicios": {
+     "archivo": "data/ciudad-san-pedro-sula-servicios.geojson",
+     "fuente": "© colaboradores de OpenStreetMap, vía Overpass API",
+     "actualizado": "2026-11-17T17:23:56Z"
+    },
+    "pendiente": {
+     "archivo": "data/ciudad-san-pedro-sula-pendiente.png",
+     "meta": "data/ciudad-san-pedro-sula-pendiente.json",
+     "fuente": "Copernicus DEM GLO-30 (ESA / Unión Europea), vía AWS Open Data",
+     "actualizado": "2026-11-17T17:31:13Z"
+    },
+    "poblacion": {
+     "archivo": "data/ciudad-san-pedro-sula-poblacion.png",
+     "meta": "data/ciudad-san-pedro-sula-poblacion.json",
+     "fuente": "WorldPop (www.worldpop.org), población estimada 2020, cuadrícula de 100 m",
+     "actualizado": "2026-11-17T17:31:35Z"
+    }
+   },
+   "conteos": {
+    "colonias_con_limite": 100,
+    "colonias_sin_limite": 194,
+    "rios_tramos": 142,
+    "vias_tramos": 413,
+    "puentes": 173,
+    "hospitales": 24,
+    "salud": 31,
+    "escuelas": 169,
+    "bomberos": 4,
+    "policia": 14,
+    "albergues_osm": 4,
+    "poblacion_estimada": 856000
+   }
+  }
+ },
+ "generado": "2026-11-17T17:23:56Z"
+}

@@ -1,0 +1,41 @@
+{
+ "fuente": "WorldPop (www.worldpop.org), población estimada 2020, cuadrícula de 100 m",
+ "licencia": "CC BY 4.0: WorldPop, Universidad de Southampton",
+ "anio": "2020",
+ "nota": "Población estimada por un modelo (censo e imágenes de satélite), no es un conteo. Úsese como orden de magnitud; los valores se redondean a la centena.",
+ "generado": "2026-11-17T17:31:35Z",
+ "limites": [
+  [
+   13.98041681236572,
+   -87.30041630226494
+  ],
+  [
+   14.160416811648561,
+   -87.10041630307127
+  ]
+ ],
+ "clases": [
+  {
+   "desde": 1,
+   "hasta": 2000,
+   "unidad": "personas por km²"
+  },
+  {
+   "desde": 2000,
+   "hasta": 6000,
+   "unidad": "personas por km²"
+  },
+  {
+   "desde": 6000,
+   "hasta": 15000,
+   "unidad": "personas por km²"
+  },
+  {
+   "desde": 15000,
+   "hasta": null,
+   "unidad": "personas por km²"
+  }
+ ],
+ "total_recuadro": 1162100,
+ "total_colonias": 400400
+}

@@ -10,7 +10,7 @@ import { extraerJS, extraerPagina, traducirJS, traducirPagina } from "./i18n/tex
 
 const SALIDA = "dist";
 const SITIO = "https://centroamerica-desde-el-espacio.prodbymontu.workers.dev/";
-const PAGINAS = ["index.html", "en.html", "honduras.html", "el_salvador.html", "plataforma.html", "valle-sula.html", "municipios.html", "cielo.html", "404.html"];
+const PAGINAS = ["index.html", "en.html", "honduras.html", "el_salvador.html", "plataforma.html", "ciudad.html", "tv.html", "municipios.html", "cielo.html", "404.html"];
 // Hojas de estilo y scripts compartidos por varias páginas (se publican comprimidos).
 const RECURSOS = ["atlas.css", "herramientas.js", "vivo.js", "muestras.js", "sw.js"];
 // Imágenes propias del sitio (ya optimizadas): se copian tal cual.
@@ -114,3 +114,6 @@ await cp("favicon.svg", `${SALIDA}/favicon.svg`);
 
 // Funciones nuevas (tarjeta, modo crisis, historia, repeticion)
 await cp("funciones.js", `${SALIDA}/funciones.js`);
+
+// Redirecciones de páginas retiradas (Cloudflare las lee de dist/_redirects)
+await cp("_redirects", `${SALIDA}/_redirects`);

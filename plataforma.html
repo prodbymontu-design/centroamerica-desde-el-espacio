@@ -220,7 +220,7 @@ th{font-weight:700;color:var(--tenue);font-size:.8125rem}
 <header class="placa sitio">
   <nav class="nav ancho" aria-label="Sitio">
     <a class="marca" href="./">Centroamérica desde el espacio</a>
-    <a href="valle-sula">Eta e Iota</a>
+    <a href="ciudad">Mi ciudad</a>
     <a href="plataforma" aria-current="page">Plataforma</a>
     <a href="municipios">Mi municipio</a>
     <a href="cielo">El cielo</a>
@@ -1527,7 +1527,7 @@ function syncThemeBtn(){ const d=themeIsDark(); $("theme").textContent=d?"Cambia
 (function(){ const t=store.get("theme"); if(t==="light"||t==="dark") document.documentElement.dataset.theme=t; syncThemeBtn();
   $("theme").onclick=()=>{const n=themeIsDark()?"light":"dark"; document.documentElement.dataset.theme=n; store.set("theme",n); syncThemeBtn();};
   matchMedia("(prefers-color-scheme: dark)").addEventListener("change",syncThemeBtn); })();
-[{label:"Inicio",url:"index.html"},{label:"Honduras de noche",url:"honduras.html"},{label:"El Salvador de noche",url:"el_salvador.html"},{label:"Eta e Iota desde el espacio",url:"valle-sula.html"},{label:"Mi municipio hoy",url:"municipios.html"},{label:"Mapa de estrellas",url:ASTRO_URL}]
+[{label:"Inicio",url:"index.html"},{label:"Honduras de noche",url:"honduras.html"},{label:"El Salvador de noche",url:"el_salvador.html"},{label:"Mi ciudad, colonia por colonia",url:"ciudad"},{label:"Mi municipio hoy",url:"municipios.html"},{label:"Mapa de estrellas",url:ASTRO_URL}]
   .filter(l=>l.url).forEach(l=>{const a=document.createElement("a");a.href=l.url;a.textContent=l.label;$("nav").appendChild(a);});
 
 // ================= Inicio =================

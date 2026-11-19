@@ -17,7 +17,7 @@
     inicio: [svg('<path d="M3.5 11.2 12 4l8.5 7.2"/><path d="M6 9.6V20h12V9.6"/><path class="nv-door" d="M10 20v-5h4v5Z"/>'), "glow"],
     plataforma: [svg('<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.6 2.4 2.6 14.6 0 17M12 3.5c-2.6 2.4-2.6 14.6 0 17"/>'), "spin"],
     municipios: [svg('<path d="M12 3.5s6 6.4 6 10.6a6 6 0 0 1-12 0C6 9.9 12 3.5 12 3.5Z"/>'), "drop"],
-    "valle-sula": [svg('<path d="M3 15c2.5-2 4.5 2 7 0s4.5 2 7 0 3 1 4 1"/><path d="M3 19c2.5-2 4.5 2 7 0s4.5 2 7 0 3 1 4 1"/><path d="M12 4a5 5 0 0 1 4 8"/>'), "wave"],
+    "ciudad": [svg('<path d="M3 21h18"/><path d="M5 21V10l5-3v14"/><path d="M10 21V4l9 4v13"/><path d="M13 10h3M13 13h3M13 16h3"/>'), "pop"],
     cielo: [svg('<path d="m12 3.6 2.5 5.2 5.7.8-4.1 4 1 5.6L12 16.5l-5.1 2.7 1-5.6-4.1-4 5.7-.8Z"/>'), "pop"],
     honduras: [svg('<circle cx="12" cy="12" r="3.5"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3"/>'), "pop"],
     el_salvador: [svg('<circle cx="12" cy="12" r="3.5"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3"/>'), "pop"],

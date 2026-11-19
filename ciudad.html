@@ -1,0 +1,295 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Vista Ciudad · Centroamérica desde el espacio</title>
+<meta name="description" content="Tu ciudad colonia por colonia: ríos, servicios, pendientes, fuego y lluvia, con la fuente y la fecha de cada dato.">
+<meta name="theme-color" content="#000000">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<style>
+:root{--fondo:#05070c;--panel:rgba(14,15,19,.92);--borde:rgba(255,255,255,.14);--tinta:#F2F3F5;--tenue:#A8ABB3;--suave:rgba(255,255,255,.06);
+  --rio:#4CC3FF;--via:#9AA0AA;--puente:#FFD27A;--salud:#FF6B6B;--escuela:#8FD3A8;--bomberos:#FF8A3D;--policia:#7FA2E0;--colonia:#E7E9EE;--alerta:#FF6B5E;
+  --familia:Inter,-apple-system,system-ui,sans-serif;color-scheme:dark}
+@media (prefers-color-scheme:light){:root{--fondo:#EEF0F4;--panel:rgba(255,255,255,.95);--borde:rgba(0,0,0,.14);--tinta:#14161B;--tenue:#4D525C;--suave:rgba(0,0,0,.05);--colonia:#2A2F38;--via:#59606C;color-scheme:light}}
+*{box-sizing:border-box}html,body{margin:0;height:100%;background:var(--fondo);color:var(--tinta);font:400 15px/1.45 var(--familia)}
+#mapa{position:fixed;inset:0}
+.leaflet-container{background:var(--fondo);font:inherit}
+.aviso{position:fixed;z-index:1100;top:calc(env(safe-area-inset-top,0px) + 10px);left:50%;transform:translateX(-50%);max-width:calc(100vw - 24px);padding:8px 14px;border-radius:12px;
+  background:var(--panel);border:1px solid rgba(255,107,94,.5);font-size:13px;display:flex;gap:8px;align-items:center}
+.aviso i{width:8px;height:8px;border-radius:2px;background:var(--alerta);flex:none}
+.lateral{position:fixed;z-index:1000;left:12px;top:60px;bottom:12px;width:min(380px,calc(100vw - 24px));display:flex;flex-direction:column;gap:10px;overflow:auto;padding:14px;border-radius:18px;
+  background:var(--panel);border:1px solid var(--borde);box-shadow:0 20px 50px -24px rgba(0,0,0,.8);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+@media (max-width:760px){.lateral{top:auto;left:0;right:0;bottom:0;width:auto;max-height:58vh;border-radius:18px 18px 0 0;padding-bottom:calc(14px + env(safe-area-inset-bottom,0px));transition:max-height .45s cubic-bezier(.2,.8,.2,1)}.lateral.plegado{max-height:64px;overflow:hidden}}
+.fila{display:flex;gap:8px;align-items:center}
+.volver{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 12px;border-radius:12px;color:var(--tinta);text-decoration:none;background:var(--suave);border:1px solid var(--borde);font-size:14px;white-space:nowrap}
+select,input[type=search]{flex:1;min-width:0;min-height:44px;padding:0 12px;border-radius:12px;border:1px solid var(--borde);background:var(--suave);color:var(--tinta);font:inherit}
+.asa{display:none}@media (max-width:760px){.asa{display:block;align-self:center;width:44px;height:5px;border-radius:3px;background:var(--tenue);border:0;padding:0;margin:-4px 0 4px;cursor:pointer}}
+h1{font-size:1.35rem;letter-spacing:-.02em;margin:2px 0 0}h2{font-size:.78rem;letter-spacing:.14em;text-transform:uppercase;color:var(--tenue);margin:6px 0 4px;font-weight:600}
+.tarjeta{padding:12px;border-radius:14px;background:var(--suave);border:1px solid var(--borde);animation:entra .45s cubic-bezier(.2,.8,.2,1) both}
+@keyframes entra{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.cifras{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.cifra b{display:block;font-size:1.25rem;font-variant-numeric:tabular-nums}.cifra span{font-size:12px;color:var(--tenue)}
+.dato{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-top:1px solid var(--borde);font-size:14px}.dato:first-of-type{border-top:0}.dato span:last-child{text-align:right;font-weight:600}
+.falta{color:var(--tenue);font-weight:400!important;font-style:italic}
+.capa{display:grid;grid-template-columns:auto auto 1fr;gap:4px 10px;align-items:center;padding:8px 6px;border-radius:12px;cursor:pointer}
+.capa:hover{background:var(--suave)}.capa input{width:20px;height:20px;margin:0;accent-color:#7FA2E0}
+.capa .muestra{width:22px;height:14px;border-radius:4px}.capa small{grid-column:3;color:var(--tenue);font-size:12px}
+.capa.sin-datos{opacity:.75;cursor:default}
+.nota{font-size:12px;color:var(--tenue);margin:4px 0 0}
+.escala{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin-top:6px;font-size:11px;color:var(--tenue)}.escala span{display:block;height:10px;border-radius:3px;margin-bottom:3px}
+.boton{min-height:44px;padding:0 14px;border-radius:12px;border:1px solid var(--borde);background:var(--suave);color:var(--tinta);font:600 14px var(--familia);cursor:pointer}
+.boton[aria-pressed=true]{background:#7FA2E0;color:#05070c;border-color:#7FA2E0}
+.ayuda{position:fixed;z-index:1000;right:12px;top:60px}
+@media (max-width:760px){.aviso{left:12px;right:12px;transform:none;max-width:none;font-size:12px;padding:7px 10px}.ayuda{top:calc(env(safe-area-inset-top,0px) + 62px)}}
+.glifo{background:none;border:0}
+.srv{display:grid;place-items:center;width:22px;height:22px;border-radius:6px;color:#05070c;font:800 12px/1 var(--familia);box-shadow:0 0 0 2px rgba(0,0,0,.55),0 2px 6px rgba(0,0,0,.4)}
+.llama{transform-origin:50% 90%;animation:titila 1.4s ease-in-out infinite alternate;filter:drop-shadow(0 0 4px rgba(255,138,61,.7))}
+@keyframes titila{0%{transform:scale(.94,1) rotate(-2deg)}100%{transform:scale(1,1.06) rotate(2deg)}}
+.leaflet-tooltip.etiqueta{background:transparent;border:0;box-shadow:none;color:var(--colonia);font:600 11px/1.2 var(--familia);text-shadow:0 0 3px var(--fondo),0 0 3px var(--fondo)}
+.leaflet-tooltip.etiqueta::before{display:none}
+.sin-limite{width:12px;height:12px;border:2px dashed var(--colonia);border-radius:3px;transform:rotate(45deg);opacity:.8}
+@media (prefers-reduced-motion:reduce){.llama,.tarjeta{animation:none}.lateral{transition:none}}
+.oculto{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+</style>
+</head>
+<body>
+<div id="mapa" role="application" aria-label="Mapa de la ciudad"></div>
+<p class="aviso" role="note"><i aria-hidden="true"></i><span>Herramienta de apoyo, no es una alerta oficial. Siga las indicaciones de <a href="https://copeco.gob.hn/" style="color:inherit">COPECO</a>.</span></p>
+<button type="button" class="boton ayuda" id="ayuda" aria-pressed="false">Ayuda más cercana</button>
+<aside class="lateral" id="lateral" aria-label="Vista Ciudad">
+  <button type="button" class="asa" id="asa" aria-label="Mostrar u ocultar el panel"></button>
+  <div class="fila"><a class="volver" href="plataforma">← Mapa nacional</a>
+    <label class="oculto" for="ciudad">Ciudad</label><select id="ciudad"></select></div>
+  <div id="contenido"><p class="nota">Cargando…</p></div>
+</aside>
+<script>
+(() => {
+  "use strict";
+  const $ = (s) => document.querySelector(s);
+  const QUIETO = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const N = (n, d = 0) => Number(n).toLocaleString("es", { maximumFractionDigits: d, minimumFractionDigits: d });
+  const km = (a, b, c, d) => { const r = Math.PI / 180, x = Math.sin((c - a) * r / 2) ** 2 + Math.cos(a * r) * Math.cos(c * r) * Math.sin((d - b) * r / 2) ** 2; return 12742 * Math.asin(Math.sqrt(x)); };
+  const dist = (k) => k < 1 ? `${N(k * 1000, 0)} m` : `${N(k, 1)} km`;
+  const fecha = (iso) => { const t = Date.parse(iso); if (!isFinite(t)) return "fecha desconocida"; const h = (Date.now() - t) / 36e5; return h < 1 ? "hace menos de 1 h" : h < 48 ? `hace ${N(h, 0)} h` : new Date(t).toLocaleDateString("es", { day: "numeric", month: "long", year: "numeric" }); };
+  const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const traer = (u) => fetch(u).then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); });
+  const CV = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim() || "#ccc";   // SVG no entiende var(): se resuelve el color real
+  const cache = new Map(); const una = (u) => cache.get(u) || (cache.set(u, traer(u).catch((e) => { cache.delete(u); throw e; })), cache.get(u));
+
+  const map = L.map("mapa", { zoomControl: false, attributionControl: true, preferCanvas: false }).setView([14.6, -87], 7);
+  L.control.zoom({ position: "bottomright" }).addTo(map);
+  L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}", { maxZoom: 17, maxNativeZoom: 16, attribution: "Mapa base: Esri, HERE, Garmin" }).addTo(map);
+  map.attributionControl.addAttribution("© colaboradores de OpenStreetMap (ODbL)");
+
+  const SRV = { hospital: ["H", "var(--salud)", "Hospitales"], salud: ["+", "#FFB3B3", "Centros de salud"], escuela: ["E", "var(--escuela)", "Escuelas"], bomberos: ["B", "var(--bomberos)", "Bomberos"], policia: ["P", "var(--policia)", "Policía"] };
+  const LLAMA = '<svg class="llama" width="16" height="20" viewBox="0 0 20 25" aria-hidden="true"><path d="M10 1c1.5 4 6.5 7 6.5 13.2A6.5 6.5 0 0 1 3.5 14.2C3.5 10.6 6 9 6.3 6.2c1.6 1.6 2.3 3.2 2.1 5.2C10 9.6 9.7 5 10 1z" fill="#FF8A3D"/><path d="M10 12c1 1.6 2.6 2.8 2.6 4.9a2.6 2.6 0 0 1-5.2 0c0-1.5 1.4-2.6 2.6-4.9z" fill="#FFE3A3"/></svg>';
+  let indice = null, ciudad = null, capas = {}, datos = {}, modoAyuda = false, capaAyuda = null, seleccion = null;
+
+  // ---------------- capas
+  const DEF = [
+    { id: "colonias", nombre: "Colonias y barrios", muestra: "border:2px solid var(--colonia)", on: true },
+    { id: "rios", nombre: "Ríos y quebradas", muestra: "background:var(--rio)", on: true },
+    { id: "vias", nombre: "Vías principales y puentes", muestra: "background:linear-gradient(90deg,var(--via) 60%,var(--puente) 60%)", on: false },
+    { id: "servicios", nombre: "Salud, escuelas, bomberos y policía", muestra: "background:var(--salud)", on: true },
+    { id: "pendiente", nombre: "Pendiente: susceptibilidad indicativa", muestra: "background:linear-gradient(90deg,#F2B045 50%,#E8463A 50%)", on: false },
+    { id: "agua", nombre: "Agua vista por satélite (no oficial)", muestra: "background:rgba(76,195,255,.6)", on: false },
+    { id: "fuego", nombre: "Focos de calor cerca (25 km)", muestra: "background:#FF8A3D", on: true },
+    { id: "poblacion", nombre: "Densidad de población (estimada)", muestra: "background:linear-gradient(90deg,#FFEBAA,#F08246,#C8463C)", on: false },
+  ];
+
+  async function cargarCapa(id) {
+    const c = indice.ciudades[ciudad], base = `data/ciudad-${ciudad}-`;
+    if (id === "colonias") {
+      const [g, sin] = await Promise.all([una(base + "colonias.geojson"), una(base + "sin-limite.geojson").catch(() => ({ features: [] }))]);
+      datos.colonias = g;
+      const grupo = L.featureGroup();
+      L.geoJSON(g, { style: () => ({ color: CV("--colonia"), weight: 1.2, opacity: .7, fillColor: "#7FA2E0", fillOpacity: .04 }),
+        onEachFeature: (f, l) => {
+          l.bindTooltip(esc(f.properties.nombre), { className: "etiqueta", direction: "center", permanent: false });
+          l.on({ mouseover: () => l.setStyle({ weight: 2.5 }), mouseout: () => { if (l !== seleccion) { l.setStyle({ weight: 1.2 }); pintarColonias(); } }, click: (e) => { L.DomEvent.stop(e); if (!modoAyuda) abrirColonia(f, l); else ayudaEn(e.latlng); } });
+        } }).addTo(grupo);
+      sin.features.forEach((f) => L.marker([f.geometry.coordinates[1], f.geometry.coordinates[0]], { icon: L.divIcon({ className: "glifo", iconSize: [14, 14], html: '<div class="sin-limite"></div>' }), keyboard: false })
+        .bindTooltip(`${esc(f.properties.nombre)} · límite no dibujado en OpenStreetMap`).addTo(grupo));
+      return grupo;
+    }
+    if (id === "rios") { const g = await una(base + "rios.geojson");
+      return L.geoJSON(g, { style: (f) => ({ color: CV("--rio"), weight: f.properties.tipo === "río" ? 3 : 1.6, opacity: .9, dashArray: f.properties.tipo === "quebrada" ? "5 4" : null }),
+        onEachFeature: (f, l) => f.properties.nombre && l.bindTooltip(`${esc(f.properties.tipo)}: ${esc(f.properties.nombre)}`) }); }
+    if (id === "vias") { const g = await una(base + "vias.geojson");
+      return L.geoJSON(g, { style: (f) => f.properties.tipo === "puente" ? { color: CV("--puente"), weight: 6, opacity: 1 } : { color: CV("--via"), weight: f.properties.tipo === "principal" || f.properties.tipo === "troncal" ? 2.4 : 1.6, opacity: .85 },
+        onEachFeature: (f, l) => f.properties.nombre && l.bindTooltip(`${f.properties.tipo === "puente" ? "Puente" : "Vía"}: ${esc(f.properties.nombre)}`) }); }
+    if (id === "servicios") { const g = await una(base + "servicios.geojson"); datos.servicios = g;
+      return L.geoJSON(g, { filter: (f) => SRV[f.properties.tipo], pointToLayer: (f, ll) => { const [letra, color, nombre] = SRV[f.properties.tipo];
+        return L.marker(ll, { icon: L.divIcon({ className: "glifo", iconSize: [22, 22], html: `<div class="srv" style="background:${color}" aria-hidden="true">${letra}</div>` }), alt: nombre })
+          .bindTooltip(`${esc(f.properties.nombre || "Sin nombre en OSM")} · ${nombre.toLowerCase()}`); } }); }
+    if (id === "pendiente") { const m = await una(base + "pendiente.json"); datos.pendiente = m;
+      return L.imageOverlay(base + "pendiente.png", m.limites, { opacity: .85, interactive: false }); }
+    if (id === "agua") { if (!c.agua_satelite) return null; const m = await una(c.agua_satelite); datos.agua = m;
+      return L.imageOverlay(c.agua_satelite.replace(/\.json$/, ".png"), m.limites, { opacity: .8, interactive: false }); }
+    if (id === "poblacion") { const m = await una(base + "poblacion.json"); datos.poblacion = m;
+      return L.imageOverlay(base + "poblacion.png", m.limites, { opacity: .8, interactive: false }); }
+    if (id === "fuego") { const d = await una("data/focos.json"); datos.focosDoc = d;
+      const campos = d.campos || [], iT = campos.indexOf("hora_utc"), iF = campos.indexOf("frp_mw"), [la, lo] = c.centro;
+      const cerca = (d.focos || []).map((x) => ({ lat: +x[0], lon: +x[1], t: iT >= 0 ? x[iT] : "", frp: iF >= 0 ? +x[iF] : null })).filter((f) => km(la, lo, f.lat, f.lon) <= 25);
+      datos.focos = cerca;
+      return L.layerGroup(cerca.map((f) => L.marker([f.lat, f.lon], { icon: L.divIcon({ className: "glifo", iconSize: [16, 20], html: LLAMA }), keyboard: false })
+        .bindTooltip(`Foco de calor · ${esc(f.t)} UTC${f.frp != null ? ` · ${N(f.frp, 0)} MW` : ""} · ${dist(km(la, lo, f.lat, f.lon))} del centro`))); }
+    return null;
+  }
+  // ---------------- colorear colonias por un dato (con leyenda en texto)
+  const ESCALAS = {
+    poblacion: { campo: "poblacion", cortes: [2000, 8000, 20000], colores: ["#FFEBAA", "#FFC46E", "#F08246", "#C8463C"], etiquetas: ["menos de 2.000", "2.000–8.000", "8.000–20.000", "más de 20.000"], unidad: "personas (estimación WorldPop)" },
+    pendiente: { campo: "pend_alta_pct", cortes: [5, 15, 30], colores: ["#3A4A5E", "#F2B045", "#E8803A", "#E8463A"], etiquetas: ["menos de 5 %", "5–15 %", "15–30 %", "más de 30 %"], unidad: "del área con pendiente alta (indicativa)" },
+  };
+  let colorear = "";
+  function pintarColonias() {
+    const e = ESCALAS[colorear];
+    capas.colonias?.eachLayer((g) => g.eachLayer && g.eachLayer((l) => {
+      if (!l.feature || !l.setStyle) return;
+      const v = e ? l.feature.properties[e.campo] : null;
+      if (!e) return l.setStyle({ fillColor: "#7FA2E0", fillOpacity: l === seleccion ? .2 : .04 });
+      if (v == null) return l.setStyle({ fillColor: "#888", fillOpacity: .12, dashArray: "4 4" });
+      const i = e.cortes.findIndex((c) => v < c);
+      l.setStyle({ fillColor: e.colores[i < 0 ? e.colores.length - 1 : i], fillOpacity: .55, dashArray: null });
+    }));
+    const ley = document.getElementById("leyenda-color"); if (!ley) return;
+    ley.innerHTML = e ? `<div class="escala">${e.colores.map((c, i) => `<div><span style="background:${c}"></span>${e.etiquetas[i]}</div>`).join("")}</div><p class="nota">${e.unidad}. Gris punteado: sin dato.</p>` : "";
+  }
+  async function alternar(id, on) {
+    if (on) { if (!capas[id]) capas[id] = await cargarCapa(id).catch(() => null); capas[id]?.addTo(map); }
+    else capas[id] && map.removeLayer(capas[id]);
+  }
+
+  // ---------------- panel de la ciudad
+  async function pintarCiudad() {
+    const c = indice.ciudades[ciudad], r = await una(`data/ciudad-${ciudad}-resumen.json`).catch(() => null), k = c.conteos || {};
+    const [ll, pend, pob] = await Promise.all([una("data/lluvia_municipios.json").catch(() => null), una(`data/ciudad-${ciudad}-pendiente.json`).catch(() => null), c.capas?.poblacion ? una(`data/ciudad-${ciudad}-poblacion.json`).catch(() => null) : null]);
+    if (!datos.focos) await alternar("fuego", false).catch(() => {}), capas.fuego = capas.fuego || await cargarCapa("fuego").catch(() => null);
+    const lluvia = ll && c.municipio_id && ll.municipios[c.municipio_id], nF = (datos.focos || []).length;
+    const hoyLl = lluvia ? `${N(lluvia[0][0], 1)} mm · ${lluvia[0][1]} %` : null, mananaLl = lluvia && lluvia[1] ? `${N(lluvia[1][0], 1)} mm · ${lluvia[1][1]} %` : null;
+    const filasCapas = DEF.filter((d) => d.id !== "agua" || c.agua_satelite).map((d) => {
+      if (d.id === "poblacion" && !c.capas?.poblacion) return `<label class="capa sin-datos"><input type="checkbox" disabled><span class="muestra" style="background:var(--suave)" aria-hidden="true"></span><span>Densidad de población</span><small>Sin datos todavía para esta ciudad.</small></label>`;
+      const fuente = d.id === "poblacion" ? `Claro: menos de 2.000 · medio: 2.000–6.000 · naranja: 6.000–15.000 · rojo: más de 15.000 personas/km². WorldPop · estimación ${esc(pob?.anio || "")}` : d.id === "fuego" ? `NASA FIRMS · ${fecha(datos.focosDoc?.copiado_utc)}` : d.id === "pendiente" ? `Ámbar: 15°–30° · rojo: más de 30°. Copernicus DEM · ${fecha(pend?.generado)}` : d.id === "agua" ? "Azul: agua detectada por radar en el periodo. NASA OPERA DSWx-S1, 2024–2026 · no es zonificación oficial" : `OpenStreetMap · ${fecha(c.capas?.[d.id]?.actualizado)}`;
+      return `<label class="capa"><input type="checkbox" data-capa="${d.id}" ${capas[d.id] && map.hasLayer(capas[d.id]) ? "checked" : ""}><span class="muestra" style="${d.muestra}" aria-hidden="true"></span><span>${d.nombre}</span><small>${fuente}</small></label>`;
+    }).join("");
+    $("#contenido").innerHTML = `
+      <h1>${esc(c.nombre)}</h1>
+      <div class="tarjeta" aria-label="Resumen de la ciudad">
+        <div class="cifras">
+          <div class="cifra"><b>${N(k.hospitales || 0)}</b><span>${(k.hospitales || 0) === 1 ? "hospital" : "hospitales"}</span></div>
+          <div class="cifra"><b>${N(k.salud || 0)}</b><span>${(k.salud || 0) === 1 ? "centro de salud" : "centros de salud"}</span></div>
+          <div class="cifra"><b>${N(k.escuelas || 0)}</b><span>${(k.escuelas || 0) === 1 ? "escuela" : "escuelas"}</span></div>
+        </div>
+        <div class="dato" style="margin-top:8px"><span>Lluvia hoy (prob.)</span><span>${hoyLl || '<span class="falta">sin datos</span>'}</span></div>
+        <div class="dato"><span>Lluvia mañana (prob.)</span><span>${mananaLl || '<span class="falta">sin datos</span>'}</span></div>
+        <div class="dato"><span>Focos de calor a 25 km</span><span>${N(nF)}</span></div>
+        <div class="dato"><span>Colonias con límite / sin límite</span><span>${N(k.colonias_con_limite || 0)} / ${N(k.colonias_sin_limite || 0)}</span></div>
+        <div class="dato"><span>Colonias con ≥25 % de pendiente alta</span><span>${pend ? N(pend.colonias_con_25pct_o_mas_alta ?? 0) : '<span class="falta">sin datos</span>'}</span></div>
+        <div class="dato"><span>Población estimada</span><span>${pob ? `≈ ${N(pob.total_recuadro)}` : '<span class="falta">sin datos todavía</span>'}</span></div>
+        <div class="dato"><span>Albergues</span><span class="falta">sin datos oficiales</span></div>
+        <p class="nota">Lluvia: Open-Meteo para el municipio de ${esc(c.municipio)}, ${fecha(ll?.copiado_utc)}. Servicios: lo registrado en OpenStreetMap; puede estar incompleto.${pob ? ` Población: WorldPop ${esc(pob.anio)}, estimación por modelo, no es un conteo.` : ""}</p>
+      </div>
+      <label class="oculto" for="buscar-colonia">Buscar colonia</label>
+      <input type="search" id="buscar-colonia" list="lista-colonias" placeholder="Buscar una colonia o barrio">
+      <datalist id="lista-colonias"></datalist>
+      <h2>Colorear colonias por</h2>
+      <label class="oculto" for="colorear">Colorear colonias por</label>
+      <select id="colorear"><option value="">Nada</option>${pob ? '<option value="poblacion">Población estimada</option>' : ""}${pend ? '<option value="pendiente">Pendiente alta (indicativa)</option>' : ""}</select>
+      <div id="leyenda-color" aria-live="polite"></div>
+      <h2>Capas</h2>${filasCapas}
+      <label class="capa sin-datos"><input type="checkbox" disabled><span class="muestra" style="background:var(--suave)" aria-hidden="true"></span><span>Cortes de agua por colonia</span><small>Sin reportes todavía. Se mostrarán solo por colonia, nunca casas ni personas.</small></label>
+      <label class="capa sin-datos"><input type="checkbox" disabled><span class="muestra" style="background:var(--suave)" aria-hidden="true"></span><span>Zonas inundables oficiales</span><small>No hay datos oficiales de inundación para esta ciudad todavía.</small></label>
+      <p class="nota">${pend ? esc(pend.nota) : ""}</p>`;
+    $("#contenido").querySelectorAll("input[data-capa]").forEach((i) => i.addEventListener("change", () => alternar(i.dataset.capa, i.checked)));
+    colorear = ""; const sel = $("#colorear"); sel.addEventListener("change", () => { colorear = sel.value; pintarColonias(); });
+    const cols = datos.colonias?.features || [];
+    $("#lista-colonias").innerHTML = cols.map((f) => `<option value="${esc(f.properties.nombre)}">`).join("");
+    $("#buscar-colonia").addEventListener("change", (e) => {
+      const f = cols.find((x) => x.properties.nombre.toLowerCase() === e.target.value.trim().toLowerCase()); if (!f) return;
+      let capa = null; capas.colonias?.eachLayer((g) => g.eachLayer && g.eachLayer((l) => { if (l.feature === f) capa = l; }));
+      if (capa) { map.flyToBounds(capa.getBounds(), { padding: [40, 40], duration: QUIETO ? 0 : .8 }); abrirColonia(f, capa); }
+    });
+  }
+
+  // ---------------- panel de colonia
+  function centro(f) { const r = f.geometry.coordinates[0], n = r.length - 1 || 1; return [r.slice(0, -1).reduce((s, p) => s + p[1], 0) / n, r.slice(0, -1).reduce((s, p) => s + p[0], 0) / n]; }
+  function masCercano(lat, lon, tipos) {
+    let mejor = null;
+    for (const f of datos.servicios?.features || []) { if (!tipos.includes(f.properties.tipo)) continue; const d = km(lat, lon, f.geometry.coordinates[1], f.geometry.coordinates[0]); if (!mejor || d < mejor.d) mejor = { f, d }; }
+    return mejor;
+  }
+  async function abrirColonia(f, capa) {
+    if (seleccion && seleccion !== capa) seleccion.setStyle({ weight: 1.2 });
+    seleccion = capa; capa.setStyle({ weight: 3 }); pintarColonias();
+    if (!datos.servicios) { capas.servicios = capas.servicios || await cargarCapa("servicios").catch(() => null); }
+    const [la, lo] = centro(f), p = f.properties, h = masCercano(la, lo, ["hospital"]), s = masCercano(la, lo, ["hospital", "salud"]);
+    const c = indice.ciudades[ciudad], ll = await una("data/lluvia_municipios.json").catch(() => null), lluvia = ll && c.municipio_id && ll.municipios[c.municipio_id];
+    const focos5 = (datos.focos || []).filter((x) => km(la, lo, x.lat, x.lon) <= 5).length;
+    const pend = p.pend_alta_pct == null ? '<span class="falta">sin datos</span>' : `${N(p.pend_media_pct, 0)} % media · ${N(p.pend_alta_pct, 0)} % alta`;
+    const caja = document.createElement("div"); caja.className = "tarjeta"; caja.setAttribute("role", "region"); caja.setAttribute("aria-label", `Colonia ${p.nombre}`);
+    caja.innerHTML = `<div class="fila" style="justify-content:space-between"><h1 style="font-size:1.1rem">${esc(p.nombre)}</h1><button type="button" class="boton" id="cerrar-colonia" aria-label="Cerrar">×</button></div>
+      <div class="dato"><span>Área</span><span>${N(p.area_ha, 0)} ha</span></div>
+      <div class="dato"><span>Población aproximada</span><span>${p.poblacion != null ? `≈ ${N(p.poblacion)} <span class="falta">(WorldPop)</span>` : '<span class="falta">sin datos todavía</span>'}</span></div>
+      <div class="dato"><span>Hospital más cercano</span><span>${h ? `${esc(h.f.properties.nombre || "sin nombre")} · ${dist(h.d)}` : '<span class="falta">ninguno en OSM</span>'}</span></div>
+      <div class="dato"><span>Salud más cercana</span><span>${s ? `${esc(s.f.properties.nombre || "sin nombre")} · ${dist(s.d)}` : '<span class="falta">ninguno en OSM</span>'}</span></div>
+      <div class="dato"><span>Albergue más cercano</span><span class="falta">sin datos oficiales</span></div>
+      <div class="dato"><span>Pendiente (indicativa)</span><span>${pend}</span></div>
+      <div class="dato"><span>Zona inundable oficial</span><span class="falta">sin datos oficiales</span></div>
+      <div class="dato"><span>Lluvia hoy en el municipio</span><span>${lluvia ? `${N(lluvia[0][0], 1)} mm` : '<span class="falta">sin datos</span>'}</span></div>
+      <div class="dato"><span>Focos de calor a 5 km</span><span>${N(focos5)}</span></div>
+      <p class="nota">Distancias en línea recta. Límite: OpenStreetMap (${esc(p.osm)}).</p>`;
+    document.getElementById("colonia-activa")?.remove(); caja.id = "colonia-activa";
+    $("#contenido").prepend(caja); $("#lateral").classList.remove("plegado"); $("#lateral").scrollTop = 0;
+    caja.querySelector("#cerrar-colonia").addEventListener("click", () => { caja.remove(); seleccion?.setStyle({ weight: 1.2 }); seleccion = null; pintarColonias(); });
+  }
+
+  // ---------------- ayuda más cercana
+  const apagarAyuda = () => { modoAyuda = false; $("#ayuda").setAttribute("aria-pressed", "false"); $("#ayuda").textContent = "Ayuda más cercana"; map.getContainer().style.cursor = ""; };
+  async function ayudaEn(latlng) {
+    apagarAyuda();
+    if (!datos.servicios) capas.servicios = capas.servicios || await cargarCapa("servicios").catch(() => null);
+    capaAyuda?.remove(); capaAyuda = L.layerGroup().addTo(map);
+    const h = masCercano(latlng.lat, latlng.lng, ["hospital"]), s = masCercano(latlng.lat, latlng.lng, ["salud"]);
+    L.marker(latlng, { icon: L.divIcon({ className: "glifo", iconSize: [14, 14], html: '<div style="width:14px;height:14px;border-radius:3px;background:#fff;transform:rotate(45deg);box-shadow:0 0 0 2px #05070c"></div>' }) }).addTo(capaAyuda);
+    const lineas = [];
+    [[h, "Hospital", CV("--salud")], [s, "Centro de salud", "#FFB3B3"]].forEach(([m, et, col]) => { if (!m) return; const p = [m.f.geometry.coordinates[1], m.f.geometry.coordinates[0]];
+      L.polyline([latlng, p], { color: col, weight: 2.5, dashArray: "6 6" }).addTo(capaAyuda); lineas.push(`<div class="dato"><span>${et}: ${esc(m.f.properties.nombre || "sin nombre")}</span><span>${dist(m.d)}</span></div>`); });
+    const caja = document.createElement("div"); caja.className = "tarjeta"; caja.id = "colonia-activa";
+    caja.innerHTML = `<div class="fila" style="justify-content:space-between"><h1 style="font-size:1.1rem">Ayuda más cercana</h1><button type="button" class="boton" id="cerrar-colonia" aria-label="Cerrar">×</button></div>
+      ${lineas.join("") || '<p class="nota">No hay servicios de salud registrados en OpenStreetMap cerca.</p>'}
+      <div class="dato"><span>Albergue</span><span class="falta">sin datos oficiales</span></div>
+      <p class="nota">Distancia en línea recta, no por calle. En una emergencia llame al 911 o siga a COPECO.</p>`;
+    document.getElementById("colonia-activa")?.remove(); $("#contenido").prepend(caja); $("#lateral").classList.remove("plegado");
+    caja.querySelector("#cerrar-colonia").addEventListener("click", () => { caja.remove(); capaAyuda?.remove(); });
+    const pts = [latlng, ...[h, s].filter(Boolean).map((m) => [m.f.geometry.coordinates[1], m.f.geometry.coordinates[0]])];
+    if (pts.length > 1) map.flyToBounds(L.latLngBounds(pts), { padding: [60, 60], maxZoom: 16, duration: QUIETO ? 0 : .7 });
+  }
+  $("#ayuda").addEventListener("click", () => { modoAyuda = !modoAyuda; $("#ayuda").setAttribute("aria-pressed", String(modoAyuda)); $("#ayuda").textContent = modoAyuda ? "Toca el mapa…" : "Ayuda más cercana"; map.getContainer().style.cursor = modoAyuda ? "crosshair" : ""; });
+  map.on("click", (e) => { if (modoAyuda) ayudaEn(e.latlng); });
+  $("#asa").addEventListener("click", () => $("#lateral").classList.toggle("plegado"));
+  // En pantallas angostas el aviso ocupa dos líneas: el botón de ayuda se coloca justo debajo, midiendo el aviso
+  const acomodar = () => { const b = $("#ayuda"); b.style.top = innerWidth <= 760 ? Math.round($(".aviso").getBoundingClientRect().bottom + 8) + "px" : ""; };
+  acomodar(); addEventListener("resize", acomodar); new ResizeObserver(acomodar).observe($(".aviso"));
+
+  // ---------------- elegir ciudad
+  async function elegir(id) {
+    if (!indice.ciudades[id]) return;
+    Object.values(capas).forEach((l) => l && map.removeLayer(l)); capas = {}; datos = {}; seleccion = null; capaAyuda?.remove();
+    ciudad = id; $("#ciudad").value = id; if (location.hash.slice(1) !== id) history.replaceState(null, "", "#" + id);
+    const c = indice.ciudades[id], [s, w, n, e] = c.recuadro;
+    map.flyToBounds([[s, w], [n, e]], { duration: QUIETO ? 0 : 1.2 });
+    for (const d of DEF) if (d.on) await alternar(d.id, true);
+    await pintarCiudad();
+  }
+  traer("data/ciudades.json").then((i) => {
+    indice = i;
+    $("#ciudad").innerHTML = Object.entries(i.ciudades).map(([id, c]) => `<option value="${id}">${esc(c.nombre)}</option>`).join("");
+    $("#ciudad").addEventListener("change", (e) => elegir(e.target.value));
+    addEventListener("hashchange", () => elegir(location.hash.slice(1)));
+    elegir(i.ciudades[location.hash.slice(1)] ? location.hash.slice(1) : Object.keys(i.ciudades)[0]);
+  }).catch(() => { $("#contenido").innerHTML = '<p class="nota">No se pudieron cargar los datos de las ciudades.</p>'; });
+})();
+</script>
+</body>
+</html>

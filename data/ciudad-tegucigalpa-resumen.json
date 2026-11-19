@@ -1,0 +1,43 @@
+{
+ "id": "tegucigalpa",
+ "nombre": "Tegucigalpa y Comayagüela",
+ "generado": "2026-11-17T17:17:22Z",
+ "fuente": "© colaboradores de OpenStreetMap, vía Overpass API",
+ "licencia": "ODbL 1.0 (opendatacommons.org/licenses/odbl): los archivos derivados conservan esta licencia y atribución",
+ "conteos": {
+  "colonias_con_limite": 238,
+  "colonias_sin_limite": 129,
+  "rios_tramos": 559,
+  "vias_tramos": 665,
+  "puentes": 414,
+  "hospitales": 33,
+  "salud": 65,
+  "escuelas": 307,
+  "bomberos": 5,
+  "policia": 40,
+  "albergues_osm": 5
+ },
+ "bytes": {
+  "colonias": 144574,
+  "sin-limite": 20081,
+  "rios": 141485,
+  "vias": 207361,
+  "servicios": 78571
+ },
+ "pendiente": {
+  "pct_area": {
+   "media": 30.0,
+   "alta": 1.1
+  },
+  "colonias_con_25pct_o_mas_alta": 0,
+  "fuente": "Copernicus DEM GLO-30 (ESA / Unión Europea), vía AWS Open Data",
+  "nota": "Susceptibilidad indicativa por pendiente, no es una zona de riesgo oficial. Calculada de un modelo de superficie (incluye edificios y árboles) promediado a unos 90 m. Siga las indicaciones de COPECO."
+ },
+ "poblacion": {
+  "total_recuadro": 1162100,
+  "total_colonias": 400400,
+  "anio": "2020",
+  "fuente": "WorldPop (www.worldpop.org), población estimada 2020, cuadrícula de 100 m",
+  "nota": "Población estimada por un modelo (censo e imágenes de satélite), no es un conteo. Úsese como orden de magnitud; los valores se redondean a la centena."
+ }
+}
