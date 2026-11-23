@@ -1199,5 +1199,14 @@
  "<div class=\"cajon-cab\"><h2 id=\"cajon-tit\">Capas</h2><button type=\"button\" class=\"cerrar\" id=\"cajon-cerrar\" aria-label=\"Cerrar el panel\">Cerrar</button></div><div id=\"cajon-capas\"></div>": "<div class=\"cajon-cab\"><h2 id=\"cajon-tit\">Layers</h2><button type=\"button\" class=\"cerrar\" id=\"cajon-cerrar\" aria-label=\"Close the panel\">Close</button></div><div id=\"cajon-capas\"></div>",
  "<small><span class=\"iss-icon\" style=\"display:inline-block;width:10px;height:10px;vertical-align:-1px;margin:0 6px 0 2px\"></span>posición actual; línea punteada: próximos 90 min.</small>": "<small><span class=\"iss-icon\" style=\"display:inline-block;width:10px;height:10px;vertical-align:-1px;margin:0 6px 0 2px\"></span>current position; dotted line: next 90 min.</small>",
  "Mi ciudad, colonia por colonia": "My city, neighborhood by neighborhood",
- "Mi ciudad": "My city"
+ "Mi ciudad": "My city",
+ "Luz de noche, año contra año": "Night light, year against year",
+ "Cortina entre antes y después": "Curtain between before and after",
+ "ArrowLeft": "ArrowLeft",
+ "ArrowRight": "ArrowRight",
+ "◀ Antes: {0}": "◀ Before: {0}",
+ "Después: {0} ▶": "After: {0} ▶",
+ "Luz de noche: NOAA VIIRS DNB (mediana anual)": "Night light: NOAA VIIRS DNB (annual median)",
+ "Izquierda: la noche de {0}. Derecha: la de {1}. Arrastra la línea para comparar: donde a la derecha hay más luz, creció la ciudad o llegó la electricidad; donde hay menos, se apagó.": "Left: the night of {0}. Right: that of {1}. Drag the line to compare: where the right side has more light, the city grew or electricity arrived; where it has less, it went dark.",
+ "<div class=\"fila\"><label for=\"t-antes-m\">Comparar</label><select id=\"t-antes-m\"><option value=\"dia\">Foto de día, año contra año</option><option value=\"foto\">Foto del satélite, un día contra otro</option><option value=\"lluvia\">Lluvia medida, un día contra otro</option><option value=\"gas\">Gas de volcanes (SO₂), un día contra otro</option><option value=\"noche\">Luz de noche, año contra año</option></select></div>\n      <div class=\"fila\"><label for=\"t-antes-c\">Cortina</label><input type=\"range\" id=\"t-antes-c\" min=\"0\" max=\"100\" value=\"50\"></div>\n      <div class=\"fila\" id=\"t-antes-f\" style=\"flex-wrap:wrap\"></div>": "<div class=\"fila\"><label for=\"t-antes-m\">Compare</label><select id=\"t-antes-m\"><option value=\"dia\">Daytime photo, year vs. year</option><option value=\"foto\">Satellite photo, one day vs. another</option><option value=\"lluvia\">Measured rain, one day vs. another</option><option value=\"gas\">Volcanic gas (SO₂), one day vs. another</option><option value=\"noche\">Night light, year against year</option></select></div>\n      <div class=\"fila\"><label for=\"t-antes-c\">Slider</label><input type=\"range\" id=\"t-antes-c\" min=\"0\" max=\"100\" value=\"50\"></div>\n      <div class=\"fila\" id=\"t-antes-f\" style=\"flex-wrap:wrap\"></div>"
 }

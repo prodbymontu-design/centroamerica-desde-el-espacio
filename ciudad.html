@@ -277,9 +277,15 @@ h1{font-size:1.35rem;letter-spacing:-.02em;margin:2px 0 0}h2{font-size:.78rem;le
     if (!indice.ciudades[id]) return;
     Object.values(capas).forEach((l) => l && map.removeLayer(l)); capas = {}; datos = {}; seleccion = null; capaAyuda?.remove();
     ciudad = id; $("#ciudad").value = id; if (location.hash.slice(1) !== id) history.replaceState(null, "", "#" + id);
-    const c = indice.ciudades[id], [s, w, n, e] = c.recuadro;
-    map.flyToBounds([[s, w], [n, e]], { duration: QUIETO ? 0 : 1.2 });
-    for (const d of DEF) if (d.on) await alternar(d.id, true);
+    const c = indice.ciudades[id], [s, w, n, e] = c.recuadro, base = `data/ciudad-${id}-`;
+    // 1) bajar primero (sin dibujar), 2) volar, 3) dibujar al terminar el vuelo: así el vuelo no se traba
+    await Promise.all(["colonias.geojson", "sin-limite.geojson", "rios.geojson", "servicios.geojson"].map((f) => una(base + f).catch(() => null)));
+    if (ciudad !== id) return;   // el usuario ya eligió otra ciudad
+    await new Promise((listo) => { if (QUIETO) { map.fitBounds([[s, w], [n, e]]); return listo(); }
+      map.once("moveend", listo); map.flyToBounds([[s, w], [n, e]], { duration: 1.2 }); setTimeout(listo, 2000); });
+    if (ciudad !== id) return;
+    for (const d of DEF) if (d.on) { await alternar(d.id, true); await new Promise((r) => requestAnimationFrame(() => r())); }   // una capa por cuadro
+    if (ciudad !== id) return;
     await pintarCiudad();
   }
   traer("data/ciudades.json").then((i) => {

@@ -1,3 +1,25 @@
+// L.glifo: igual que L.circleMarker (mismas opciones, tooltips, setStyle, setRadius, SVG o canvas),
+// pero dibujado como cuadro de esquinas suaves o rombo: el lenguaje visual del sitio, sin círculos.
+(function () {
+  if (!window.L || L.glifo) return;
+  L.Glifo = L.CircleMarker.extend({ options: { forma: "cuadro" }, _updatePath: function () { this._renderer._updateGlifo(this); } });
+  L.glifo = function (latlng, opciones) { return new L.Glifo(latlng, opciones); };
+  const medida = (layer) => { const r = Math.max(Math.round(layer._radius), 1); return layer.options.forma === "rombo" ? Math.max(r, 3) * 1.3 : r * 0.9; };
+  L.SVG.include({ _updateGlifo: function (layer) {
+    const p = layer._point, h = medida(layer); let d;
+    if (layer.options.forma === "rombo") d = `M${p.x},${p.y - h}L${p.x + h},${p.y}L${p.x},${p.y + h}L${p.x - h},${p.y}Z`;
+    else { const k = Math.min(h * 0.45, 4);
+      d = `M${p.x - h + k},${p.y - h}H${p.x + h - k}Q${p.x + h},${p.y - h} ${p.x + h},${p.y - h + k}V${p.y + h - k}Q${p.x + h},${p.y + h} ${p.x + h - k},${p.y + h}`
+        + `H${p.x - h + k}Q${p.x - h},${p.y + h} ${p.x - h},${p.y + h - k}V${p.y - h + k}Q${p.x - h},${p.y - h} ${p.x - h + k},${p.y - h}Z`; }
+    this._setPath(layer, d); } });
+  L.Canvas.include({ _updateGlifo: function (layer) {
+    if (!this._drawing || (layer._empty && layer._empty())) return;
+    const p = layer._point, ctx = this._ctx, h = medida(layer); ctx.beginPath();
+    if (layer.options.forma === "rombo") { ctx.moveTo(p.x, p.y - h); ctx.lineTo(p.x + h, p.y); ctx.lineTo(p.x, p.y + h); ctx.lineTo(p.x - h, p.y); ctx.closePath(); }
+    else if (ctx.roundRect) ctx.roundRect(p.x - h, p.y - h, 2 * h, 2 * h, Math.min(h * 0.45, 4));
+    else ctx.rect(p.x - h, p.y - h, 2 * h, 2 * h);
+    this._fillStroke(ctx, layer); } });
+})();
 // Nombres de lugares de USGS y GDACS en español (solo en la página en español; la inglesa los deja igual)
 window.lugarES = (s) => {
   if (!s || !/^es/i.test(document.documentElement.lang)) return s || "";
@@ -541,7 +563,23 @@ window.lugarES = (s) => {
   const fechaCorta = (f) => new Date(`${f}T12:00:00`).toLocaleDateString("es", { day: "numeric", month: "short" });
   let capaAntes = null, capaDespues = null;
   const barraAntes = Object.assign(document.createElement("div"), { ariaHidden: "true" });
-  barraAntes.style.cssText = "position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:#EEF1F5;z-index:450;pointer-events:none;display:none";
+  barraAntes.style.cssText = "position:absolute;top:0;bottom:0;width:4px;margin-left:-2px;background:#EEF1F5;z-index:650;cursor:ew-resize;touch-action:none;display:none;box-shadow:0 0 0 1px rgba(4,6,10,.45)";
+  // La línea se arrastra (dedo, mouse o flechas) y lleva sus etiquetas: «Antes» a la izquierda, «Después» a la derecha
+  barraAntes.innerHTML = '<span data-ab="a" style="position:absolute;top:14px;right:14px;white-space:nowrap;padding:6px 10px;border-radius:10px;background:rgba(8,11,18,.88);color:#F4F5F7;font:600 13px/1.2 Inter,system-ui,sans-serif;pointer-events:none;box-shadow:0 6px 18px -8px rgba(0,0,0,.8)"></span>'
+    + '<span data-ab="d" style="position:absolute;top:14px;left:14px;white-space:nowrap;padding:6px 10px;border-radius:10px;background:rgba(8,11,18,.88);color:#F4F5F7;font:600 13px/1.2 Inter,system-ui,sans-serif;pointer-events:none;box-shadow:0 6px 18px -8px rgba(0,0,0,.8)"></span>'
+    + '<span aria-hidden="true" style="position:absolute;top:50%;left:50%;width:30px;height:46px;transform:translate(-50%,-50%);border-radius:10px;background:#EEF1F5;box-shadow:0 8px 22px -6px rgba(0,0,0,.7);display:grid;place-items:center">'
+    + '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#0b0e14" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l-6 6 6 6M15 6l6 6-6 6"/></svg></span>';
+  barraAntes.setAttribute("role", "slider"); barraAntes.setAttribute("aria-label", "Cortina entre antes y después"); barraAntes.tabIndex = 0;
+  barraAntes.removeAttribute("aria-hidden");
+  L.DomEvent.disableClickPropagation(barraAntes); L.DomEvent.disableScrollPropagation(barraAntes);
+  let arrastrandoAntes = false;
+  const moverCortina = (t) => { const c = $("t-antes-c"); if (!c) return; c.value = Math.min(98, Math.max(2, t)); recortarAntes(); };
+  barraAntes.addEventListener("pointerdown", (e) => { e.preventDefault(); arrastrandoAntes = true; barraAntes.setPointerCapture(e.pointerId); map.dragging.disable(); });
+  barraAntes.addEventListener("pointermove", (e) => { if (!arrastrandoAntes) return; const r = map.getContainer().getBoundingClientRect(); moverCortina((e.clientX - r.left) / r.width * 100); });
+  const soltarCortina = () => { if (!arrastrandoAntes) return; arrastrandoAntes = false; map.dragging.enable(); };
+  barraAntes.addEventListener("pointerup", soltarCortina); barraAntes.addEventListener("pointercancel", soltarCortina);
+  barraAntes.addEventListener("keydown", (e) => { const c = $("t-antes-c"); if (!c) return;
+    if (e.key === "ArrowLeft" || e.key === "ArrowRight") { e.preventDefault(); moverCortina(+c.value + (e.key === "ArrowLeft" ? -5 : 5)); } });
   map.getContainer().appendChild(barraAntes);
   ["antes", "despues"].forEach((p, i) => { if (!map.getPane(p)) map.createPane(p).style.zIndex = 250 + i; });
   // Imágenes de datos (agua, calor, sequía, noche): se mezclan con el mapa base oscuro («screen»)
@@ -554,6 +592,11 @@ window.lugarES = (s) => {
     map.getPane("antes").style.clip = `rect(${nw.y}px,${x}px,${se.y}px,${nw.x}px)`;
     map.getPane("despues").style.clip = `rect(${nw.y}px,${se.x}px,${se.y}px,${x}px)`;
     barraAntes.style.left = `${t * 100}%`;
+    barraAntes.setAttribute("aria-valuenow", String(Math.round(t * 100)));
+    const ea = barraAntes.querySelector('[data-ab="a"]'), ed = barraAntes.querySelector('[data-ab="d"]'), sa = $("t-antes-a"), sd = $("t-antes-d");
+    const texto = (s) => !s ? "" : s.options ? s.options[s.selectedIndex]?.text || "" : (s.value ? new Date(`${s.value}T12:00:00`).toLocaleDateString("es", { day: "numeric", month: "short", year: "numeric" }) : "");
+    if (ea && ed) { ea.textContent = `◀ Antes: ${texto(sa)}`; ed.textContent = `Después: ${texto(sd)} ▶`;
+      ea.style.display = t < .18 ? "none" : ""; ed.style.display = t > .82 ? "none" : ""; }   // si la línea está muy al borde, la etiqueta de ese lado no cabe
   }
   // Comparar dos días cualesquiera con imágenes diarias de GIBS: la foto del satélite, la lluvia medida o el gas
   // de los volcanes. Las fechas son UTC, como las publica la NASA; el día de hoy aún no está completo.
@@ -581,6 +624,13 @@ window.lugarES = (s) => {
       avisar(`Izquierda: ${fechaLarga(a)}. Derecha: ${fechaLarga(d)}. ${c.texto}`);
       return;
     }
+    if (m === "noche" && NOCHE_ANUAL) {   // mapas anuales propios (mediana anual de VIIRS), nítidos y comparables entre sí
+      const img = (anio, pane) => L.imageOverlay(`data/noche_${anio}.png`, NOCHE_ANUAL.limites, { pane, opacity: 1, interactive: false, attribution: "Luz de noche: NOAA VIIRS DNB (mediana anual)" }).addTo(map);
+      capaAntes = img(a, "antes"); capaDespues = img(d, "despues");
+      recortarAntes();
+      avisar(`Izquierda: la noche de ${a}. Derecha: la de ${d}. Arrastra la línea para comparar: donde a la derecha hay más luz, creció la ciudad o llegó la electricidad; donde hay menos, se apagó.`);
+      return;
+    }
     if (m === "eta") {
       const capa = (f, pane) => L.tileLayer(NOCHE_DIARIA(f), { pane, maxNativeZoom: 8, maxZoom: 12, className: "noche-diaria", attribution: "Luz de noche: NASA Black Marble (VNP46A2) vía GIBS" }).addTo(map);
       capaAntes = capa(a, "antes"); capaDespues = capa(d, "despues");
@@ -593,13 +643,16 @@ window.lugarES = (s) => {
     recortarAntes();
     avisar(`Izquierda: ${a}. Derecha: ${d}. Arrastra la línea para pasar de un año al otro. Escribe tu colonia en el buscador y acércate bastante con el botón +. Cada imagen junta las fotos sin nubes de todo el año del satélite Sentinel-2, donde cada punto mide 10 m: se ven calles y colonias nuevas, cultivos, ríos que cambiaron de cauce y bosque que desapareció, pero no casas sueltas.`);
   }
-  $("t-antes").onclick = () => {
+  let NOCHE_ANUAL = null;
+  const aniosNoche = () => NOCHE_ANUAL ? NOCHE_ANUAL.anios.filter((a, i) => NOCHE_ANUAL.meses[i] === 12) : [];   // solo años completos
+  $("t-antes").onclick = async () => {
+    if (!NOCHE_ANUAL) NOCHE_ANUAL = await fetch("data/noche_anual.json").then((r) => r.ok ? r.json() : null).catch(() => null);
     const on = $("t-antes").getAttribute("aria-pressed") !== "true";
     $("t-antes").setAttribute("aria-pressed", String(on));
     panelAntes.classList.toggle("on", on);
     barraAntes.style.display = on ? "block" : "none";
     if (!on) { capaAntes?.remove(); capaDespues?.remove(); capaAntes = capaDespues = null; panelAntes.innerHTML = ""; avisar(""); return; }
-    panelAntes.innerHTML = `<div class="fila"><label for="t-antes-m">Comparar</label><select id="t-antes-m"><option value="dia">Foto de día, año contra año</option><option value="foto">Foto del satélite, un día contra otro</option><option value="lluvia">Lluvia medida, un día contra otro</option><option value="gas">Gas de volcanes (SO₂), un día contra otro</option><option value="eta">Luz de noche, antes y después de Eta (2020)</option></select></div>
+    panelAntes.innerHTML = `<div class="fila"><label for="t-antes-m">Comparar</label><select id="t-antes-m"><option value="dia">Foto de día, año contra año</option><option value="foto">Foto del satélite, un día contra otro</option><option value="lluvia">Lluvia medida, un día contra otro</option><option value="gas">Gas de volcanes (SO₂), un día contra otro</option><option value="noche">Luz de noche, año contra año</option></select></div>
       <div class="fila"><label for="t-antes-c">Cortina</label><input type="range" id="t-antes-c" min="0" max="100" value="50"></div>
       <div class="fila" id="t-antes-f" style="flex-wrap:wrap"></div>`;
     $("t-antes-c").addEventListener("input", recortarAntes);
@@ -613,12 +666,14 @@ window.lugarES = (s) => {
     const opciones = (lista, sel, texto) => lista.map((a) => `<option value="${a}" ${a == sel ? "selected" : ""}>${texto(a)}</option>`).join("");
     const campo = (id, html) => (c ? `<input type="date" id="${id}" min="${c.min}" max="${diaUTC(0)}" value="${html}">` : `<select id="${id}">${html}</select>`);
     const [va, vd] = c ? c.fijo || [diaUTC(c.antes), diaUTC(c.despues)]
+      : m === "noche" ? [opciones(aniosNoche(), aniosNoche()[0], String), opciones(aniosNoche(), aniosNoche().slice(-1)[0], String)]
       : m === "eta" ? [opciones(ETA_ANTES, "2020-10-28", fechaCorta), opciones(ETA_DESPUES, "2020-11-08", fechaCorta)]
       : [opciones(Object.keys(ANIOS_EOX), 2016, String), opciones(Object.keys(ANIOS_EOX), 2025, String)];
     $("t-antes-f").innerHTML = `<label for="t-antes-a">${c ? "Izquierda" : "Antes"}</label>${campo("t-antes-a", va)}<label for="t-antes-d">${c ? "Derecha" : "Después"}</label>${campo("t-antes-d", vd)}`;
     $("t-antes-a").addEventListener("change", capasAntes);
     $("t-antes-d").addEventListener("change", capasAntes);
     if (c && mover) map.setView(c.vista.slice(0, 2), c.vista[2], { animate: !reducido });
+    else if (m === "noche" && (mover || map.getZoom() > 9)) map.setView([14.6, -87.0], 7, { animate: !reducido });
     else if (m === "eta" && (mover || map.getZoom() > 11)) map.setView(ETA_VISTA.slice(0, 2), ETA_VISTA[2], { animate: !reducido });
     else if (m === "dia" && map.getZoom() < 12) map.setView([14.08, -87.2], 13, { animate: !reducido });
     capasAntes();
@@ -735,7 +790,7 @@ window.lugarES = (s) => {
   function dibujarMedida() {
     capaMedir?.remove();
     const estilo = { color: "#F2B045", weight: 3, opacity: 0.95 };
-    const partes = [L.polyline(puntosMedir, estilo), ...puntosMedir.map((p) => L.circleMarker(p, { radius: 4, color: "#04060A", weight: 1, fillColor: "#F2B045", fillOpacity: 1 }))];
+    const partes = [L.polyline(puntosMedir, estilo), ...puntosMedir.map((p) => L.glifo(p, { radius: 4, color: "#04060A", weight: 1, fillColor: "#F2B045", fillOpacity: 1 }))];
     if (puntosMedir.length >= 3) partes.unshift(L.polygon(puntosMedir, { ...estilo, weight: 0, fillOpacity: 0.12, fillColor: "#F2B045" }));
     capaMedir = L.layerGroup(partes).addTo(map);
     const total = puntosMedir.reduce((s, p, i) => (i ? s + km([puntosMedir[i - 1].lat, puntosMedir[i - 1].lng], [p.lat, p.lng]) : 0), 0);
@@ -766,7 +821,7 @@ window.lugarES = (s) => {
     const visibles = sismos.features.filter((f) => new Date(f.properties.time).getFullYear() <= hasta);
     capaSismos = L.layerGroup(visibles.map((f) => {
       const [lon, lat, prof] = f.geometry.coordinates, M = f.properties.mag, y = new Date(f.properties.time).getFullYear();
-      const c = L.circleMarker([lat, lon], { radius: 3 + (M - 5.5) * 6, color: NOCHE, weight: 1, opacity: 0.5, fillColor: y >= 2000 ? "#FF4D4D" : y >= 1950 ? "#F5A623" : "#9AA8C0", fillOpacity: 0.8 });
+      const c = L.glifo([lat, lon], { forma: "rombo", radius: 3 + (M - 5.5) * 6, color: NOCHE, weight: 1, opacity: 0.5, fillColor: y >= 2000 ? "#FF4D4D" : y >= 1950 ? "#F5A623" : "#9AA8C0", fillOpacity: 0.8 });
       c.feature = { properties: { time: f.properties.time } };
       return c.bindTooltip(`M ${M.toFixed(1)}, ${y}, ${Math.round(prof)} km de profundidad<br>${esc(lugarES(f.properties.place || ""))}`);
     })).addTo(map);
@@ -808,7 +863,7 @@ window.lugarES = (s) => {
       if (m.mediana_despues < m.rango_bajo) varias.push([id, m]);
       else if (m.primera[1] < m.rango_bajo) una.push([id, m]);
     }
-    const marca = ([id, m], color) => L.circleMarker(C[id].c, { radius: 7, color: NOCHE, weight: 1, opacity: 0.6, fillColor: color, fillOpacity: 0.9 })
+    const marca = ([id, m], color) => L.glifo(C[id].c, { radius: 7, color: NOCHE, weight: 1, opacity: 0.6, fillColor: color, fillOpacity: 0.9 })
       .bindTooltip(`${esc(m.n)}: primera noche despejada ${m.primera[1]} % de su luz normal (${m.primera[0]})`)
       .bindPopup(`<b>${esc(m.n)}</b> (${m.p})<br>Primera noche despejada después de ${esc(apagon.evento)}: <b>${m.primera[1]} %</b> de su luz normal (${m.primera[0]}).<br>Valor típico de ${m.despues.length} noches sin nubes: <b>${m.mediana_despues} %</b>. En una noche normal no baja de ${m.rango_bajo} %.<br>Noche por noche: ${m.despues.map(([d, v]) => `${d.slice(5)} ${v} %`).join(", ")}<br><small style="color:#55627A">Una sola noche baja puede ser una nube que el filtro no vio. Confirmar con la empresa eléctrica (ENEE, distribuidoras) y COPECO.</small>`, { maxWidth: 300 });
     capaApagon = L.layerGroup([...una.map((x) => marca(x, "#F5A623")), ...varias.map((x) => marca(x, "#FF4D4D"))]).addTo(map);
@@ -869,7 +924,7 @@ window.lugarES = (s) => {
     if (!lagos?.lagos) { sinDatos("Todavía no hay datos de SWOT en el sitio (falta correr exportar_swot.py)."); $("t-lagos").setAttribute("aria-pressed", "false"); return; }
     capaLagos = L.layerGroup(Object.values(lagos.lagos).map((L_) => {
       const buenos = L_.puntos.filter((x) => x[3] <= 1), ult = buenos.at(-1);
-      return L.circleMarker([L_.lat, L_.lon], { radius: 9, color: NOCHE, weight: 1, opacity: 0.5, fillColor: "#3B7DD8", fillOpacity: 0.9 })
+      return L.glifo([L_.lat, L_.lon], { radius: 9, color: NOCHE, weight: 1, opacity: 0.5, fillColor: "#3B7DD8", fillOpacity: 0.9 })
         .bindTooltip(L_.nombre)
         .bindPopup(`<b>${esc(L_.nombre)}</b><br>${ult ? `Último nivel de buena calidad: <b>${ult[1].toFixed(2)} m</b> (${ult[0]})` : "Sin pasadas de buena calidad"}
           <br>${buenos.length} pasadas buenas de ${L_.puntos.length} desde 2023${grafLago(L_)}
@@ -878,7 +933,7 @@ window.lugarES = (s) => {
     // Ríos: mismo gráfico; el tercer dato es el ancho (m) en vez del área. Punto más chico y celeste, como la capa de caudal.
     Object.values(rios?.rios || {}).forEach((R) => {
       const buenos = R.puntos.filter((x) => x[3] <= 1), ult = buenos.at(-1);
-      capaLagos.addLayer(L.circleMarker([R.lat, R.lon], { radius: 7, color: NOCHE, weight: 1, opacity: 0.5, fillColor: "#7FB0F0", fillOpacity: 0.95 })
+      capaLagos.addLayer(L.glifo([R.lat, R.lon], { radius: 7, color: NOCHE, weight: 1, opacity: 0.5, fillColor: "#7FB0F0", fillOpacity: 0.95 })
         .bindTooltip(R.nombre)
         .bindPopup(`<b>${esc(R.nombre)}</b><br>${ult ? `Último nivel de buena calidad: <b>${ult[1].toFixed(2)} m</b>, ${ult[2]} m de ancho (${ult[0]})` : "Sin pasadas de buena calidad"}
           <br>${buenos.length} pasadas buenas de ${R.puntos.length} desde 2023${grafLago(R)}
@@ -903,7 +958,7 @@ window.lugarES = (s) => {
     if (!inunda?.limites) { sinDatos("Todavía no hay datos de inundación en el sitio (falta correr exportar_inundacion.py)."); $("t-inunda").setAttribute("aria-pressed", "false"); return; }
     const img = L.imageOverlay("data/inundacion_sula.png", inunda.limites, { pane: "imagenes", opacity: 0.8, attribution: "Agua: OPERA DSWx-S1 (NASA JPL)" });
     const color = (f) => (f >= 15 ? "#A3271A" : f >= 5 ? "#D9661F" : "#F5A623");
-    const marcas = inunda.lugares.map((p) => L.circleMarker([p.lat, p.lon], { radius: p.tipo === "salud" ? 8 : 6, color: NOCHE, weight: 1, opacity: 0.5, fillColor: color(p.frec), fillOpacity: 0.95 })
+    const marcas = inunda.lugares.map((p) => L.glifo([p.lat, p.lon], { radius: p.tipo === "salud" ? 8 : 6, color: NOCHE, weight: 1, opacity: 0.5, fillColor: color(p.frec), fillOpacity: 0.95 })
       .bindTooltip(`${esc(p.n)}: agua cerca en ${p.frec} % de las pasadas`)
       .bindPopup(`<b>${esc(p.n)}</b><br>${p.tipo === "salud" ? "Centro de salud" : "Escuela"} (OpenStreetMap)<br>El radar vio agua a menos de 100 m en <b>${p.frec} %</b> de sus pasadas${p.frec < 5 ? " (probablemente una crecida en el periodo)" : ""} (${inunda.periodo[0]} a ${inunda.periodo[1]}).<br><small style="color:#55627A">Estimación por satélite: no es un mapa oficial de amenaza. Confirmar en el sitio y con COPECO.</small>`));
     capaInunda = L.layerGroup([img, ...marcas]).addTo(map);
@@ -925,7 +980,7 @@ window.lugarES = (s) => {
     const Z = altura.zonas[zonaAltura], lienzo = L.canvas({ padding: 0.2 });
     panelAltura.querySelectorAll(".ciudades button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.z === zonaAltura)));
     const radio = zonaAltura === "celaque" ? 3 : 2.5;
-    capaAltura = L.layerGroup(Z.puntos.map(([la, lo, h, n]) => L.circleMarker([la, lo], { renderer: lienzo, radius: radio, stroke: false, fillColor: colorAltura(h), fillOpacity: 0.9 })
+    capaAltura = L.layerGroup(Z.puntos.map(([la, lo, h, n]) => L.glifo([la, lo], { renderer: lienzo, radius: radio, stroke: false, fillColor: colorAltura(h), fillOpacity: 0.9 })
       .bindTooltip(`Bosque de ${num(h)} m de alto (valor típico de ${n} mediciones del láser)`))).addTo(map);
     map.fitBounds(Z.limites, { animate: !reducido });
     const D = Z.dentro, F = Z.fuera;
@@ -1272,9 +1327,9 @@ ${filas.map((f, i) => `<tr><td class="n">${i + 1}</td><td>${esc(f.t)}</td><td${f
     capaCercana?.remove();
     const linea = (c, color) => L.polyline([p, [lat_(c.e), lon_(c.e)]], { color, weight: 1.5, opacity: 0.7, dashArray: "4 4", interactive: false });
     capaCercana = L.layerGroup([
-      L.circleMarker(p, { radius: 6, color: NOCHE, weight: 2, fillColor: "#EEF1F5", fillOpacity: 1 }),
-      ...salud.flatMap((c) => [linea(c, "#FF8A7A"), L.circleMarker([lat_(c.e), lon_(c.e)], { ...ESTILO.salud, radius: 6 }).bindTooltip(esc(c.e.tags?.name || tipo(c.e.tags)))]),
-      ...alb.flatMap((c) => [linea(c, "#F2B045"), L.circleMarker([lat_(c.e), lon_(c.e)], { color: "#F2B045", weight: 3, fill: false, radius: 7 }).bindTooltip(esc(c.e.nombre))]),
+      L.glifo(p, { radius: 6, color: NOCHE, weight: 2, fillColor: "#EEF1F5", fillOpacity: 1 }),
+      ...salud.flatMap((c) => [linea(c, "#FF8A7A"), L.glifo([lat_(c.e), lon_(c.e)], { ...ESTILO.salud, radius: 6 }).bindTooltip(esc(c.e.tags?.name || tipo(c.e.tags)))]),
+      ...alb.flatMap((c) => [linea(c, "#F2B045"), L.glifo([lat_(c.e), lon_(c.e)], { color: "#F2B045", weight: 3, fill: false, radius: 7 }).bindTooltip(esc(c.e.nombre))]),
     ]).addTo(map);
     map.fitBounds(capaCercana.getLayers().filter((c) => c.getLatLng).map((c) => c.getLatLng()).reduce((b, ll) => b.extend(ll), L.latLngBounds([p, p])), { padding: [40, 40], maxZoom: 13, animate: !reducido });
     const fila = (c, nombre, detalle) => `<li><b style="color:var(--sobre-noche)">${num(c.d, 1)} km</b> ${esc(nombre)}${detalle ? ` <span>(${esc(detalle)})</span>` : ""}</li>`;
@@ -1337,7 +1392,7 @@ ${filas.map((f, i) => `<tr><td class="n">${i + 1}</td><td>${esc(f.t)}</td><td${f
     const lienzo = L.canvas({ padding: 0.2 });
     // Misma escala que las escuelas de la herramienta de inundación: rojo = seguido, ámbar = a veces.
     const CASAS_MIN_CUADRO = 3; // 1–2 techos sueltos por cuadro hacen ruido de rejilla; los totales los cuentan igual
-    const puntos = casas.celdas.filter(([, , s_, a]) => s_ + a >= CASAS_MIN_CUADRO).map(([la, lo, s_, a]) => L.circleMarker([la, lo], { renderer: lienzo, radius: Math.min(11, 1.5 + Math.sqrt(s_ + a) * 0.35), color: NOCHE, weight: 0.5, opacity: 0.6, fillColor: s_ >= a ? "#A3271A" : "#F5A623", fillOpacity: 0.85 })
+    const puntos = casas.celdas.filter(([, , s_, a]) => s_ + a >= CASAS_MIN_CUADRO).map(([la, lo, s_, a]) => L.glifo([la, lo], { renderer: lienzo, radius: Math.min(11, 1.5 + Math.sqrt(s_ + a) * 0.35), color: NOCHE, weight: 0.5, opacity: 0.6, fillColor: s_ >= a ? "#A3271A" : "#F5A623", fillOpacity: 0.85 })
       .bindTooltip(`Cuadro de 1 km: ${num(s_)} techos donde el radar vio agua seguido (15 % o más de las pasadas) y ${num(a)} a veces (5–15 %)`));
     capaCasas = L.layerGroup([img, ...puntos]).addTo(map);
     entrar("lugares", [img]);
@@ -1362,7 +1417,7 @@ ${filas.map((f, i) => `<tr><td class="n">${i + 1}</td><td>${esc(f.t)}</td><td${f
     fondo = fondo || (await cargar("data/batimetria_islas.json"));
     if (!fondo?.puntos?.length) { sinDatos("Todavía no hay datos de profundidad en el sitio (falta correr exportar_batimetria.py)."); $("t-fondo").setAttribute("aria-pressed", "false"); return; }
     const lienzo = L.canvas({ padding: 0.2 });
-    capaFondo = L.layerGroup(fondo.puntos.map(([la, lo, m, n]) => L.circleMarker([la, lo], { renderer: lienzo, radius: 2.5, stroke: false, fillColor: colorFondo(m), fillOpacity: 0.95 })
+    capaFondo = L.layerGroup(fondo.puntos.map(([la, lo, m, n]) => L.glifo([la, lo], { renderer: lienzo, radius: 2.5, stroke: false, fillColor: colorFondo(m), fillOpacity: 0.95 })
       .bindTooltip(`${m.toLocaleString("es")} m de profundidad (${n} fotones del láser)`))).addTo(map);
     map.fitBounds([[fondo.caja[1], fondo.caja[0]], [fondo.caja[3], fondo.caja[2]]], { animate: !reducido });
     avisar(`Profundidad del fondo marino medida por el láser del satélite ICESat-2 (NASA): ${fondo.puntos.length.toLocaleString("es")} puntos de ${fondo.pasadas_con_fondo} pasadas. Azul claro: menos de 5 m. Azul oscuro: más de 30 m. Solo el arrecife: mar a menos de 3 km de la costa, donde los datos son confiables. Ayuda científica, no carta de navegación: el láser solo ve el fondo en agua clara y deja huecos entre pasadas.`);
@@ -1397,7 +1452,7 @@ ${filas.map((f, i) => `<tr><td class="n">${i + 1}</td><td>${esc(f.t)}</td><td${f
     bosque = bosque || (await cargar("data/bosque_mosquitia.json"));
     if (!bosque?.puntos?.length) { sinDatos("Todavía no hay datos de pérdida de bosque en el sitio (falta correr exportar_bosque.py)."); $("t-bosque").setAttribute("aria-pressed", "false"); panelBosque.classList.remove("on"); return; }
     const lienzo = L.canvas({ padding: 0.2 });
-    const punto = ([la, lo, f, p, u]) => L.circleMarker([la, lo], { renderer: lienzo, radius: Math.min(6, 1.2 + Math.sqrt(f + p) * 0.45), color: NOCHE, weight: 0.5, opacity: 0.5, fillColor: colorBosque(u), fillOpacity: 0.8 })
+    const punto = ([la, lo, f, p, u]) => L.glifo([la, lo], { renderer: lienzo, radius: Math.min(6, 1.2 + Math.sqrt(f + p) * 0.45), color: NOCHE, weight: 0.5, opacity: 0.5, fillColor: colorBosque(u), fillOpacity: 0.8 })
       .bindTooltip(`${num(f + p, 1)} ha con pérdida: ${num(f, 1)} ha fuerte (más de la mitad de la vegetación) y ${num(p, 1)} ha parcial. Última detección: ${u}`);
     capaBosque = L.layerGroup().addTo(map);
     map.fitBounds([[bosque.caja[1], bosque.caja[0]], [bosque.caja[3], bosque.caja[2]]], { animate: !reducido });
@@ -1429,7 +1484,7 @@ ${filas.map((f, i) => `<tr><td class="n">${i + 1}</td><td>${esc(f.t)}</td><td${f
     const C = calor.ciudades[ciudadCalor];
     panelCalor.querySelectorAll(".ciudades button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.c === ciudadCalor)));
     const img = L.imageOverlay(`data/calor_${ciudadCalor}.png`, C.limites, { pane: "imagenes", opacity: 0.85, attribution: "Calor: ECOSTRESS (NASA JPL)" });
-    const marca = (p) => L.circleMarker([p.lat, p.lon], { radius: 4 })
+    const marca = (p) => L.glifo([p.lat, p.lon], { radius: 4 })
       .bindTooltip(`${esc(p.n)}: ${num(p.anom, 1)} °C más que su entorno`)
       .bindPopup(`<b>${esc(p.n)}</b><br>${p.tipo === "salud" ? "Centro de salud" : "Escuela"} (OpenStreetMap)<br>Su superficie está <b>${num(p.anom, 1)} °C</b> más caliente que la mediana de la zona en las tardes despejadas.<br><small style="color:#55627A">Temperatura del suelo y los techos, no del aire. Árboles y techos claros ayudan.</small>`);
     const salud = C.lugares.filter((p) => p.tipo === "salud").map(marca), escuelas = C.lugares.filter((p) => p.tipo === "escuela").map(marca);
@@ -1495,7 +1550,7 @@ ${filas.map((f, i) => `<tr><td class="n">${i + 1}</td><td>${esc(f.t)}</td><td${f
       <p style="margin:6px 0 0;color:var(--sobre-noche-tenue)">${filas.length > 15 ? `Se muestran 15 de ${filas.length}. ` : ""}${P.nota}</p>
       <div class="ciudades"><button type="button" id="t-preg-csv">Descargar la respuesta (CSV)</button></div>` : `<p>Sin resultados con los datos actuales.</p>`;
     const conLugar = filas.filter((f) => f.lat && f.lon);
-    capaPreguntas = L.layerGroup(conLugar.map((f) => L.circleMarker([f.lat, f.lon], { radius: 6, color: NOCHE, weight: 1, opacity: 0.6, fillColor: "#F2B045", fillOpacity: 0.9 }).bindTooltip(esc(String(f.fila[0]))))).addTo(map);
+    capaPreguntas = L.layerGroup(conLugar.map((f) => L.glifo([f.lat, f.lon], { radius: 6, color: NOCHE, weight: 1, opacity: 0.6, fillColor: "#F2B045", fillOpacity: 0.9 }).bindTooltip(esc(String(f.fila[0]))))).addTo(map);
     if (conLugar.length) map.fitBounds(L.latLngBounds(conLugar.map((f) => [f.lat, f.lon])).pad(0.2), { animate: !reducido, maxZoom: 12 });
     avisar(`${filas.length} resultado(s). ${P.nota}`);
     $("t-preg-csv")?.addEventListener("click", () => {

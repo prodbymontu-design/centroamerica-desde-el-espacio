@@ -420,15 +420,16 @@
   async function frescura() {
     if (document.getElementById("fn-frescura")) return;
     const filas = await Promise.all(FUENTES_VIVAS.map(async ([url, nombre, horas]) => {
-      try { const d = await fetchJ(url); const t = Date.parse(d.copiado_utc || d.generado || d.actualizado || ""); if (!isFinite(t)) return null;
-        const min = (Date.now() - t) / 6e4; return { nombre, min, tarde: min > horas * 2 * 60 }; } catch (e) { return null; }
+      try { const d = await fetchJ(url); const t = Date.parse(d.copiado_utc || d.generado || d.actualizado || "");
+        if (!isFinite(t)) return { nombre, min: null, tarde: true, sinFecha: true };   // sin fecha no se puede saber si está al día: se avisa, nunca se oculta
+        const min = (Date.now() - t) / 6e4; return { nombre, min, tarde: min > horas * 2 * 60 }; } catch (e) { return { nombre, min: null, tarde: true, sinDatos: true }; }
     }));
     const ok = filas.filter(Boolean); if (!ok.length) return;
-    const masNueva = Math.min(...ok.map((f) => f.min)), tardes = ok.filter((f) => f.tarde);
+    const conFecha = ok.filter((f) => f.min != null), masNueva = conFecha.length ? Math.min(...conFecha.map((f) => f.min)) : null, tardes = ok.filter((f) => f.tarde);
     const caja = el("div", { id: "fn-frescura", class: tardes.length ? "fn-tarde" : "" });
-    const lista = el("ul", { class: "fn-lista-f", hidden: "" }, ok.map((f) => el("li", { class: f.tarde ? "fn-mal" : "" }, [el("span", { texto: f.nombre }), el("span", { texto: haceCuanto(f.min) + (f.tarde ? " · " + T("atrasado", "late") : "") })])));
+    const lista = el("ul", { class: "fn-lista-f", hidden: "" }, ok.map((f) => el("li", { class: f.tarde ? "fn-mal" : "" }, [el("span", { texto: f.nombre }), el("span", { texto: f.sinFecha ? T("sin fecha", "no date") : f.sinDatos ? T("no se pudo cargar", "failed to load") : haceCuanto(f.min) + (f.tarde ? " · " + T("atrasado", "late") : "") })])));
     const boton = el("button", { type: "button", class: "fn-pastilla", "aria-expanded": "false", "aria-label": T("Frescura de los datos", "Data freshness") }, [el("span", { class: "fn-vivo", "aria-hidden": "true" }),
-      el("span", { texto: tardes.length ? T(`${tardes.length} ${tardes.length === 1 ? "fuente atrasada" : "fuentes atrasadas"}`, `${tardes.length} late ${tardes.length === 1 ? "source" : "sources"}`) : T(`En vivo · ${haceCuanto(masNueva)}`, `Live · ${haceCuanto(masNueva)}`) })]);
+      el("span", { texto: tardes.length ? T(`${tardes.length} ${tardes.length === 1 ? "fuente atrasada o sin fecha" : "fuentes atrasadas o sin fecha"}`, `${tardes.length} late or undated ${tardes.length === 1 ? "source" : "sources"}`) : (masNueva == null ? T("Sin fecha en los datos", "Data has no date") : T(`En vivo · ${haceCuanto(masNueva)}`, `Live · ${haceCuanto(masNueva)}`)) })]);
     boton.addEventListener("click", () => { const abrir = lista.hidden; lista.hidden = !abrir; boton.setAttribute("aria-expanded", String(abrir)); });
     caja.append(lista, boton); document.body.append(caja);
   }
