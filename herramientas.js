@@ -1,3 +1,212 @@
+// Fichas del mapa: lagos y ríos con nombre y tendencia; escuelas y centros de salud con su dato a la vista.
+(function () {
+  if (!window.L || window.fichaAgua) return;
+  const css = document.createElement("style");
+  css.textContent = `.ficha-cde{display:flex;align-items:center;gap:7px;width:max-content;max-width:230px;padding:4px 9px 4px 4px;border-radius:11px;color:#F4F5F7;
+      font:600 12px/1.2 Inter,system-ui,sans-serif;background:rgba(8,11,18,.88);box-shadow:inset 0 0 0 1px rgba(255,255,255,.16),0 8px 20px -10px rgba(0,0,0,.9);
+      animation:ficha-entra .45s cubic-bezier(.2,.8,.2,1) both;cursor:pointer}
+    .ficha-cde .ico{flex:none;display:grid;place-items:center;width:20px;height:20px;border-radius:6px;color:#05070c;font:800 12px/1 Inter,system-ui,sans-serif}
+    .ficha-cde .t{display:flex;flex-direction:column;min-width:0}.ficha-cde .t b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .ficha-cde .t small{font-weight:600;font-size:11px;color:#C9CDD5;white-space:nowrap}
+    .ficha-cde.solo{padding:3px 7px 3px 3px;gap:5px}
+    .ficha-cde:hover{background:rgba(24,28,38,.95)}
+    .ficha-cde.compacto{padding:2px;gap:0}.ficha-cde.compacto .t{display:none}
+    @keyframes ficha-entra{from{opacity:0;transform:translateY(6px) scale(.96)}to{opacity:1;transform:none}}
+    @media (prefers-reduced-motion:reduce){.ficha-cde{animation:none}}`;
+  document.head.append(css);
+  const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const CRUZ = '<svg width="12" height="12" viewBox="0 0 24 24" fill="#05070c" aria-hidden="true"><path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6z"/></svg>';   // cruz de salud dibujada: no se confunde con un «+» de los datos
+  const ICONO_AGUA = '<svg width="12" height="12" viewBox="0 0 24 24" fill="#05070c" aria-hidden="true"><path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z"/></svg>';
+  // Tendencia del nivel entre las dos últimas pasadas de buena calidad (SWOT pasa cada ~21 días)
+  window.tendenciaSWOT = (buenos) => {
+    if (!buenos || buenos.length < 2) return buenos && buenos.length === 1 ? "1 pasada de buena calidad" : "Sin pasadas de buena calidad";
+    const cm = Math.round((buenos.at(-1)[1] - buenos.at(-2)[1]) * 100), flecha = cm > 2 ? "▲" : cm < -2 ? "▼" : "=";
+    return `${flecha} ${Math.abs(cm).toLocaleString("es")} cm desde la pasada anterior`;
+  };
+  // Las fichas con más prioridad (más riesgo) muestran su dato; las que chocan con otra quedan compactas (solo el ícono).
+  const grupos = new Set(); let escuchando = null;
+  const ordenarTodo = () => grupos.forEach((g) => {
+    if (!g.some((m) => m._map)) { grupos.delete(g); return; }
+    const puestos = [];
+    [...g].sort((a, b) => (b.options.prioridad || 0) - (a.options.prioridad || 0)).forEach((m) => {
+      const el = m.getElement && m.getElement()?.firstElementChild; if (!el) return;
+      el.classList.remove("compacto"); let r = el.getBoundingClientRect();
+      const choca = (p) => !(r.right < p.left || p.right < r.left || r.bottom < p.top || p.bottom < r.top);
+      if (puestos.some(choca)) { el.classList.add("compacto"); r = el.getBoundingClientRect(); }
+      puestos.push(r);
+    });
+  });
+  window.ordenarFichas = (map, marcas) => {
+    grupos.add(marcas);
+    if (escuchando !== map) { map.on("zoomend moveend", ordenarTodo); escuchando = map; }
+    setTimeout(ordenarTodo, 60);
+  };
+  window.fichaAgua = (nombre, linea, tipo) => L.divIcon({ className: "", iconSize: null, iconAnchor: [12, 14],
+    html: `<div class="ficha-cde"><span class="ico" style="background:${tipo === "rio" ? "#9ED8FF" : "#5AAEF5"}">${ICONO_AGUA}</span><span class="t"><b>${esc(nombre)}</b><small>${esc(linea)}</small></span></div>` });
+  window.fichaLugar = (tipo, dato, color) => L.divIcon({ className: "", iconSize: null, iconAnchor: [12, 12],
+    html: `<div class="ficha-cde solo"><span class="ico" style="background:${color}" aria-label="${tipo === "salud" ? "Centro de salud" : "Escuela"}">${tipo === "salud" ? CRUZ : "E"}</span><span class="t"><small>${esc(dato)}</small></span></div>` });
+})();
+
+// L.superficie: convierte miles de puntos en una superficie suave y continua (como un producto satelital),
+// en vez de una nube de puntitos. Al pasar el cursor muestra el valor del punto más cercano.
+// leyenda(): una sola leyenda para todas las herramientas (barra de color con valores en texto, título y fuente).
+(function () {
+  if (!window.L || L.superficie) return;
+
+  const rampa = (colores) => {   // 256 colores interpolados a partir de una lista
+    const c = document.createElement("canvas"); c.width = 256; c.height = 1;
+    const g = c.getContext("2d"), grad = g.createLinearGradient(0, 0, 256, 0);
+    colores.forEach((col, i) => grad.addColorStop(i / (colores.length - 1), col));
+    g.fillStyle = grad; g.fillRect(0, 0, 256, 1);
+    return g.getImageData(0, 0, 256, 1).data;
+  };
+
+  // Distancia típica (mediana) entre una medición y su vecina más cercana, en metros: el radio «auto»
+  // cierra los huecos a lo largo de una pasada pero no rellena entre pasadas.
+  const espaciado = (puntos) => {
+    if (puntos.length < 2) return 500;
+    const paso = Math.max(1, Math.floor(puntos.length / 300)), d = [];
+    for (let i = 0; i < puntos.length; i += paso) {
+      const a = puntos[i], kx = 111320 * Math.cos(a[0] * Math.PI / 180); let m = Infinity;
+      for (const b of puntos) { if (b === a) continue; const dx = (b[1] - a[1]) * kx, dy = (b[0] - a[0]) * 110540, dd = dx * dx + dy * dy; if (dd > 0 && dd < m) m = dd; }
+      if (isFinite(m)) d.push(Math.sqrt(m));
+    }
+    d.sort((x, y) => x - y); return Math.max(50, d[Math.floor(d.length / 2)] * 0.9);
+  };
+  L.Superficie = L.Layer.extend({
+    options: { modo: "densidad", rango: null, radioM: 1500, radioMin: 14, radioMax: 70, aporte: 0.22, max: null, paleta: ["#0b1a2a", "#1d6fa3", "#4cc3ff", "#eafcff"], opacidad: 0.85,
+               pane: "overlayPane", texto: (v) => String(v), umbral: 0.02 },
+    initialize: function (puntos, opciones) { L.setOptions(this, opciones); this._puntos = puntos; },
+    setPuntos: function (puntos) { this._puntos = puntos; this._calcMax(); if (this._map) this._redibujar(); return this; },
+    _calcMax: function () {   // percentil 90: un valor extremo no deja todo lo demás apagado
+      if (this.options.max) { this._max = this.options.max; return; }
+      const v = this._puntos.map((p) => p[2] || 0).filter((x) => x > 0).sort((a, b) => a - b);
+      this._max = v.length ? v[Math.floor(v.length * 0.9)] || v[v.length - 1] : 1;
+    },
+    onAdd: function (map) {
+      this._map = map;
+      const c = this._lienzo = L.DomUtil.create("canvas", "leaflet-zoom-animated superficie");
+      c.style.pointerEvents = "none"; c.style.opacity = this.options.opacidad;
+      map.getPane(this.options.pane).appendChild(c);
+      this._paleta = rampa(this.options.paleta);
+      if (this.options.radioM === "auto") this.options.radioM = espaciado(this._puntos);
+      this._calcMax();
+      if (this.options.leyenda) {   // la leyenda vive con la capa: aparece y desaparece con ella
+        this._ctl = L.control({ position: "bottomright" });
+        this._ctl.onAdd = () => { const el = leyendaCDE({ ...this.options.leyenda, paleta: this.options.paleta }); L.DomEvent.disableClickPropagation(el); L.DomEvent.disableScrollPropagation(el); return el; };
+        this._ctl.addTo(map);
+      }
+      map.on("moveend", this._redibujar, this);
+      if (map.options.zoomAnimation && L.Browser.any3d) map.on("zoomanim", this._animarZoom, this);
+      map.on("mousemove", this._mover, this); map.on("mouseout", this._salir, this);
+      this._redibujar();
+    },
+    onRemove: function (map) {
+      this._lienzo.remove(); this._tip && this._tip.remove(); this._ctl && this._ctl.remove();
+      map.off("moveend", this._redibujar, this); map.off("zoomanim", this._animarZoom, this);
+      map.off("mousemove", this._mover, this); map.off("mouseout", this._salir, this);
+    },
+    _radioPx: function () {   // el radio sigue al terreno: al acercar, la superficie crece como el mapa
+      const map = this._map, c = map.getCenter(), p1 = map.latLngToContainerPoint(c);
+      const p2 = map.latLngToContainerPoint([c.lat, c.lng + this.options.radioM / (111320 * Math.cos(c.lat * Math.PI / 180))]);
+      return Math.max(this.options.radioMin, Math.min(this.options.radioMax, Math.abs(p2.x - p1.x)));
+    },
+    _redibujar: function () {
+      const map = this._map, tam = map.getSize(), c = this._lienzo, esq = map.containerPointToLayerPoint([0, 0]);
+      L.DomUtil.setPosition(c, esq); c.width = tam.x; c.height = tam.y;
+      if (this.options.modo === "valor") return this._redibujarValor(map, tam, c);
+      const g = c.getContext("2d"), r = this._radioPx(), max = this._max;
+      // 1) intensidad: cada punto suma un brillo radial (solo el canal alfa)
+      const sello = document.createElement("canvas"), d = Math.ceil(r * 2); sello.width = sello.height = d;
+      const s = sello.getContext("2d"), grad = s.createRadialGradient(r, r, 0, r, r, r);
+      grad.addColorStop(0, "rgba(0,0,0,1)"); grad.addColorStop(1, "rgba(0,0,0,0)"); s.fillStyle = grad; s.fillRect(0, 0, d, d);
+      const visibles = []; g.clearRect(0, 0, tam.x, tam.y);
+      for (const p of this._puntos) {
+        const q = map.latLngToContainerPoint([p[0], p[1]]);
+        if (q.x < -r || q.y < -r || q.x > tam.x + r || q.y > tam.y + r) continue;
+        g.globalAlpha = this.options.aporte * Math.max(0.15, Math.min(1, (p[2] || 1) / max)); g.drawImage(sello, q.x - r, q.y - r);   // cada punto aporta poco: el color nace de la acumulación
+        visibles.push([q.x, q.y, p]);
+      }
+      this._visibles = visibles; this._r = r;
+      // 2) color: el alfa acumulado se traduce a la paleta
+      const img = g.getImageData(0, 0, tam.x, tam.y), px = img.data, pal = this._paleta, umbral = this.options.umbral * 255;
+      for (let i = 3; i < px.length; i += 4) {
+        const a = px[i]; if (a <= umbral) { px[i] = 0; continue; }
+        const k = a * 4; px[i - 3] = pal[k]; px[i - 2] = pal[k + 1]; px[i - 1] = pal[k + 2]; px[i] = Math.min(255, 40 + a * 1.4);
+      }
+      g.putImageData(img, 0, 0);
+    },
+    // Modo «valor»: promedio ponderado (alturas, profundidades). Nunca suma valores y no rellena lejos de las mediciones:
+    // el radio es pequeño y fijo en metros, así que entre pasadas del láser queda vacío, como en los datos.
+    _redibujarValor: function (map, tam, c) {
+      const g = c.getContext("2d"), r = this._radioPx(), k = 2, W = Math.ceil(tam.x / k), H = Math.ceil(tam.y / k);
+      const suma = new Float32Array(W * H), peso = new Float32Array(W * H), rr = r / k, visibles = [];
+      for (const p of this._puntos) {
+        const q = map.latLngToContainerPoint([p[0], p[1]]);
+        if (q.x < -r || q.y < -r || q.x > tam.x + r || q.y > tam.y + r) continue;
+        visibles.push([q.x, q.y, p]);
+        const cx = q.x / k, cy = q.y / k, x0 = Math.max(0, Math.floor(cx - rr)), x1 = Math.min(W - 1, Math.ceil(cx + rr)), y0 = Math.max(0, Math.floor(cy - rr)), y1 = Math.min(H - 1, Math.ceil(cy + rr));
+        for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+          const d2 = ((x - cx) ** 2 + (y - cy) ** 2) / (rr * rr); if (d2 >= 1) continue;
+          const w = (1 - d2) ** 2, i = y * W + x; suma[i] += w * p[2]; peso[i] += w;
+        }
+      }
+      this._visibles = visibles; this._r = r;
+      const [lo, hi] = this.options.rango || [Math.min(...this._puntos.map((p) => p[2])), Math.max(...this._puntos.map((p) => p[2]))];
+      const img = g.createImageData(W, H), px = img.data, pal = this._paleta;
+      for (let i = 0; i < W * H; i++) {
+        if (peso[i] < 0.02) continue;
+        const v = Math.max(0, Math.min(1, (suma[i] / peso[i] - lo) / (hi - lo || 1))), j = Math.round(v * 255) * 4, o = i * 4;
+        px[o] = pal[j]; px[o + 1] = pal[j + 1]; px[o + 2] = pal[j + 2]; px[o + 3] = Math.round(255 * Math.min(1, peso[i] * 1.6));
+      }
+      const tmp = document.createElement("canvas"); tmp.width = W; tmp.height = H; tmp.getContext("2d").putImageData(img, 0, 0);
+      g.clearRect(0, 0, tam.x, tam.y); g.imageSmoothingEnabled = true;
+      // resplandor suave: la misma imagen achicada y vuelta a agrandar (funciona en Safari sin filtros), debajo de la nítida
+      const brillo = document.createElement("canvas"); brillo.width = Math.max(1, W >> 2); brillo.height = Math.max(1, H >> 2);
+      brillo.getContext("2d").drawImage(tmp, 0, 0, brillo.width, brillo.height);
+      g.globalAlpha = 0.7; g.drawImage(brillo, 0, 0, tam.x, tam.y); g.globalAlpha = 1;
+      g.drawImage(tmp, 0, 0, tam.x, tam.y);
+    },
+    _animarZoom: function (e) {
+      const escala = this._map.getZoomScale(e.zoom), desp = this._map._getCenterOffset(e.center)._multiplyBy(-escala).subtract(this._map._getMapPanePos());
+      L.DomUtil.setTransform(this._lienzo, desp, escala);
+    },
+    _mover: function (e) {   // valor del punto más cercano bajo el cursor
+      if (!this._visibles) return;
+      const { x, y } = e.containerPoint; let mejor = null, dmin = this._r * this._r;
+      for (const v of this._visibles) { const d = (v[0] - x) ** 2 + (v[1] - y) ** 2; if (d < dmin) { dmin = d; mejor = v; } }
+      if (!mejor) return this._salir();
+      if (!this._tip) this._tip = L.tooltip({ direction: "top", offset: [0, -6], className: "superficie-tip" });
+      this._tip.setLatLng([mejor[2][0], mejor[2][1]]).setContent(this.options.texto(mejor[2][2], mejor[2]));
+      if (!this._map.hasLayer(this._tip)) this._tip.addTo(this._map);
+    },
+    _salir: function () { this._tip && this._map && this._map.removeLayer(this._tip); },
+  });
+  L.superficie = (puntos, opciones) => new L.Superficie(puntos, opciones);
+
+  // ---------------- leyenda única
+  const css = document.createElement("style");
+  css.textContent = `.leyenda-cde{min-width:230px;max-width:300px;padding:12px 14px;border-radius:14px;color:#F4F5F7;font:500 13px/1.35 Inter,system-ui,sans-serif;
+      background:rgba(8,11,18,.86);box-shadow:inset 0 0 0 1px rgba(255,255,255,.14),0 14px 36px -16px rgba(0,0,0,.9);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+    .leyenda-cde b{display:block;font:700 14px/1.25 Inter,system-ui,sans-serif;margin-bottom:8px}
+    .leyenda-cde .barra{height:12px;border-radius:6px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.12)}
+    .leyenda-cde .marcas{display:flex;justify-content:space-between;margin-top:5px;font:600 12px/1 Inter,system-ui,sans-serif;color:#C9CDD5;font-variant-numeric:tabular-nums}
+    .leyenda-cde .nota{margin-top:8px;color:#AEB3BD;font-size:12px}
+    .leyenda-cde .fuente{margin-top:6px;color:#8C929C;font-size:11px}
+    .superficie-tip{background:rgba(8,11,18,.92);color:#F4F5F7;border:0;border-radius:10px;font:600 13px Inter,system-ui,sans-serif;box-shadow:0 8px 20px -8px rgba(0,0,0,.8)}
+    .superficie-tip::before{display:none}`;
+  document.head.append(css);
+  window.leyendaCDE = function ({ titulo, paleta, marcas, nota, fuente }) {
+    const d = document.createElement("div"); d.className = "leyenda-cde";
+    d.innerHTML = `<b></b><div class="barra" style="background:linear-gradient(90deg,${paleta.join(",")})"></div><div class="marcas"></div>${nota ? '<div class="nota"></div>' : ""}${fuente ? '<div class="fuente"></div>' : ""}`;
+    d.querySelector("b").textContent = titulo;
+    d.querySelector(".marcas").append(...marcas.map((m) => Object.assign(document.createElement("span"), { textContent: m })));
+    if (nota) d.querySelector(".nota").textContent = nota;
+    if (fuente) d.querySelector(".fuente").textContent = "Fuente: " + fuente;
+    return d;
+  };
+})();
+
 // L.glifo: igual que L.circleMarker (mismas opciones, tooltips, setStyle, setRadius, SVG o canvas),
 // pero dibujado como cuadro de esquinas suaves o rombo: el lenguaje visual del sitio, sin círculos.
 (function () {
@@ -924,7 +1133,7 @@ window.lugarES = (s) => {
     if (!lagos?.lagos) { sinDatos("Todavía no hay datos de SWOT en el sitio (falta correr exportar_swot.py)."); $("t-lagos").setAttribute("aria-pressed", "false"); return; }
     capaLagos = L.layerGroup(Object.values(lagos.lagos).map((L_) => {
       const buenos = L_.puntos.filter((x) => x[3] <= 1), ult = buenos.at(-1);
-      return L.glifo([L_.lat, L_.lon], { radius: 9, color: NOCHE, weight: 1, opacity: 0.5, fillColor: "#3B7DD8", fillOpacity: 0.9 })
+      return L.marker([L_.lat, L_.lon], { icon: fichaAgua(L_.nombre, tendenciaSWOT(buenos), "lago"), title: L_.nombre, riseOnHover: true })
         .bindTooltip(L_.nombre)
         .bindPopup(`<b>${esc(L_.nombre)}</b><br>${ult ? `Último nivel de buena calidad: <b>${ult[1].toFixed(2)} m</b> (${ult[0]})` : "Sin pasadas de buena calidad"}
           <br>${buenos.length} pasadas buenas de ${L_.puntos.length} desde 2023${grafLago(L_)}
@@ -933,7 +1142,7 @@ window.lugarES = (s) => {
     // Ríos: mismo gráfico; el tercer dato es el ancho (m) en vez del área. Punto más chico y celeste, como la capa de caudal.
     Object.values(rios?.rios || {}).forEach((R) => {
       const buenos = R.puntos.filter((x) => x[3] <= 1), ult = buenos.at(-1);
-      capaLagos.addLayer(L.glifo([R.lat, R.lon], { radius: 7, color: NOCHE, weight: 1, opacity: 0.5, fillColor: "#7FB0F0", fillOpacity: 0.95 })
+      capaLagos.addLayer(L.marker([R.lat, R.lon], { icon: fichaAgua(R.nombre, tendenciaSWOT(buenos), "rio"), title: R.nombre, riseOnHover: true })
         .bindTooltip(R.nombre)
         .bindPopup(`<b>${esc(R.nombre)}</b><br>${ult ? `Último nivel de buena calidad: <b>${ult[1].toFixed(2)} m</b>, ${ult[2]} m de ancho (${ult[0]})` : "Sin pasadas de buena calidad"}
           <br>${buenos.length} pasadas buenas de ${R.puntos.length} desde 2023${grafLago(R)}
@@ -958,10 +1167,10 @@ window.lugarES = (s) => {
     if (!inunda?.limites) { sinDatos("Todavía no hay datos de inundación en el sitio (falta correr exportar_inundacion.py)."); $("t-inunda").setAttribute("aria-pressed", "false"); return; }
     const img = L.imageOverlay("data/inundacion_sula.png", inunda.limites, { pane: "imagenes", opacity: 0.8, attribution: "Agua: OPERA DSWx-S1 (NASA JPL)" });
     const color = (f) => (f >= 15 ? "#A3271A" : f >= 5 ? "#D9661F" : "#F5A623");
-    const marcas = inunda.lugares.map((p) => L.glifo([p.lat, p.lon], { radius: p.tipo === "salud" ? 8 : 6, color: NOCHE, weight: 1, opacity: 0.5, fillColor: color(p.frec), fillOpacity: 0.95 })
+    const marcas = inunda.lugares.map((p) => L.marker([p.lat, p.lon], { icon: fichaLugar(p.tipo, `${p.frec} %`, color(p.frec)), title: p.n, riseOnHover: true, prioridad: p.frec })
       .bindTooltip(`${esc(p.n)}: agua cerca en ${p.frec} % de las pasadas`)
       .bindPopup(`<b>${esc(p.n)}</b><br>${p.tipo === "salud" ? "Centro de salud" : "Escuela"} (OpenStreetMap)<br>El radar vio agua a menos de 100 m en <b>${p.frec} %</b> de sus pasadas${p.frec < 5 ? " (probablemente una crecida en el periodo)" : ""} (${inunda.periodo[0]} a ${inunda.periodo[1]}).<br><small style="color:#55627A">Estimación por satélite: no es un mapa oficial de amenaza. Confirmar en el sitio y con COPECO.</small>`));
-    capaInunda = L.layerGroup([img, ...marcas]).addTo(map);
+    capaInunda = L.layerGroup([img, ...marcas]).addTo(map); ordenarFichas(map, marcas);
     entrar("lugares", [img, ...marcas]);
     map.fitBounds(inunda.limites, { animate: !reducido });
     const n = (a, b) => inunda.lugares.filter((p) => p.frec >= a && p.frec < b).length;
@@ -980,8 +1189,10 @@ window.lugarES = (s) => {
     const Z = altura.zonas[zonaAltura], lienzo = L.canvas({ padding: 0.2 });
     panelAltura.querySelectorAll(".ciudades button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.z === zonaAltura)));
     const radio = zonaAltura === "celaque" ? 3 : 2.5;
-    capaAltura = L.layerGroup(Z.puntos.map(([la, lo, h, n]) => L.glifo([la, lo], { renderer: lienzo, radius: radio, stroke: false, fillColor: colorAltura(h), fillOpacity: 0.9 })
-      .bindTooltip(`Bosque de ${num(h)} m de alto (valor típico de ${n} mediciones del láser)`))).addTo(map);
+    capaAltura = L.superficie(Z.puntos, { modo: "valor", radioM: "auto", radioMin: 3, radioMax: 40, rango: [0, 45],
+      paleta: ["#FFF3B0", "#D4EE7A", "#8BDB5E", "#3CC46B", "#14A36A"],
+      texto: (h, p) => `Bosque de ${num(h)} m de alto (valor típico de ${p[3]} mediciones del láser)`,
+      leyenda: { titulo: "Altura del bosque", marcas: ["0 m", "15", "30", "45 m o más"], nota: "Cada cuadro es la altura típica que midió el láser GEDI en esa celda. Donde no hay color, no hubo mediciones válidas.", fuente: "NASA GEDI, 2019–2025" } }).addTo(map);
     map.fitBounds(Z.limites, { animate: !reducido });
     const D = Z.dentro, F = Z.fuera;
     $("t-altura-tabla").innerHTML = `<thead><tr><th scope="col"></th><th scope="col">Altura típica</th><th scope="col">${altura.alto_m} m o más</th><th scope="col">Mediciones</th></tr></thead>
@@ -1392,8 +1603,10 @@ ${filas.map((f, i) => `<tr><td class="n">${i + 1}</td><td>${esc(f.t)}</td><td${f
     const lienzo = L.canvas({ padding: 0.2 });
     // Misma escala que las escuelas de la herramienta de inundación: rojo = seguido, ámbar = a veces.
     const CASAS_MIN_CUADRO = 3; // 1–2 techos sueltos por cuadro hacen ruido de rejilla; los totales los cuentan igual
-    const puntos = casas.celdas.filter(([, , s_, a]) => s_ + a >= CASAS_MIN_CUADRO).map(([la, lo, s_, a]) => L.glifo([la, lo], { renderer: lienzo, radius: Math.min(11, 1.5 + Math.sqrt(s_ + a) * 0.35), color: NOCHE, weight: 0.5, opacity: 0.6, fillColor: s_ >= a ? "#A3271A" : "#F5A623", fillOpacity: 0.85 })
-      .bindTooltip(`Cuadro de 1 km: ${num(s_)} techos donde el radar vio agua seguido (15 % o más de las pasadas) y ${num(a)} a veces (5–15 %)`));
+    const puntos = [L.superficie(casas.celdas.filter(([, , s_, a]) => s_ + a >= CASAS_MIN_CUADRO).map(([la, lo, s_, a]) => [la, lo, s_ + a, s_, a]), {
+      modo: "densidad", radioM: 900, radioMin: 10, aporte: 0.3, paleta: ["#1d0b2e", "#5b1f8a", "#a63ad1", "#e57ff0", "#ffe1fb"],
+      texto: (v, q) => `Cuadro de 1 km: ${num(q[3])} techos donde el radar vio agua seguido (15 % o más de las pasadas) y ${num(q[4])} a veces (5–15 %)`,
+      leyenda: { titulo: "Techos donde el radar vio agua", marcas: ["pocos", "", "muchos"], nota: "Cuadros de 1 km, sin edificios sueltos. Más brillante: más techos expuestos.", fuente: "Google Open Buildings y NASA OPERA" } })];
     capaCasas = L.layerGroup([img, ...puntos]).addTo(map);
     entrar("lugares", [img]);
     map.fitBounds(casas.limites, { animate: !reducido });
@@ -1417,8 +1630,10 @@ ${filas.map((f, i) => `<tr><td class="n">${i + 1}</td><td>${esc(f.t)}</td><td${f
     fondo = fondo || (await cargar("data/batimetria_islas.json"));
     if (!fondo?.puntos?.length) { sinDatos("Todavía no hay datos de profundidad en el sitio (falta correr exportar_batimetria.py)."); $("t-fondo").setAttribute("aria-pressed", "false"); return; }
     const lienzo = L.canvas({ padding: 0.2 });
-    capaFondo = L.layerGroup(fondo.puntos.map(([la, lo, m, n]) => L.glifo([la, lo], { renderer: lienzo, radius: 2.5, stroke: false, fillColor: colorFondo(m), fillOpacity: 0.95 })
-      .bindTooltip(`${m.toLocaleString("es")} m de profundidad (${n} fotones del láser)`))).addTo(map);
+    capaFondo = L.superficie(fondo.puntos, { modo: "valor", radioM: "auto", radioMin: 3, radioMax: 40, rango: [0, 30],
+      paleta: ["#E3F6FF", "#9ED8FF", "#5AAEF5", "#3B7DE0", "#2F5FC9"],
+      texto: (m, p) => `${m.toLocaleString("es")} m de profundidad (${p[3]} fotones del láser)`,
+      leyenda: { titulo: "Profundidad del fondo marino", marcas: ["0 m", "10", "20", "30 m o más"], nota: "Cada franja es una pasada del láser ICESat-2; entre franjas no hubo medición. No es una carta de navegación.", fuente: "NASA ICESat-2 (ATL24)" } }).addTo(map);
     map.fitBounds([[fondo.caja[1], fondo.caja[0]], [fondo.caja[3], fondo.caja[2]]], { animate: !reducido });
     avisar(`Profundidad del fondo marino medida por el láser del satélite ICESat-2 (NASA): ${fondo.puntos.length.toLocaleString("es")} puntos de ${fondo.pasadas_con_fondo} pasadas. Azul claro: menos de 5 m. Azul oscuro: más de 30 m. Solo el arrecife: mar a menos de 3 km de la costa, donde los datos son confiables. Ayuda científica, no carta de navegación: el láser solo ve el fondo en agua clara y deja huecos entre pasadas.`);
   };
@@ -1454,14 +1669,18 @@ ${filas.map((f, i) => `<tr><td class="n">${i + 1}</td><td>${esc(f.t)}</td><td${f
     const lienzo = L.canvas({ padding: 0.2 });
     const punto = ([la, lo, f, p, u]) => L.glifo([la, lo], { renderer: lienzo, radius: Math.min(6, 1.2 + Math.sqrt(f + p) * 0.45), color: NOCHE, weight: 0.5, opacity: 0.5, fillColor: colorBosque(u), fillOpacity: 0.8 })
       .bindTooltip(`${num(f + p, 1)} ha con pérdida: ${num(f, 1)} ha fuerte (más de la mitad de la vegetación) y ${num(p, 1)} ha parcial. Última detección: ${u}`);
-    capaBosque = L.layerGroup().addTo(map);
+    const vistosBosque = [];
+    capaBosque = L.superficie([], { modo: "densidad", radioM: 1200, radioMin: 12, aporte: 0.25,
+      paleta: ["#3a0d05", "#a3240e", "#f2602b", "#ffb347", "#fff2c4"],
+      texto: (v, q) => punto(q[3]).getTooltip().getContent(),   // el mismo texto de siempre (ya traducido)
+      leyenda: { titulo: "Pérdida de vegetación confirmada", marcas: ["poca", "", "mucha"], nota: "Más brillante: más hectáreas con pérdida en la zona.", fuente: "NASA OPERA DIST-ALERT" } }).addTo(map);
     map.fitBounds([[bosque.caja[1], bosque.caja[0]], [bosque.caja[3], bosque.caja[2]]], { animate: !reducido });
     // Los puntos aparecen mes a mes, en el orden en que el satélite los detectó.
     const porMes = Object.values(bosque.puntos.reduce((g, x) => ((g[x[4].slice(0, 7)] ||= []).push(x), g), {}));
     const paso = animar() ? Math.round(900 / porMes.length) : 0;
     const siguiente = (i) => {
       if (!capaBosque || i >= porMes.length) return;
-      porMes[i].forEach((x) => capaBosque.addLayer(punto(x)));
+      vistosBosque.push(...porMes[i].map((x) => [x[0], x[1], x[2] + x[3], x])); capaBosque.setPuntos(vistosBosque.slice());
       if (paso) revelar = setTimeout(() => siguiente(i + 1), paso); else siguiente(i + 1);
     };
     siguiente(0);
@@ -1484,11 +1703,11 @@ ${filas.map((f, i) => `<tr><td class="n">${i + 1}</td><td>${esc(f.t)}</td><td${f
     const C = calor.ciudades[ciudadCalor];
     panelCalor.querySelectorAll(".ciudades button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.c === ciudadCalor)));
     const img = L.imageOverlay(`data/calor_${ciudadCalor}.png`, C.limites, { pane: "imagenes", opacity: 0.85, attribution: "Calor: ECOSTRESS (NASA JPL)" });
-    const marca = (p) => L.glifo([p.lat, p.lon], { radius: 4 })
+    const marca = (p) => L.marker([p.lat, p.lon], { icon: fichaLugar(p.tipo, `+${num(p.anom, 1)} °C`, p.anom >= 4 ? "#FF6B5E" : p.anom >= 2 ? "#F2903A" : "#F2C45A"), title: p.n, riseOnHover: true, prioridad: p.anom })
       .bindTooltip(`${esc(p.n)}: ${num(p.anom, 1)} °C más que su entorno`)
       .bindPopup(`<b>${esc(p.n)}</b><br>${p.tipo === "salud" ? "Centro de salud" : "Escuela"} (OpenStreetMap)<br>Su superficie está <b>${num(p.anom, 1)} °C</b> más caliente que la mediana de la zona en las tardes despejadas.<br><small style="color:#55627A">Temperatura del suelo y los techos, no del aire. Árboles y techos claros ayudan.</small>`);
     const salud = C.lugares.filter((p) => p.tipo === "salud").map(marca), escuelas = C.lugares.filter((p) => p.tipo === "escuela").map(marca);
-    capaCalor = L.layerGroup([img, ...salud, ...escuelas]).addTo(map);
+    capaCalor = L.layerGroup([img, ...salud, ...escuelas]).addTo(map); ordenarFichas(map, [...salud, ...escuelas]);
     entrar("lugares", [img]); entrar("health", salud); entrar("schools", escuelas);
     map.fitBounds(C.limites, { animate: !reducido });
     const ns = C.lugares.filter((p) => p.tipo === "escuela").length, nh = salud.length;
