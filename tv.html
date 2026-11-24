@@ -17,6 +17,8 @@ body.transparente #escenario,body.verde #escenario{background:transparent}
 #mapa{position:absolute;inset:0;width:1920px;height:1080px}
 #mapa path{stroke:rgba(255,255,255,.22);stroke-width:.6;vector-effect:non-scaling-stroke;transition:fill .9s cubic-bezier(.2,.8,.2,1),stroke .4s}
 #mapa path.foco{stroke:#fff;stroke-width:2.5}
+#deptos path{fill:none;stroke:rgba(255,255,255,.35);stroke-width:1.2;vector-effect:non-scaling-stroke;transition:stroke .5s,stroke-width .5s}
+#deptos path.activo{stroke:#fff;stroke-width:4;filter:drop-shadow(0 0 8px rgba(255,255,255,.6))}
 body.transparente #mapa path,body.verde #mapa path{stroke:rgba(255,255,255,.5)}
 .capa{position:absolute;pointer-events:none}
 .titular{left:96px;top:72px;isolation:isolate}
@@ -70,7 +72,7 @@ body.transparente .titular::before,body.verde .titular::before{background:radial
 </head>
 <body>
 <div id="escenario" role="application" aria-label="Modo noticiero">
-  <svg id="mapa" viewBox="0 0 1920 1080" aria-hidden="true"><g id="municipios"></g></svg>
+  <svg id="mapa" viewBox="0 0 1920 1080" aria-hidden="true"><g id="municipios"></g><g id="deptos"></g></svg>
   <div id="contenido"></div>
   <div class="capa leyenda" id="leyenda"></div>
   <div class="capa qr" id="qr"><span>Mira tu municipio</span></div>
@@ -103,6 +105,7 @@ body.transparente .titular::before,body.verde .titular::before{background:radial
   const fondo = (f) => { document.body.classList.toggle("transparente", f === "transparente"); document.body.classList.toggle("verde", f === "verde"); };
   fondo(P.get("fondo") || "");
 
+  let rotulo = null;   // texto del rótulo de la escena actual: { titulo, linea }
   let geo, lluvia, focos, tormentas, sismos, idx = 0, escenas = [], reproduciendo = P.has("auto"), espera = (+P.get("auto") || 12) * 1000, temporizador = 0, caja = null, animCaja = 0;
 
   // ---------------- mapa: proyección simple (equirrectangular corregida por latitud)
@@ -149,6 +152,7 @@ body.transparente .titular::before,body.verde .titular::before{background:radial
   function escenaPanorama(dia) {
     pintar(dia); verTodo(); geo.features.forEach((f) => f._p.classList.remove("foco"));
     const top = ranking(dia), max = Math.max(top[0]?.mm || 1, 1);
+    rotulo = top[0] ? { titulo: `${dia === 0 ? "Hoy" : dia === 1 ? "Mañana" : "Pasado mañana"} llueve más en ${top[0].f.properties.n}`, linea: `${N(top[0].mm, 0)} mm pronosticados · ${fechaLarga(lluvia.fechas[dia])}` } : { titulo: "Sin lluvia importante en el pronóstico", linea: fechaLarga(lluvia.fechas[dia]) };
     return `<div class="capa titular entra"><div class="kicker">Pronóstico de lluvia</div><h1>${dia === 0 ? "Hoy" : dia === 1 ? "Mañana" : "Pasado mañana"}</h1><div class="fecha">${esc(fechaLarga(lluvia.fechas[dia]))}</div></div>
       <div class="capa panel entra2"><h2>Dónde llueve más</h2>${top.map((x, i) => `<div class="barra"><b>${esc(x.f.properties.n)}</b><span>${N(x.mm, 0)} mm</span><i style="transform:scaleX(${(x.mm / max).toFixed(3)});animation-delay:${.2 + i * .12}s;background:${color(x.mm)}"></i></div>`).join("") || "<p style='font-size:30px'>Sin lluvia importante en el pronóstico.</p>"}</div>`;
   }
@@ -156,6 +160,7 @@ body.transparente .titular::before,body.verde .titular::before{background:radial
     const f = ciudad(c); if (!f) return null;
     pintar(0); verMunicipio(f); geo.features.forEach((x) => x._p.classList.toggle("foco", x === f));
     const s = datoCiudad(f), hoy = s[0] || [], man = s[1] || [];
+    rotulo = { titulo: c.titulo, linea: `${hoy[0] != null ? N(hoy[0], 1) : "—"} mm hoy · ${man[0] != null ? N(man[0], 1) : "—"} mm mañana` };
     const [la, lo] = [f._lat, f._lon];
     const cerca = (focos || []).filter((x) => Math.hypot((x[0] - la) * 111, (x[1] - lo) * 108) <= 25).length;
     return `<div class="capa titular entra"><div class="kicker">${f.properties.p === "SV" ? "El Salvador" : "Honduras"}</div><h1>${esc(c.titulo)}</h1><div class="fecha">${esc(fechaLarga(lluvia.fechas[0]))}</div></div>
@@ -168,12 +173,14 @@ body.transparente .titular::before,body.verde .titular::before{background:radial
     const f = ciudad(c); if (!f) return null;
     pintar(0); verMunicipio(f); geo.features.forEach((x) => x._p.classList.toggle("foco", x === f));
     const s = datoCiudad(f);
+    rotulo = { titulo: `${c.titulo}: próximos días`, linea: lluvia.fechas.slice(0, 3).map((d, i) => `${new Date(d + "T12:00:00").toLocaleDateString("es", { weekday: "short" })} ${s[i] && s[i][0] != null ? N(s[i][0], 0) : "—"} mm`).join(" · ") };
     return `<div class="capa titular entra"><div class="kicker">Próximos días</div><h1>${esc(c.titulo)}</h1></div>
       <div class="capa dias">${lluvia.fechas.slice(0, 3).map((d, i) => { const v = s[i] || []; return `<div class="dia entra${i ? i + 1 : ""}"><small>${esc(new Date(d + "T12:00:00").toLocaleDateString("es", { weekday: "long" }))}</small><b><span class="gota" style="background:${color(v[0])}"></span>${v[0] != null ? N(v[0], 0) : "—"} mm</b><span>${v[1] != null ? `Probabilidad ${v[1]} %` : "sin dato"}</span></div>`; }).join("")}</div>`;
   }
   function escenaAlertas() {
     pintar(0); verTodo(); geo.features.forEach((f) => f._p.classList.remove("foco"));
     const filas = [];
+    rotulo = { titulo: (tormentas || []).length ? (tormentas || []).map((t) => `${t.classification || "Tormenta"} ${t.name}`).join(" · ") : "Sin alertas activas", linea: "Las alertas oficiales de Honduras las emite COPECO" };
     (tormentas || []).forEach((t) => filas.push(`<div class="barra"><b>${esc(t.classification || "Tormenta")} ${esc(t.name)}</b><span>${t.intensity ? N(t.intensity) + " nudos" : ""}</span></div>`));
     (sismos || []).filter((s) => s.mag >= 4.5).slice(0, 3).forEach((s) => filas.push(`<div class="barra"><b>Sismo M ${N(s.mag, 1)}</b><span>${esc(s.hora)}</span></div>`));
     return `<div class="capa titular entra"><div class="kicker">Vigilancia</div><h1>Alertas activas</h1><div class="fecha">Tormentas (NOAA NHC) y sismos de 4,5 o más (USGS), últimas 24 h</div></div>
@@ -215,6 +222,7 @@ body.transparente .titular::before,body.verde .titular::before{background:radial
         const dia = fecha.toLocaleDateString("es", { ...z, weekday: "long", day: "numeric", month: "long" }); $("#h-dia").textContent = dia.charAt(0).toUpperCase() + dia.slice(1);
         $("#h-hora").textContent = fecha.toLocaleTimeString("es-HN", { ...z, hour: "numeric", minute: "2-digit", hour12: true });
         $("#h-avance").style.width = ((h - desde + 1) / total * 100).toFixed(1) + "%";
+        rotulo = { titulo: `Lluvia a las ${$("#h-hora").textContent}`, linea: max.mm >= 0.5 ? `Lo más intenso: ${max.f.properties.n}, ${N(max.mm, 1)} mm en la hora` : "Sin lluvia importante en esta hora" };
         $("#h-max").textContent = max.mm >= 0.5 ? `Lo más intenso: ${max.f.properties.n}, ${N(max.mm, 1)} mm en la hora` : "Sin lluvia importante en esta hora";
         h = h + 1 >= d.horas ? desde : h + 1;
       }
@@ -223,15 +231,43 @@ body.transparente .titular::before,body.verde .titular::before{background:radial
     setTimeout(() => (animHoras = requestAnimationFrame(cuadro)), 50);
     return html;
   }
+  // ---------------- departamentos (límites de OSM; cada municipio sabe a qué departamento pertenece)
+  let DEPTOS = [];
+  function dibujarDeptos(px, deps, md) {
+    if (!deps || !md) return;
+    const g = $("#deptos");
+    DEPTOS = deps.features.map((f) => {
+      const p = document.createElementNS(NS, "path"), anillos = f.geometry.coordinates.map((pol) => pol[0]);
+      p.setAttribute("d", anillos.map((r) => "M" + r.map((c) => px(c).map((v) => v.toFixed(1)).join(",")).join("L") + "Z").join("")); g.append(p);
+      const pts = anillos.flat().map(px), b = pts.reduce((b, [x, y]) => [Math.min(b[0], x), Math.min(b[1], y), Math.max(b[2], x), Math.max(b[3], y)], [1e9, 1e9, -1e9, -1e9]);
+      const munis = geo.features.filter((m) => md.municipios[m._p.dataset.id] === f.properties.codigo);
+      return { ...f.properties, p, b, munis };
+    }).filter((d) => d.munis.length).sort((a, b) => (a.pais === "HN" ? 0 : 1) - (b.pais === "HN" ? 0 : 1) || a.nombre.localeCompare(b.nombre, "es"));   // Honduras primero, luego El Salvador; cada país en orden alfabético
+  }
+  function escenaDepto(d) {
+    pintar(0); geo.features.forEach((f) => f._p.classList.remove("foco")); DEPTOS.forEach((x) => x.p.classList.toggle("activo", x === d));
+    const [a, b, c, e] = d.b, w = Math.max((c - a) * 1.9, (e - b) * 1.9 * 1920 / 1080, 360), h = w * 1080 / 1920;
+    irA((a + c) / 2 - w * .34, (b + e) / 2 - h * .5, w, h);
+    const v = d.munis.map((m) => ({ m, mm: (datoCiudad(m)[0] || [])[0] })).filter((x) => x.mm != null).sort((x, y) => y.mm - x.mm);
+    const prom = v.length ? v.reduce((s, x) => s + x.mm, 0) / v.length : null, fuertes = v.filter((x) => x.mm >= 25).length;
+    rotulo = { titulo: `Departamento de ${d.nombre}`, linea: v[0] ? `Máximo hoy: ${v[0].m.properties.n}, ${N(v[0].mm, 0)} mm · promedio ${N(prom, 1)} mm` : "Sin dato de lluvia" };
+    return `<div class="capa titular entra"><div class="kicker">Departamento · ${d.pais === "SV" ? "El Salvador" : "Honduras"}</div><h1>${esc(d.nombre)}</h1><div class="fecha">Lluvia pronosticada hoy · ${N(d.munis.length)} municipios</div></div>
+      <div class="capa grande">
+        <div class="cifra entra"><small>Máximo hoy</small><b>${v[0] ? N(v[0].mm, 0) : "—"}<em>mm</em></b><span style="font:600 30px var(--familia);color:var(--tenue)">${v[0] ? esc(v[0].m.properties.n) : "sin dato"}</span></div>
+        <div class="cifra entra2"><small>Promedio del departamento</small><b>${prom != null ? N(prom, 1) : "—"}<em>mm</em></b><span style="font:600 30px var(--familia);color:var(--tenue)">${fuertes ? `${N(fuertes)} ${fuertes === 1 ? "municipio pasa" : "municipios pasan"} de 25 mm` : "Ningún municipio pasa de 25 mm"}</span></div>
+        <div class="cifra entra3"><small>Más lluvia</small>${v.slice(0, 3).map((x) => `<div style="display:flex;justify-content:space-between;font:700 30px/1.5 var(--familia)"><span>${esc(x.m.properties.n)}</span><span>${N(x.mm, 0)} mm</span></div>`).join("") || "<span style='font:600 28px var(--familia)'>Sin dato</span>"}</div></div>`;
+  }
   function armarEscenas() {
     escenas = [() => escenaPanorama(0), () => escenaPanorama(1)];
     if (horasLl) escenas.push(escenaHoras);
+    if (P.get("recorrido") === "departamentos") { escenas = [() => escenaPanorama(0)]; if (horasLl) escenas.push(escenaHoras); DEPTOS.forEach((d) => escenas.push(() => escenaDepto(d))); escenas.push(escenaAlertas); return; }
     CIUDADES.forEach((c) => { if (ciudad(c)) escenas.push(() => escenaCiudad(c), () => escenaDias(c)); });
+    DEPTOS.forEach((d) => escenas.push(() => escenaDepto(d)));
     escenas.push(escenaAlertas);
   }
   function mostrar(i) {
     idx = (i + escenas.length) % escenas.length;
-    cancelAnimationFrame(animHoras); leyendaDiaria();
+    cancelAnimationFrame(animHoras); leyendaDiaria(); DEPTOS.forEach((x) => x.p.classList.remove("activo"));
     const html = escenas[idx]() || "", cont = $("#contenido"), viejo = [...cont.children];
     viejo.forEach((e) => e.classList.add("sale")); setTimeout(() => viejo.forEach((e) => e.remove()), QUIETO ? 0 : 450);
     const nuevo = document.createElement("div"); nuevo.innerHTML = html; [...nuevo.children].forEach((e) => cont.append(e));
@@ -259,27 +295,52 @@ body.transparente .titular::before,body.verde .titular::before{background:radial
     const img = document.createElement("img"); img.alt = "Código QR del sitio"; img.src = q.createDataURL(6, 0); $("#qr").prepend(img);
   }
 
+  // ---------------- rótulo (tercio inferior) en PNG con fondo transparente, para TV y redes
+  function descargarRotulo() {
+    if (!rotulo) return;
+    const cv = document.createElement("canvas"); cv.width = 1920; cv.height = 1080; const g = cv.getContext("2d");
+    const fam = getComputedStyle(document.body).fontFamily, x = 96, y = 812, ancho = 1728, alto = 176;
+    const caja = (x, y, w, h, r) => { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); };
+    g.fillStyle = "rgba(6,9,15,.92)"; caja(x, y, ancho, alto, 22); g.fill();
+    g.fillStyle = "#4CC3FF"; caja(x, y, 14, alto, 7); g.fill();
+    const ajustar = (txt, peso, tam, max) => { let t = tam; do { g.font = `${peso} ${t}px ${fam}`; t -= 2; } while (g.measureText(txt).width > max && t > 20); };
+    g.fillStyle = "#F4F5F7"; ajustar(rotulo.titulo, 800, 60, ancho - 90); g.fillText(rotulo.titulo, x + 50, y + 74);
+    g.fillStyle = "#C9CDD5"; ajustar(rotulo.linea, 600, 38, ancho - 90); g.fillText(rotulo.linea, x + 50, y + 128);
+    const t = new Date(lluvia.copiado_utc), z = { timeZone: "America/Tegucigalpa" };
+    const cuando = t.toLocaleDateString("es", { ...z, day: "numeric", month: "short" }) + ", " + t.toLocaleTimeString("es-HN", { ...z, hour: "numeric", minute: "2-digit", hour12: true });
+    // La fuente y la hora del dato viajan con el rótulo, en dos líneas para que nunca se corten
+    const l1 = `Datos del ${cuando} · Pronóstico de modelo (Open-Meteo), no es oficial`, l2 = `Fuente oficial: COPECO · ${SITIO}`;
+    g.font = `600 22px ${fam}`; const wf = Math.max(g.measureText(l1).width, g.measureText(l2).width);
+    g.fillStyle = "rgba(6,9,15,.85)"; caja(x + 30, y + alto + 8, Math.min(wf + 40, ancho - 30), 66, 10); g.fill();
+    g.fillStyle = "#E4E7EC"; g.fillText(l1, x + 50, y + alto + 34); g.fillText(l2, x + 50, y + alto + 63);
+    cv.toBlob((b) => { const a = document.createElement("a"); a.href = URL.createObjectURL(b);
+      a.download = "rotulo-" + norm(rotulo.titulo).replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 50) + ".png"; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); }, "image/png");
+  }
+
   // ---------------- controles: flechas, espacio, números, F, T, H
   addEventListener("keydown", (e) => {
     if (e.key === "ArrowRight" || e.key === "PageDown") mostrar(idx + 1);
     else if (e.key === "ArrowLeft" || e.key === "PageUp") mostrar(idx - 1);
     else if (e.key === " ") { e.preventDefault(); reproduciendo = !reproduciendo; reiniciarTemporizador(); }
     else if (/^[1-9]$/.test(e.key)) { if (CIUDADES.filter(ciudad)[+e.key - 1]) mostrar((horasLl ? 3 : 2) + (+e.key - 1) * 2); }   // escenas: 2 panoramas, la animación por hora, luego (ciudad, días) por ciudad
+    else if (e.key === "c" || e.key === "C") descargarRotulo();
     else if (e.key === "f" || e.key === "F") document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.();
     else if (e.key === "t" || e.key === "T") { const o = ["", "transparente", "verde"], a = document.body.classList.contains("transparente") ? "transparente" : document.body.classList.contains("verde") ? "verde" : ""; fondo(o[(o.indexOf(a) + 1) % 3]); }
     else if (e.key === "h" || e.key === "H" || e.key === "?") { const a = $(".ayuda"); if (a) a.remove(); else { const d = document.createElement("div"); d.className = "capa ayuda entra";
-      d.innerHTML = "<b>→ / ←</b> siguiente / anterior<br><b>Espacio</b> recorrido automático<br><b>1 … 9</b> ir a una ciudad<br><b>F</b> pantalla completa<br><b>T</b> fondo: normal / transparente / verde<br><b>H</b> mostrar u ocultar esta ayuda"; $("#escenario").append(d); } }
+      d.innerHTML = "<b>→ / ←</b> siguiente / anterior<br><b>Espacio</b> recorrido automático<br><b>1 … 9</b> ir a una ciudad<br><b>F</b> pantalla completa<br><b>C</b> descargar el rótulo de esta escena (PNG)<br><b>T</b> fondo: normal / transparente / verde<br><b>H</b> mostrar u ocultar esta ayuda"; $("#escenario").append(d); } }
   });
 
   Promise.all([traer("data/municipios.geojson"), traer("data/lluvia_municipios.json"), traer("data/focos.json").catch(() => null), traer("data/nhc_current.json").catch(() => null),
-    fetch("https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/4.5_day.geojson").then((r) => r.json()).catch(() => null), traer("data/lluvia_horas.json").catch(() => null)])
-    .then(([g, ll, fc, nhc, usgs, lh]) => {
+    fetch("https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/4.5_day.geojson").then((r) => r.json()).catch(() => null), traer("data/lluvia_horas.json").catch(() => null),
+    traer("data/departamentos.geojson").catch(() => null), traer("data/municipio_departamento.json").catch(() => null)])
+    .then(([g, ll, fc, nhc, usgs, lh, deps, md]) => {
       geo = g; lluvia = ll; focos = fc?.focos || []; tormentas = nhc?.activeStorms || [];
       sismos = (usgs?.features || []).filter((f) => { const [lo, la] = f.geometry.coordinates; return la > 11.5 && la < 17.5 && lo > -91.5 && lo < -82; })
         .map((f) => ({ mag: f.properties.mag, hora: new Date(f.properties.time).toLocaleTimeString("es", { hour: "2-digit", minute: "2-digit" }) }));
-      dibujarMapa();
+      const px = dibujarMapa();
       geo.features.forEach((f) => { const r = (f.geometry.type === "MultiPolygon" ? f.geometry.coordinates[0][0] : f.geometry.coordinates[0]); f._lon = r.reduce((s, c) => s + c[0], 0) / r.length; f._lat = r.reduce((s, c) => s + c[1], 0) / r.length; });
       horasLl = prepararHoras(lh);
+      dibujarDeptos(px, deps, md);
       armarEscenas(); pie(); qr(); mostrar(+P.get("escena") || 0);
     })
     .catch((e) => { $("#contenido").innerHTML = `<div class="capa titular"><h1>No se pudieron cargar los datos</h1><div class="fecha">${esc(e.message)}</div></div>`; });
