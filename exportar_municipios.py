@@ -63,6 +63,17 @@ def municipios():
             .map(lambda f: f.set("id", f.get("shapeID"))))
 
 
+def propiedades(f):
+    """geoBoundaries trae algunas islas y esteros de El Salvador sin nombre (shapeName nulo): quedan en el mapa
+    como «Área sin nombre en la fuente» y marcadas, para que no salgan en rankings ni búsquedas como si fueran municipios."""
+    n, p = f["properties"].get("n"), PAISES[f["properties"]["p"]]
+    if n is None or str(n).strip().lower() in ("", "null", "none"):
+        return {"n": "Área sin nombre en la fuente", "p": p, "sin_nombre": True}
+    if n == "Lago de Yojoa" and p == "HN":   # es un lago, no un municipio: queda en el mapa, fuera de rankings
+        return {"n": nombre(n, p), "p": p, "no_municipio": True}
+    return {"n": nombre(n, p), "p": p}
+
+
 def exportar_limites(fc):
     print("Límites municipales…")
     feats = fc.map(lambda f: ee.Feature(f.geometry().simplify(SIMPLIFICAR_M), {
@@ -84,7 +95,7 @@ def exportar_limites(fc):
     salida = {"type": "FeatureCollection",
               "fuente": "geoBoundaries 6.0 ADM2 (HN: CC BY 4.0; SV: dominio público, división anterior a 2024)",
               "features": [{"type": "Feature", "id": f["properties"]["id"],
-                            "properties": {"n": nombre(f["properties"]["n"], PAISES[f["properties"]["p"]]), "p": PAISES[f["properties"]["p"]]},
+                            "properties": propiedades(f),
                             "geometry": {"type": "MultiPolygon", "coordinates": redondear(pols)}}
                            for f in feats if f.get("geometry")
                            for pols in [solo_poligonos(f["geometry"])] if pols]}

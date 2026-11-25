@@ -146,7 +146,7 @@ body.transparente .titular::before,body.verde .titular::before{background:radial
   const horas = (iso) => (Date.now() - Date.parse(iso)) / 36e5;
   const ciudad = (c) => geo.features.find((f) => norm(f.properties.n) === norm(c.n));
   const datoCiudad = (f) => lluvia.municipios[f._p.dataset.id] || [];
-  const ranking = (dia) => geo.features.map((f) => ({ f, mm: (datoCiudad(f)[dia] || [])[0] })).filter((x) => x.mm != null).sort((a, b) => b.mm - a.mm).slice(0, 5);
+  const ranking = (dia) => geo.features.filter((f) => !f.properties.sin_nombre && !f.properties.no_municipio).map((f) => ({ f, mm: (datoCiudad(f)[dia] || [])[0] })).filter((x) => x.mm != null).sort((a, b) => b.mm - a.mm).slice(0, 5);
 
   // ---------------- escenas
   function escenaPanorama(dia) {
@@ -240,7 +240,7 @@ body.transparente .titular::before,body.verde .titular::before{background:radial
       const p = document.createElementNS(NS, "path"), anillos = f.geometry.coordinates.map((pol) => pol[0]);
       p.setAttribute("d", anillos.map((r) => "M" + r.map((c) => px(c).map((v) => v.toFixed(1)).join(",")).join("L") + "Z").join("")); g.append(p);
       const pts = anillos.flat().map(px), b = pts.reduce((b, [x, y]) => [Math.min(b[0], x), Math.min(b[1], y), Math.max(b[2], x), Math.max(b[3], y)], [1e9, 1e9, -1e9, -1e9]);
-      const munis = geo.features.filter((m) => md.municipios[m._p.dataset.id] === f.properties.codigo);
+      const munis = geo.features.filter((m) => !m.properties.sin_nombre && !m.properties.no_municipio && md.municipios[m._p.dataset.id] === f.properties.codigo);
       return { ...f.properties, p, b, munis };
     }).filter((d) => d.munis.length).sort((a, b) => (a.pais === "HN" ? 0 : 1) - (b.pais === "HN" ? 0 : 1) || a.nombre.localeCompare(b.nombre, "es"));   // Honduras primero, luego El Salvador; cada país en orden alfabético
   }

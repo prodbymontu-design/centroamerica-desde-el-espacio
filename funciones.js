@@ -474,7 +474,7 @@
   function guia(forzar) {
     try { if (!forzar && localStorage.getItem("fn-guia-vista")) return; } catch (e) {}
     const pasos = [[".riel, .visor .riel", T("Capas por tema", "Layers by topic"), T("Aquí eliges qué ver: riesgo, agua, bosque, la noche y más. Cada capa dice su fuente y su fecha.", "Choose what to see: risk, water, forest, night and more. Every layer shows its source and date.")],
-      [".fn-lupa, .search", T("Busca un lugar", "Search a place"), T("Escribe una ciudad, un río o cualquiera de los 569 municipios, con o sin tildes.", "Type a city, a river or any of the 569 municipalities, with or without accents.")],
+      [".fn-lupa, .search", T("Busca un lugar", "Search a place"), T("Escribe una ciudad, un río o cualquier municipio, con o sin tildes.", "Type a city, a river or any municipality, with or without accents.")],
       ["#fn-tarjeta, #t-aqui", T("Herramientas nuevas", "New tools"), T("Comparte tu municipio por WhatsApp, mira la historia de un lugar o repite las últimas horas.", "Share your municipality on WhatsApp, see a place's history or replay the last hours.")]]
       .map(([sel, t, d]) => [document.querySelector(sel), t, d]).filter(([e]) => e && e.getBoundingClientRect().width > 0);
     if (!pasos.length) return;

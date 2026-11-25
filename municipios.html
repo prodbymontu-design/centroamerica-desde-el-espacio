@@ -72,6 +72,18 @@ dl.ficha dd{margin:0;font-weight:700;text-align:right}
 .avisos:empty{display:none}
 .avisos li{margin:2px 0}
 .tabla-rk{overflow-x:auto;margin-top:8px}
+@media (max-width:640px){
+  /* En celular, cada municipio es una tarjeta y los encabezados son pastillas para ordenar */
+  #rk{min-width:0!important;display:block}#rk thead,#rk tbody{display:block}
+  #rk thead tr{display:flex;flex-wrap:wrap;gap:6px;padding-bottom:10px}
+  #rk thead th{border:0;padding:0}
+  #rk thead th button{min-height:36px;padding:0 12px;border-radius:10px;border:1px solid var(--linea);font-weight:600;font-size:.8125rem}
+  #rk thead th[aria-sort] button{border-color:currentColor}
+  #rk tbody tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 14px;padding:14px 0;border-top:1px solid var(--linea)}
+  #rk tbody td{border:0;padding:0;text-align:left!important}
+  #rk tbody td:first-child{grid-column:1/-1;font-size:1.0625rem}
+  #rk tbody td:not(:first-child)::before{content:attr(data-etq);display:block;margin-bottom:2px;font-size:.75rem;font-weight:500;color:var(--tenue)}
+}
 #rk{border-collapse:collapse;width:100%;min-width:720px;font-size:.9375rem}
 #rk th,#rk td{text-align:left;padding:8px 10px 8px 0;border-top:1px solid var(--linea);vertical-align:top}
 #rk td.n,#rk th.n{text-align:right;font-variant-numeric:tabular-nums}
@@ -241,7 +253,7 @@ async function armarRanking(){
   const [dep,fo]=await Promise.all([json("data/departamentos.json").catch(()=>null),json("data/focos.json").catch(()=>null)]);
   rkDeptos=dep?.municipios||{};
   const focos=fo?.focos||[], k0=LLUVIA&&!lluviaVieja?0:null;
-  RK=Object.entries(capas).map(([id,l])=>{ const f=l.feature, pols=f.geometry.type==="Polygon"?[f.geometry.coordinates]:f.geometry.coordinates, ll=k0==null?null:LLUVIA.municipios[id];
+  RK=Object.entries(capas).filter(([,l])=>!l.feature.properties.sin_nombre&&!l.feature.properties.no_municipio).map(([id,l])=>{ const f=l.feature, pols=f.geometry.type==="Polygon"?[f.geometry.coordinates]:f.geometry.coordinates, ll=k0==null?null:LLUVIA.municipios[id];
     return {id,n:f.properties.n,p:f.properties.p,dep:rkDeptos[id]?.[0]||"",ll0:ll?.[0]?.[0]??null,ll3:ll?ll.reduce((s_,x)=>s_+(x?.[0]||0),0):null,lad:undefined,
       focos:focos.filter(([la,lo])=>MUESTRAS.dentro(lo,la,pols)).length,pob:MUN[id]?.pob??null}; });
   const sel=document.getElementById("rk-depto");
@@ -269,7 +281,7 @@ function pintarRanking(){
   t.tBodies[0].innerHTML=filas.slice(0,rkMostrar).map(r=>`<tr><td><button type="button" data-id="${esc(r.id)}">${esc(r.n)}</button> <span class="muted small">${r.p}</span></td><td>${esc(r.dep)}</td>
     <td class="n${r.ll0>=RK_LLUVIA_FUERTE?" alto":""}">${r.ll0==null?"sin dato":num(r.ll0,1)}</td><td class="n">${r.ll3==null?"sin dato":num(r.ll3)}</td>
     <td class="n${r.lad>=8?" alto":""}">${lad(r)}</td><td class="n${r.focos?" alto":""}">${num(r.focos)}</td><td class="n">${num(r.pob)}</td></tr>`).join("");
-  t.tBodies[0].querySelectorAll("button[data-id]").forEach(b=>b.onclick=()=>{ ir(b.dataset.id); document.getElementById("map").scrollIntoView({behavior:reducido?"auto":"smooth"}); });
+  t.tBodies[0].querySelectorAll("tr").forEach(tr=>[...tr.cells].forEach((td,i)=>{ if(RK_COLS[i]) td.dataset.etq=RK_COLS[i][1]; }));  t.tBodies[0].querySelectorAll("button[data-id]").forEach(b=>b.onclick=()=>{ ir(b.dataset.id); document.getElementById("map").scrollIntoView({behavior:reducido?"auto":"smooth"}); });
   document.getElementById("rk-mas").hidden=filas.length<=rkMostrar;
   document.getElementById("rk-estado").textContent=`${filas.length} municipio(s)${filas.length>rkMostrar?`; se muestran ${rkMostrar}`:""}. Lluvia: pronóstico de Open-Meteo. Laderas: modelo de 2000 (SEDAC). Focos: NASA FIRMS. Población: WorldPop 2025.`;
 }
