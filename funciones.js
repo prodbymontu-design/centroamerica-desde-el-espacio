@@ -396,11 +396,12 @@
 
   /* ======================= 7) Frescura de los datos ======================= */
   // Cada fuente trae la hora en que se copió; se compara con cada cuánto debería actualizarse.
+  // Horas: cada cuánto se reescribe el archivo. NHC y GDACS se revisan cada hora pero solo se reescriben si cambian o cada 6 h.
   const FUENTES_VIVAS = [
     ["data/focos.json", T("Focos de calor (NASA FIRMS)", "Hotspots (NASA FIRMS)"), 3],
     ["data/lluvia_municipios.json", T("Lluvia por municipio (Open-Meteo)", "Rain by municipality (Open-Meteo)"), 6],
-    ["data/nhc_current.json", T("Tormentas activas (NOAA NHC)", "Active storms (NOAA NHC)"), 1],
-    ["data/gdacs.json", T("Alertas GDACS", "GDACS alerts"), 1],
+    ["data/nhc_current.json", T("Tormentas activas (NOAA NHC)", "Active storms (NOAA NHC)"), 6],
+    ["data/gdacs.json", T("Alertas GDACS", "GDACS alerts"), 6],
   ];
   const haceCuanto = (min) => min < 1 ? T("hace un momento", "just now") : min < 60 ? T(`hace ${Math.round(min)} min`, `${Math.round(min)} min ago`) : min < 2880 ? T(`hace ${Math.round(min / 60)} h`, `${Math.round(min / 60)} h ago`) : T(`hace ${Math.round(min / 1440)} días`, `${Math.round(min / 1440)} days ago`);
   document.head.append(el("style", { texto: `

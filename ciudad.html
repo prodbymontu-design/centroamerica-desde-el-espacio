@@ -72,6 +72,10 @@ h1{font-size:1.35rem;letter-spacing:-.02em;margin:2px 0 0}h2{font-size:.78rem;le
   const km = (a, b, c, d) => { const r = Math.PI / 180, x = Math.sin((c - a) * r / 2) ** 2 + Math.cos(a * r) * Math.cos(c * r) * Math.sin((d - b) * r / 2) ** 2; return 12742 * Math.asin(Math.sqrt(x)); };
   const dist = (k) => k < 1 ? `${N(k * 1000, 0)} m` : `${N(k, 1)} km`;
   const fecha = (iso) => { const t = Date.parse(iso); if (!isFinite(t)) return "fecha desconocida"; const h = (Date.now() - t) / 36e5; return h < 1 ? "hace menos de 1 h" : h < 48 ? `hace ${N(h, 0)} h` : new Date(t).toLocaleDateString("es", { day: "numeric", month: "long", year: "numeric" }); };
+  // Hora de Honduras para las detecciones de FIRMS (vienen en UTC, como «2026-11-16 01:10»)
+  const horaHN = (t) => { const ms = Date.parse(String(t || "").replace(" ", "T") + (/Z|[+-]\d\d:?\d\d$/.test(t || "") ? "" : "Z")); if (!isFinite(ms)) return esc(t);
+    const z = { timeZone: "America/Tegucigalpa" }, d = new Date(ms);
+    return d.toLocaleDateString("es", { ...z, weekday: "short", day: "numeric", month: "short" }) + ", " + d.toLocaleTimeString("es-HN", { ...z, hour: "numeric", minute: "2-digit", hour12: true }) + " (hora de Honduras)"; };
   const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const traer = (u) => fetch(u).then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); });
   const CV = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim() || "#ccc";   // SVG no entiende var(): se resuelve el color real
@@ -134,7 +138,7 @@ h1{font-size:1.35rem;letter-spacing:-.02em;margin:2px 0 0}h2{font-size:.78rem;le
       const cerca = (d.focos || []).map((x) => ({ lat: +x[0], lon: +x[1], t: iT >= 0 ? x[iT] : "", frp: iF >= 0 ? +x[iF] : null })).filter((f) => km(la, lo, f.lat, f.lon) <= 25);
       datos.focos = cerca;
       return L.layerGroup(cerca.map((f) => L.marker([f.lat, f.lon], { icon: L.divIcon({ className: "glifo", iconSize: [16, 20], html: LLAMA }), keyboard: false })
-        .bindTooltip(`Foco de calor · ${esc(f.t)} UTC${f.frp != null ? ` · ${N(f.frp, 0)} MW` : ""} · ${dist(km(la, lo, f.lat, f.lon))} del centro`))); }
+        .bindTooltip(`Foco de calor · ${horaHN(f.t)}${f.frp != null ? ` · potencia del fuego: ${N(f.frp, 0)} MW` : ""} · ${dist(km(la, lo, f.lat, f.lon))} del centro`))); }
     return null;
   }
   // ---------------- colorear colonias por un dato (con leyenda en texto)
