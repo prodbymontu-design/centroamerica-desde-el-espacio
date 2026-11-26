@@ -280,7 +280,7 @@ function pintarRanking(){
   const lad=r=>r.lad===undefined?"calculando…":r.lad==null?"sin dato":MUESTRAS.LADERAS.nombre[r.lad];
   t.tBodies[0].innerHTML=filas.slice(0,rkMostrar).map(r=>`<tr><td><button type="button" data-id="${esc(r.id)}">${esc(r.n)}</button> <span class="muted small">${r.p}</span></td><td>${esc(r.dep)}</td>
     <td class="n${r.ll0>=RK_LLUVIA_FUERTE?" alto":""}">${r.ll0==null?"sin dato":num(r.ll0,1)}</td><td class="n">${r.ll3==null?"sin dato":num(r.ll3)}</td>
-    <td class="n${r.lad>=8?" alto":""}">${lad(r)}</td><td class="n${r.focos?" alto":""}">${num(r.focos)}</td><td class="n">${num(r.pob)}</td></tr>`).join("");
+    <td class="n${r.lad>=8?" alto":""}">${lad(r)}</td><td class="n${r.focos?" alto":""}">${num(r.focos)}</td><td class="n">${r.pob==null?'<span class="muted small">sin dato fiable</span>':num(r.pob)}</td></tr>`).join("");
   t.tBodies[0].querySelectorAll("tr").forEach(tr=>[...tr.cells].forEach((td,i)=>{ if(RK_COLS[i]) td.dataset.etq=RK_COLS[i][1]; }));  t.tBodies[0].querySelectorAll("button[data-id]").forEach(b=>b.onclick=()=>{ ir(b.dataset.id); document.getElementById("map").scrollIntoView({behavior:reducido?"auto":"smooth"}); });
   document.getElementById("rk-mas").hidden=filas.length<=rkMostrar;
   document.getElementById("rk-estado").textContent=`${filas.length} municipio(s)${filas.length>rkMostrar?`; se muestran ${rkMostrar}`:""}. Lluvia: pronóstico de Open-Meteo. Laderas: modelo de 2000 (SEDAC). Focos: NASA FIRMS. Población: WorldPop 2025.`;

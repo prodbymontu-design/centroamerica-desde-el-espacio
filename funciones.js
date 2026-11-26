@@ -94,11 +94,11 @@
 .fn-campo{width:100%;min-height:44px;margin-top:10px;padding:0 14px;border-radius:12px;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.05);color:#fff;font:inherit;box-sizing:border-box}
 .fn-lista{list-style:none;margin:8px 0 0;padding:0}.fn-lista li{padding:8px 0;border-top:1px solid rgba(255,255,255,.08)}.fn-lista b{color:#fff}
 #fn-crisis{position:fixed;z-index:1250;left:50%;top:calc(var(--alto-barra,108px) - 10px);transform:translateX(-50%);width:min(760px,calc(100vw - 24px));padding:14px 16px 14px 18px;border-radius:18px;color:#fff;
-  background:linear-gradient(160deg,rgba(255,90,95,.32),rgba(255,90,95,.10) 60%),rgba(20,10,12,.92);border:1px solid rgba(255,107,94,.6);box-shadow:0 18px 50px -18px rgba(255,90,95,.55);
+  background:linear-gradient(160deg,rgba(242,176,69,.30),rgba(242,176,69,.08) 60%),rgba(20,16,8,.92);border:1px solid rgba(242,176,69,.6);box-shadow:0 18px 50px -18px rgba(242,176,69,.45);
   display:flex;gap:12px;align-items:center;flex-wrap:wrap;font:500 15px/1.4 var(--familia,Inter,system-ui,sans-serif);animation:fn-baja .6s cubic-bezier(.2,.8,.2,1) both}
 @keyframes fn-baja{from{opacity:0;transform:translate(-50%,-14px)}to{opacity:1;transform:translate(-50%,0)}}
-#fn-crisis .fn-punto{width:12px;height:12px;border-radius:3px;background:#FF5A5F;flex:none;animation:fn-late 1.6s ease-in-out infinite}
-@keyframes fn-late{0%,100%{box-shadow:0 0 0 0 rgba(255,90,95,.6)}50%{box-shadow:0 0 0 10px rgba(255,90,95,0)}}
+#fn-crisis .fn-punto{width:12px;height:12px;border-radius:3px;background:#F2B045;flex:none;animation:fn-late 1.6s ease-in-out infinite}
+@keyframes fn-late{0%,100%{box-shadow:0 0 0 0 rgba(242,176,69,.6)}50%{box-shadow:0 0 0 10px rgba(242,176,69,0)}}
 #fn-crisis .fn-texto{flex:1 1 260px}#fn-crisis a{color:#fff}
 .fn-reloj{position:fixed;z-index:1300;left:50%;top:calc(var(--alto-barra,108px) + 6px);transform:translateX(-50%);padding:10px 16px;border-radius:14px;background:rgba(12,12,14,.9);border:1px solid rgba(255,255,255,.2);color:#fff;font:600 15px var(--familia,Inter,system-ui,sans-serif);font-variant-numeric:tabular-nums}
 .fn-onda{fill:none;stroke:#FFD27A;stroke-width:2;transform-box:fill-box;transform-origin:center;animation:fn-onda 1.6s ease-out forwards}
@@ -194,9 +194,9 @@
     const cerca = torm.find((t) => km(14.6, -87, t.lat, t.lon) < 600);
     if (cerca) motivos.push(T(`${cerca.tipo || "tormenta"} ${cerca.nombre} a ${NUM(km(14.6, -87, cerca.lat, cerca.lon))} km`, `${cerca.tipo || "storm"} ${cerca.nombre}, ${NUM(km(14.6, -87, cerca.lat, cerca.lon))} km away`));
     if (!motivos.length) return;
-    const banda = el("div", { id: "fn-crisis", role: "alert" }, [
+    const banda = el("div", { id: "fn-crisis", role: "status" }, [
       el("span", { class: "fn-punto", "aria-hidden": "true" }),
-      el("span", { class: "fn-texto" }, [el("b", { texto: T("Modo crisis: ", "Crisis mode: ") }), motivos.join(" · ") + ". ",
+      el("span", { class: "fn-texto" }, [el("b", { texto: T("Aviso automático (no oficial): ", "Automatic notice (not official): ") }), motivos.join(" · ") + ". ",
         el("a", { href: "https://copeco.gob.hn/", target: "_blank", rel: "noopener", texto: "COPECO" }), " · ",
         el("a", { href: "https://www.proteccioncivil.gob.sv/", target: "_blank", rel: "noopener", texto: T("Protección Civil", "Civil Protection") })]),
       document.getElementById("t-cercana") && el("button", { class: "fn-boton", type: "button", texto: T("Ayuda más cercana", "Nearest help"), onclick: () => document.getElementById("t-cercana").click() }),

@@ -1,7 +1,10 @@
 // Cloudflare Workers: publica SOLO dist/ (lo arma build.mjs con `npm run build`).
 // Sin esta línea, wrangler sube la carpeta entera, scripts de Python incluidos.
 {
+  "main": "worker.js",
   "name": "centroamerica-desde-el-espacio",
   "compatibility_date": "2026-11-01",
-  "assets": { "directory": "./dist", "not_found_handling": "404-page" }
+  "assets": {
+    "binding": "ASSETS",
+    "run_worker_first": ["/data/nhc_current.json"], "directory": "./dist", "not_found_handling": "404-page" }
 }
