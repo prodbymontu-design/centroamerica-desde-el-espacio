@@ -630,8 +630,7 @@
   function entrada(map, destino, zoom, trazos = []) {
     if (RM || document.hidden || /(^|[#&])v=/.test(location.hash)) return;
     const minimo = map.getMinZoom();
-    map.setMinZoom(ZOOM_ESPACIO);
-    map.setView(destino, ZOOM_ESPACIO, { animate: false });
+    map.setView(destino, zoom, { animate: false });   // se descarga solo el zoom final (antes el vuelo bajaba ~230 imágenes intermedias)
     const caminos = trazos.map((t) => t.getElement?.()).filter(Boolean);
     caminos.forEach((c) => {
       const largo = c.getTotalLength();
@@ -650,8 +649,9 @@
     };
     const saltar = () => { if (listo) return; map.stop(); map.setView(destino, zoom, { animate: false }); fin(); };
     EVENTOS.forEach((e) => addEventListener(e, saltar, { capture: true, once: true }));
-    map.once("zoomend", () => setTimeout(fin, 50));
-    map.flyTo(destino, zoom, { duration: ENTRADA_S, easeLinearity: 0.15 });
+    // Entrada sin vuelo: el mapa aparece con un acercamiento suave hecho con CSS (solo transform y opacidad, baratos en cualquier teléfono)
+    map.getContainer().animate([{ transform: "scale(1.12)", opacity: 0 }, { transform: "none", opacity: 1 }], { duration: ENTRADA_S * 450, easing: "cubic-bezier(.2,.8,.2,1)" });
+    setTimeout(fin, ENTRADA_S * 450 + 50);
     // Red de seguridad: si el navegador frena la animación (pestaña en segundo plano), se llega igual.
     setTimeout(saltar, (ENTRADA_S + 2) * 1000);
   }
