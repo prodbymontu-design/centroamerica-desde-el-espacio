@@ -1,3 +1,33 @@
+// L.glifo: igual que L.circleMarker (mismas opciones, tooltips, setStyle, setRadius, SVG o canvas),
+// pero dibujado como cuadro de esquinas suaves o rombo: el lenguaje visual del sitio, sin círculos.
+(function () {
+  if (!window.L || L.glifo) return;
+  L.Glifo = L.CircleMarker.extend({ options: { forma: "cuadro" }, _updatePath: function () { this._renderer._updateGlifo(this); } });
+  L.glifo = function (latlng, opciones) { return new L.Glifo(latlng, opciones); };
+  const medida = (layer) => { const r = Math.max(Math.round(layer._radius), 1); return layer.options.forma === "rombo" ? Math.max(r, 3) * 1.3 : r * 0.9; };
+  L.SVG.include({ _updateGlifo: function (layer) {
+    const p = layer._point, h = medida(layer); let d;
+    if (layer.options.forma === "rombo") d = `M${p.x},${p.y - h}L${p.x + h},${p.y}L${p.x},${p.y + h}L${p.x - h},${p.y}Z`;
+    else { const k = Math.min(h * 0.45, 4);
+      d = `M${p.x - h + k},${p.y - h}H${p.x + h - k}Q${p.x + h},${p.y - h} ${p.x + h},${p.y - h + k}V${p.y + h - k}Q${p.x + h},${p.y + h} ${p.x + h - k},${p.y + h}`
+        + `H${p.x - h + k}Q${p.x - h},${p.y + h} ${p.x - h},${p.y + h - k}V${p.y - h + k}Q${p.x - h},${p.y - h} ${p.x - h + k},${p.y - h}Z`; }
+    this._setPath(layer, d); } });
+  L.Canvas.include({ _updateGlifo: function (layer) {
+    if (!this._drawing || (layer._empty && layer._empty())) return;
+    const p = layer._point, ctx = this._ctx, h = medida(layer); ctx.beginPath();
+    if (layer.options.forma === "rombo") { ctx.moveTo(p.x, p.y - h); ctx.lineTo(p.x + h, p.y); ctx.lineTo(p.x, p.y + h); ctx.lineTo(p.x - h, p.y); ctx.closePath(); }
+    else if (ctx.roundRect) ctx.roundRect(p.x - h, p.y - h, 2 * h, 2 * h, Math.min(h * 0.45, 4));
+    else ctx.rect(p.x - h, p.y - h, 2 * h, 2 * h);
+    this._fillStroke(ctx, layer); } });
+})();
+
+// Espiral de tormenta (capa de tormentas activas): gira despacio; quieta si se pide menos movimiento
+(function () {
+  const e = document.createElement("style");
+  e.textContent = ".glifo-tormenta{background:none;border:0}.glifo-tormenta .giro{transform-origin:18px 18px;animation:giro-tormenta 6s linear infinite}@keyframes giro-tormenta{to{transform:rotate(-360deg)}}@media (prefers-reduced-motion:reduce){.glifo-tormenta .giro{animation:none}}";
+  document.head.append(e);
+})();
+
 /* funciones.js — cuatro funciones nuevas para la plataforma:
    1) Tarjeta para WhatsApp: «Hoy en tu municipio» como imagen lista para compartir.
    2) Modo crisis automático: aviso con acciones cuando la lluvia, un sismo o una tormenta lo justifican.

@@ -714,7 +714,7 @@ const LAYERS=[
     const d=await fetchJSON("https://earthquake.usgs.gov/fdsnws/event/1/query?"+q);
     const feats=d.features||[]; quakesLast=feats;
     const g=L.geoJSON(feats,{pointToLayer:(f,ll)=>{const m=f.properties.mag||0;
-      return L.circleMarker(ll,{radius:3+m*2.2,color:"#fff",weight:1,fillColor:m>=5?"#FF4D4D":m>=4?"#FF8A45":"#F5D06B",fillOpacity:.8});},
+      return (L.glifo||L.circleMarker)(ll,{forma:"rombo",radius:3+m*2.2,color:"#fff",weight:1,fillColor:m>=5?"#FF4D4D":m>=4?"#FF8A45":"#F5D06B",fillOpacity:.8});},
       onEachFeature:(f,l)=>{const p=f.properties;l.bindPopup(`<b>M ${p.mag?.toFixed(1)}</b>, ${esc((window.lugarES||String)(p.place||""))}<br>${fmtDate(new Date(p.time))}<br>Profundidad: ${f.geometry.coordinates[2]?.toFixed(0)} km<br><a href="${esc(p.url)}" target="_blank" rel="noopener">Ficha USGS</a>`);}});
     // Los de la última semana laten (vivo.js): ondas más grandes con más magnitud, más vivas si son recientes.
     const recientes=feats.map(f=>({lat:f.geometry.coordinates[1],lon:f.geometry.coordinates[0],mag:f.properties.mag||0,horas:(Date.now()-f.properties.time)/36e5}));
@@ -907,7 +907,7 @@ const LAYERS=[
     catch(e){ throw new Error("El NHC no permite leer sus datos desde el navegador. La copia automática en data/ aún no existe; consulta nhc.noaa.gov directamente."); }
     const storms=res.data.activeStorms||[], g=L.layerGroup();
     storms.forEach(s=>{ if(s.latitudeNumeric==null) return;
-      L.circleMarker([s.latitudeNumeric,s.longitudeNumeric],{radius:10,color:"#fff",weight:2,fillColor:"#FF4D4D",fillOpacity:.9})
+      L.marker([s.latitudeNumeric,s.longitudeNumeric],{icon:L.divIcon({className:"glifo-tormenta",iconSize:[36,36],iconAnchor:[18,18],html:'<svg viewBox="0 0 36 36" width="36" height="36" aria-hidden="true"><g class="giro"><path d="M21 18a3 3 0 1 1-6 0a7 7 0 0 1 14 0a11 11 0 0 1-22 0" fill="none" stroke="#FF6B5E" stroke-width="3.2" stroke-linecap="round"/></g><rect x="15" y="15" width="6" height="6" rx="2" fill="#fff"/></svg>'}),title:s.name||"Tormenta",riseOnHover:true})
         .bindPopup(`<b>${esc(s.classification||"")} ${esc(s.name||"")}</b><br>Vientos: ${esc(s.intensity??"?")} nudos, Presión: ${esc(s.pressure??"?")} mb<br>Actualizado: ${esc(s.lastUpdate||"")}<br><a href="https://www.nhc.noaa.gov/" target="_blank" rel="noopener">Pronóstico oficial NHC</a>`).addTo(g);});
     // La copia en data/ se renueva al menos cada 6 h; si pasó mucho más, no se afirma nada.
     const horas=res.data.copiado_utc?(Date.now()-Date.parse(res.data.copiado_utc))/36e5:0;
@@ -1154,7 +1154,7 @@ const LAYERS=[
     const ls=txt.trim().split(/\r?\n/).map(s=>s.trimEnd()), sats=[];
     for(let i=0;i+2<ls.length;i+=3){ if(/^1 /.test(ls[i+1])&&/^2 /.test(ls[i+2])) try{ sats.push({name:ls[i].trim(),rec:satellite.twoline2satrec(ls[i+1],ls[i+2])}); }catch{} }
     if(sats.length<10) throw new Error("CelesTrak no devolvió elementos orbitales válidos");
-    const g=L.layerGroup(), dots=sats.map(s=>({s,m:L.circleMarker([0,0],{radius:3,weight:1,color:"#0B1428",fillOpacity:1}).addTo(g)}));
+    const g=L.layerGroup(), dots=sats.map(s=>({s,m:(L.glifo||L.circleMarker)([0,0],{radius:3,weight:1,color:"#0B1428",fillOpacity:1}).addTo(g)}));
     const tick=()=>{ const d=new Date(); let vis=0, arriba=0;
       dots.forEach(({s,m})=>{ const pv=satellite.propagate(s.rec,d); if(!pv||!pv.position){ m.setStyle({opacity:0,fillOpacity:0}); return; }
         const gd=satellite.eciToGeodetic(pv.position,satellite.gstime(d)), lat=satellite.degreesLat(gd.latitude), lon=satellite.degreesLong(gd.longitude);
@@ -1224,7 +1224,7 @@ function osmRefresh(){
         const g=REG[k].group_; g.clearLayers();
         els.forEach(e=>{const lat=e.lat??e.center?.lat, lon=e.lon??e.center?.lon; if(lat==null) return;
           const t=e.tags||{}, isH=k==="health";
-          L.circleMarker([lat,lon],{radius:isH?6:5,color:"#fff",weight:1,fillColor:isH?"#FF5A7A":"#7FB2FF",fillOpacity:.9})
+          (L.glifo||L.circleMarker)([lat,lon],{radius:isH?6:5,color:"#fff",weight:1,fillColor:isH?"#FF5A7A":"#7FB2FF",fillOpacity:.9})
             .bindPopup(`<b>${esc(t.name||"Sin nombre en OSM")}</b><br>${esc(t.amenity||"")}${t["addr:city"]?", "+esc(t["addr:city"]):""}<br><a href="https://www.openstreetmap.org/${e.type}/${e.id}" target="_blank" rel="noopener">Ver en OpenStreetMap</a>`).addTo(g);});
         setStatus(k,"ok",`${els.length}${!own&&els.length>=OSM_MAX?" (límite alcanzado; acércate más)":""} lugares en esta vista según OSM (${origin}).`);
       }

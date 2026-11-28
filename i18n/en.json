@@ -1231,5 +1231,6 @@
  "NASA ICESat-2 (ATL24)": "NASA ICESat-2 (ATL24)",
  "NASA OPERA DIST-ALERT": "NASA OPERA DIST-ALERT",
  "Cada cuadro es la altura típica que midió el láser GEDI en esa celda. Donde no hay color, no hubo mediciones válidas.": "Each square is the typical height the GEDI laser measured in that cell. Where there is no color, there were no valid measurements.",
- "Cada franja es una pasada del láser ICESat-2; entre franjas no hubo medición. No es una carta de navegación.": "Each stripe is one pass of the ICESat-2 laser; nothing was measured between stripes. Not a navigation chart."
+ "Cada franja es una pasada del láser ICESat-2; entre franjas no hubo medición. No es una carta de navegación.": "Each stripe is one pass of the ICESat-2 laser; nothing was measured between stripes. Not a navigation chart.",
+ "Tormenta": "Storm"
 }
