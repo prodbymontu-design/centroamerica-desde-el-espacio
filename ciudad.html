@@ -51,6 +51,11 @@ h1{font-size:1.35rem;letter-spacing:-.02em;margin:2px 0 0}h2{font-size:.78rem;le
 .sin-limite{width:12px;height:12px;border:2px dashed var(--colonia);border-radius:3px;transform:rotate(45deg);opacity:.8}
 @media (prefers-reduced-motion:reduce){.llama,.tarjeta{animation:none}.lateral{transition:none}}
 .oculto{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+
+/* Zoom del mapa con el estilo del panel (claro u oscuro), no el de fábrica de Leaflet */
+.leaflet-bar{border:0!important;border-radius:12px!important;overflow:hidden;box-shadow:0 0 0 1px var(--borde),0 10px 28px -12px rgba(0,0,0,.6)!important}
+.leaflet-bar a,.leaflet-bar a:hover{width:44px!important;height:44px!important;line-height:44px!important;display:grid;place-items:center;background:var(--panel)!important;color:var(--tinta)!important;font:600 20px/44px var(--familia)!important;border:0!important;border-bottom:1px solid var(--borde)!important;border-radius:0!important}
+.leaflet-bar a:last-child{border-bottom:0!important}
 </style>
 </head>
 <body>

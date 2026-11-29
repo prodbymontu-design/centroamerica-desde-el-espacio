@@ -6,7 +6,7 @@
   --sodio:#F2B045; --agua:#3B7DD8; --perdida:#C23B2A; --normal:#C9CED6;
   /* Mismos datos como texto sobre fondo claro: el ámbar puro no llega a 3:1 */
   --sodio-texto:#9A5F00; --agua-texto:#2A62B0;
-  --r-sm:4px; --r-md:10px;
+  --r-sm:10px; --r-md:12px;
   --sombra-1:0 1px 2px rgb(0 0 0 / .12); --sombra-2:0 6px 24px rgb(0 0 0 / .35);
   --familia:"Public Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
   --medida:64ch;
@@ -100,7 +100,7 @@ p{margin:0 0 1em}
   --glass-fill:rgba(255,255,255,.055);--glass-fill-strong:rgba(255,255,255,.085);
   --hl:rgba(255,255,255,.10);--hl-2:rgba(255,255,255,.18);--hl-3:rgba(255,255,255,.28);
   --glass-shadow:0 1px 0 rgba(255,255,255,.08) inset,0 -1px 0 rgba(255,255,255,.04) inset,0 18px 40px -20px rgba(0,0,0,.6);
-  --r-sm:6px;--r-md:10px;--r-lg:14px;--r-xl:20px;
+  --r-sm:10px;--r-md:12px;--r-lg:14px;--r-xl:20px;
   color-scheme:dark}
 body{-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;font-feature-settings:"ss01","cv11";letter-spacing:-.005em}
 :focus-visible,.placa :focus-visible{outline-color:#fff}
@@ -348,3 +348,10 @@ body:has(#visor) .visor::after{display:none}
 
 /* Barra inferior a 320 px: los 8 botones no caben a 44 px, así que la barra se desliza de lado */
 @media (max-width:359px){.visor .riel{overflow-x:auto;justify-content:flex-start;scrollbar-width:none}.visor .riel::-webkit-scrollbar{display:none}.visor .riel button{flex:0 0 44px;min-width:44px}}
+
+/* Zoom del mapa con el vidrio del sitio (no los botones de fábrica de Leaflet) */
+.leaflet-bar{border:0!important;border-radius:12px!important;overflow:hidden;box-shadow:inset 0 0 0 1px rgba(255,255,255,.16),0 10px 28px -12px rgba(0,0,0,.8)!important}
+.leaflet-bar a,.leaflet-bar a:hover{width:44px!important;height:44px!important;line-height:44px!important;display:grid;place-items:center;background:rgba(12,12,14,.86)!important;color:#F4F5F7!important;font:600 20px/44px Inter,system-ui,sans-serif!important;border:0!important;border-bottom:1px solid rgba(255,255,255,.12)!important;border-radius:0!important;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);transition:background .2s}
+.leaflet-bar a:last-child{border-bottom:0!important}
+.leaflet-bar a:hover{background:rgba(32,34,40,.94)!important}
+.leaflet-bar a.leaflet-disabled{color:rgba(244,245,247,.35)!important}
