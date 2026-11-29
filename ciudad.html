@@ -56,6 +56,10 @@ h1{font-size:1.35rem;letter-spacing:-.02em;margin:2px 0 0}h2{font-size:.78rem;le
 .leaflet-bar{border:0!important;border-radius:12px!important;overflow:hidden;box-shadow:0 0 0 1px var(--borde),0 10px 28px -12px rgba(0,0,0,.6)!important}
 .leaflet-bar a,.leaflet-bar a:hover{width:44px!important;height:44px!important;line-height:44px!important;display:grid;place-items:center;background:var(--panel)!important;color:var(--tinta)!important;font:600 20px/44px var(--familia)!important;border:0!important;border-bottom:1px solid var(--borde)!important;border-radius:0!important}
 .leaflet-bar a:last-child{border-bottom:0!important}
+
+/* Servicios: se ven de 22 px pero se tocan en 36 px (área de toque cómoda en celular, sin agrandar el dibujo) */
+.srv-toque{padding:7px;box-sizing:content-box;margin:-18px 0 0 -18px!important}
+h2{font-size:.8125rem}
 </style>
 </head>
 <body>
@@ -130,7 +134,7 @@ h1{font-size:1.35rem;letter-spacing:-.02em;margin:2px 0 0}h2{font-size:.78rem;le
         onEachFeature: (f, l) => f.properties.nombre && l.bindTooltip(`${f.properties.tipo === "puente" ? "Puente" : "Vía"}: ${esc(f.properties.nombre)}`) }); }
     if (id === "servicios") { const g = await una(base + "servicios.geojson"); datos.servicios = g;
       return L.geoJSON(g, { filter: (f) => SRV[f.properties.tipo], pointToLayer: (f, ll) => { const [letra, color, nombre] = SRV[f.properties.tipo];
-        return L.marker(ll, { icon: L.divIcon({ className: "glifo", iconSize: [22, 22], html: `<div class="srv" style="background:${color}" aria-hidden="true">${letra}</div>` }), alt: nombre })
+        return L.marker(ll, { icon: L.divIcon({ className: "glifo srv-toque", iconSize: [22, 22], html: `<div class="srv" style="background:${color}" aria-hidden="true">${letra}</div>` }), alt: nombre })
           .bindTooltip(`${esc(f.properties.nombre || "Sin nombre en OSM")} · ${nombre.toLowerCase()}`); } }); }
     if (id === "pendiente") { const m = await una(base + "pendiente.json"); datos.pendiente = m;
       return L.imageOverlay(base + "pendiente.png", m.limites, { opacity: .85, interactive: false }); }

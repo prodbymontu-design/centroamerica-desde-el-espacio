@@ -355,3 +355,10 @@ body:has(#visor) .visor::after{display:none}
 .leaflet-bar a:last-child{border-bottom:0!important}
 .leaflet-bar a:hover{background:rgba(32,34,40,.94)!important}
 .leaflet-bar a.leaflet-disabled{color:rgba(244,245,247,.35)!important}
+
+/* Celular: texto mínimo de 12 px y áreas de toque de al menos 36 px */
+@media (max-width:640px){
+  .kicker{font-size:12px!important}
+  .riel .toque{font-size:12px!important}
+  .aviso-mapa{min-height:36px;display:inline-flex!important;align-items:center}
+}
