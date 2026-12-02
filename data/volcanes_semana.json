@@ -1,27 +1,17 @@
 {
  "fuente": "Smithsonian Institution y USGS, Weekly Volcanic Activity Report (texto en inglés)",
- "copiado_utc": "2026-11-20T07:45:34Z",
- "publicado": "Thu, 19 Nov 2026 03:26:11 -0500",
+ "copiado_utc": "2026-12-02T03:33:39Z",
+ "publicado": "Wed, 25 Nov 2026 02:50:23 -0500",
  "reportes": [
   {
-   "id": 342090,
-   "nombre": "Fuego",
-   "pais": "Guatemala",
-   "periodo": "12 November-18 November 2026",
+   "id": 344040,
+   "nombre": "Telica",
+   "pais": "Nicaragua",
+   "periodo": "19 November-25 November 2026",
    "nueva": false,
-   "texto": "The Instituto Nacional de Sismología, Vulcanologia, Meteorologia e Hidrología (INSIVUMEH) reported that eruptive activity at Fuego continued during 11-18 November. Daily explosions recorded by the seismic network, at rates of 1-8 per hour, generated gas-and-ash plumes that rose as high as 1.2 km above the summit and mainly drifted as far as 40 km N, NE, and E; plumes drifted S and SW during 17-28 November. Weather clouds sometimes obscured visual observations. Shock waves and rumbling sounds from explosions were reported almost daily. Explosions also often ejected incandescent material, sometimes as high as 300 m above the summit, and onto the flanks, resulting in incandescent block avalanches that descended the Seca (W), Ceniza (SSW), El Jute (ESE), and Las Lajas (SE) drainages, sometimes reaching vegetated areas. Minor ashfall was reported in El Porvenir (11 km SW), La Candelaria, Alotenango (8 km ENE), Ciudad Vieja (14 km NE), Antigua Guatemala (18 km NE), and surrounding communities during 12-13 November. Source: Instituto Nacional de Sismologia, Vulcanologia, Meteorologia, e Hidrologia (INSIVUMEH)",
-   "lat": 14.4748,
-   "lon": -90.8806
-  },
-  {
-   "id": 342030,
-   "nombre": "Santa Maria",
-   "pais": "Guatemala",
-   "periodo": "12 November-18 November 2026",
-   "nueva": false,
-   "texto": "The Instituto Nacional de Sismología, Vulcanología, Meteorología e Hidrología (INSIVUMEH) reported ongoing eruptive activity at Santa Maria?s Santiaguito dome complex during 11-18 November, with continuing lava extrusion at Caliente dome. Incandescence at the summit was observed during dark hours. Effusion of blocky lava and collapses of material produced daily incandescent block avalanches that descended multiple flanks; during 12-13 November these collapses generated short pyroclastic flows that reached the base on the cone. Daily explosions, 1-3 per hour when reported, generated gas-and-ash plumes that rose as high as 1 km above the dome and drifted in multiple directions. Ashfall was reported in Santa María de Jesús (5 km SE), Zunil (10 km NE), and other nearby communities during 12-13 November. Source: Instituto Nacional de Sismologia, Vulcanologia, Meteorologia, e Hidrologia (INSIVUMEH)",
-   "lat": 14.757,
-   "lon": -91.552
+   "texto": "The Washington Volcanic Ash Advisory Center (VAAC) reported that ash plumes at Telica were identified in webcam and satellite images on 22 November rising to 1.2 km (4,000 ft) a.s.l. and drifting 120 km SW. Source: Washington Volcanic Ash Advisory Center (VAAC)",
+   "lat": 12.606,
+   "lon": -86.84
   }
  ]
 }
