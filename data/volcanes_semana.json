@@ -1,17 +1,6 @@
 {
  "fuente": "Smithsonian Institution y USGS, Weekly Volcanic Activity Report (texto en inglés)",
- "copiado_utc": "2026-12-02T03:33:39Z",
- "publicado": "Wed, 25 Nov 2026 02:50:23 -0500",
- "reportes": [
-  {
-   "id": 344040,
-   "nombre": "Telica",
-   "pais": "Nicaragua",
-   "periodo": "19 November-25 November 2026",
-   "nueva": false,
-   "texto": "The Washington Volcanic Ash Advisory Center (VAAC) reported that ash plumes at Telica were identified in webcam and satellite images on 22 November rising to 1.2 km (4,000 ft) a.s.l. and drifting 120 km SW. Source: Washington Volcanic Ash Advisory Center (VAAC)",
-   "lat": 12.606,
-   "lon": -86.84
-  }
- ]
+ "copiado_utc": "2026-12-03T08:15:51Z",
+ "publicado": "Wed, 02 Dec 2026 04:08:07 -0500",
+ "reportes": []
 }
