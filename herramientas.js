@@ -662,11 +662,17 @@ window.lugarES = (s) => {
   const capasActivas = () => Object.keys(REG).filter((id) => $("chk-" + id)?.checked);
   function escribirHash() {
     const c = map.getCenter();
-    const h = `#v=${c.lat.toFixed(4)},${c.lng.toFixed(4)},${+map.getZoom().toFixed(2)}&c=${capasActivas().join(",")}`;
+    const abierto = $("t-antes")?.getAttribute("aria-pressed") === "true" && $("t-antes-m");
+    const ab = abierto ? "&ab=" + [$("t-antes-m").value, $("t-antes-a")?.value || "", $("t-antes-d")?.value || "", Math.round(+($("t-antes-c")?.value ?? 50))].map(encodeURIComponent).join("~") : "";
+    const h = `#v=${c.lat.toFixed(4)},${c.lng.toFixed(4)},${+map.getZoom().toFixed(2)}&c=${capasActivas().join(",")}${ab}`;
     history.replaceState(null, "", h);
   }
+  // «Antes y después» compartido: se guarda aquí y se aplica cuando la herramienta ya está armada (más abajo).
+  let abPendiente = null;
+  let antesListo = false, abrirAntesSolo = null;
   function leerHash() {
     const q = new URLSearchParams(location.hash.slice(1));
+    if (q.get("ab")) { abPendiente = [q.get("ab"), (q.get("v") || "").split(",").map(Number)]; if (antesListo) restaurarAntes(); }
     const v = (q.get("v") || "").split(",").map(Number);
     // Sin animación: en una pestaña en segundo plano la animación se pausa y el mapa no se movería.
     if (v.length === 3 && v.every(Number.isFinite)) map.setView([v[0], v[1]], v[2], { animate: false });
@@ -785,10 +791,10 @@ window.lugarES = (s) => {
   const moverCortina = (t) => { const c = $("t-antes-c"); if (!c) return; c.value = Math.min(98, Math.max(2, t)); recortarAntes(); };
   barraAntes.addEventListener("pointerdown", (e) => { e.preventDefault(); arrastrandoAntes = true; barraAntes.setPointerCapture(e.pointerId); map.dragging.disable(); });
   barraAntes.addEventListener("pointermove", (e) => { if (!arrastrandoAntes) return; const r = map.getContainer().getBoundingClientRect(); moverCortina((e.clientX - r.left) / r.width * 100); });
-  const soltarCortina = () => { if (!arrastrandoAntes) return; arrastrandoAntes = false; map.dragging.enable(); };
+  const soltarCortina = () => { if (!arrastrandoAntes) return; arrastrandoAntes = false; map.dragging.enable(); escribirHash(); };
   barraAntes.addEventListener("pointerup", soltarCortina); barraAntes.addEventListener("pointercancel", soltarCortina);
   barraAntes.addEventListener("keydown", (e) => { const c = $("t-antes-c"); if (!c) return;
-    if (e.key === "ArrowLeft" || e.key === "ArrowRight") { e.preventDefault(); moverCortina(+c.value + (e.key === "ArrowLeft" ? -5 : 5)); } });
+    if (e.key === "ArrowLeft" || e.key === "ArrowRight") { e.preventDefault(); moverCortina(+c.value + (e.key === "ArrowLeft" ? -5 : 5)); escribirHash(); } });
   map.getContainer().appendChild(barraAntes);
   ["antes", "despues"].forEach((p, i) => { if (!map.getPane(p)) map.createPane(p).style.zIndex = 250 + i; });
   // Imágenes de datos (agua, calor, sequía, noche): se mezclan con el mapa base oscuro («screen»)
@@ -868,6 +874,33 @@ window.lugarES = (s) => {
     $("t-antes-m").addEventListener("change", () => modoAntes(true));
     modoAntes(false);
   };
+  {
+    const abrirAntes = $("t-antes").onclick;
+    abrirAntesSolo = abrirAntes;
+    $("t-antes").onclick = async () => { await abrirAntes(); escribirHash(); };
+  }
+  // «change» y no «input»: la cortina avisa al soltarla, no 60 veces por segundo (Safari limita replaceState).
+  panelAntes.addEventListener("change", escribirHash);
+  async function restaurarAntes() {
+    if (!abPendiente) return;
+    const [ab, v] = abPendiente; abPendiente = null;
+    const [m, a, d, c] = ab.split("~").map((x) => { try { return decodeURIComponent(x); } catch { return ""; } });
+    if ($("t-antes").getAttribute("aria-pressed") !== "true") await abrirAntesBase();
+    const sm = $("t-antes-m");
+    if (!sm || ![...sm.options].some((o) => o.value === m)) { escribirHash(); return; }
+    sm.value = m; modoAntes(false);
+    const poner = (id, val) => { const e = $(id); if (!e || !val) return;
+      const vale = e.tagName === "SELECT" ? [...e.options].some((o) => o.value === val) : /^\d{4}-\d{2}-\d{2}$/.test(val) && (!e.min || val >= e.min) && (!e.max || val <= e.max);
+      if (vale) e.value = val; };
+    poner("t-antes-a", a); poner("t-antes-d", d);
+    capasAntes();
+    if (c !== "" && Number.isFinite(+c)) { $("t-antes-c").value = Math.min(98, Math.max(2, +c)); recortarAntes(); }
+    if (v.length === 3 && v.every(Number.isFinite)) map.setView([v[0], v[1]], v[2], { animate: false });
+    escribirHash();
+  }
+  const abrirAntesBase = async () => { await abrirAntesSolo(); };
+  antesListo = true;
+  if (abPendiente) restaurarAntes();
   // Arma los selectores según lo que se compara (años, noches de Eta o fechas libres) y lleva el mapa a una
   // escala donde se lea la imagen.
   function modoAntes(mover) {
