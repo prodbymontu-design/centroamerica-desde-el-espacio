@@ -2,6 +2,14 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
+<script>/* Modo liviano (P5): con ahorro de datos o conexión 2G/3G, o si se elige en Herramientas.
+   Todas las piezas ya saben funcionar sin animación (prefers-reduced-motion): aquí se les dice que lo hagan. */
+(function(){var v=null;try{v=localStorage.getItem("cde-liviano");}catch(e){}
+var c=navigator.connection,auto=!!(c&&(c.saveData||/^(slow-2g|2g|3g)$/.test(c.effectiveType||"")));
+var on=v==="1"||(v!=="0"&&auto);window.CDE_LIVIANO={on:on,auto:on&&auto&&v===null};if(!on)return;
+document.documentElement.classList.add("liviano");
+var mm=window.matchMedia.bind(window);window.matchMedia=function(q){return /prefers-reduced-motion:\s*reduce/.test(q)?mm("all"):mm(q);};})();</script>
+<style>html.liviano *,html.liviano *::before,html.liviano *::after{animation-duration:1ms!important;animation-iteration-count:1!important;transition-duration:1ms!important}</style>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Centroamérica desde el espacio: plataforma de datos en vivo</title>
 <meta name="description" content="Riesgos, ambiente, infraestructura y cielo de Honduras y El Salvador con datos abiertos en vivo. No es un sistema oficial de alerta.">
@@ -347,7 +355,7 @@ const map=L.map("map",{zoomSnap:1,minZoom:5,maxZoom:17,worldCopyJump:true,render
 })();
 
 // Mosaicos de alta densidad solo en computadoras Retina: en celular cuadruplicaban las descargas del mapa base.
-const RETINA_BASE=devicePixelRatio>1&&innerWidth>=900;
+const RETINA_BASE=devicePixelRatio>1&&innerWidth>=900&&!window.CDE_LIVIANO?.on;
 const RM=matchMedia("(prefers-reduced-motion: reduce)").matches;
 map.attributionControl.setPrefix(false);
 map.createPane("labels"); map.getPane("labels").style.zIndex=450; map.getPane("labels").style.pointerEvents="none";
@@ -484,7 +492,7 @@ function controlRepaso(alPulsar){
 // un cuadro: se pregunta cuál es el último (cabecera layer-time-actual) y se comprueba cada uno antes de pedirlo.
 // Con «reducir movimiento» o ahorro de datos solo baja el último; los demás, si quien mira lo pide.
 // GOES llega hasta el nivel 7 (~1 km): se usa entero salvo con ahorro de datos (cada nivel cuadruplica los mosaicos).
-const ZOOM_GOES=navigator.connection?.saveData?6:7;
+const ZOOM_GOES=(navigator.connection?.saveData||window.CDE_LIVIANO?.on)?6:7;
 const BUCLE_CUADRO_MS=600, BUCLE_PAUSA_MS=1400, BUCLE_ESPERA_MS=12000, BUCLE_MIN_LISTOS=4;
 const isoMin=ms=>new Date(ms).toISOString().replace(".000Z","Z");
 const gibsURL=(capa,matriz,t)=>`${GIBS}${capa}/default/${t}/${matriz}/{z}/{y}/{x}.png`;

@@ -1233,5 +1233,10 @@
  "Cada cuadro es la altura típica que midió el láser GEDI en esa celda. Donde no hay color, no hubo mediciones válidas.": "Each square is the typical height the GEDI laser measured in that cell. Where there is no color, there were no valid measurements.",
  "Cada franja es una pasada del láser ICESat-2; entre franjas no hubo medición. No es una carta de navegación.": "Each stripe is one pass of the ICESat-2 laser; nothing was measured between stripes. Not a navigation chart.",
  "Tormenta": "Storm",
- "NDVI MODIS: compuesto de 8 días con fecha {0} (fecha de NASA GIBS).": "MODIS NDVI: 8-day composite dated {0} (NASA GIBS date)."
+ "NDVI MODIS: compuesto de 8 días con fecha {0} (fecha de NASA GIBS).": "MODIS NDVI: 8-day composite dated {0} (NASA GIBS date).",
+  "Modo liviano (conexión lenta)": "Light mode (slow connection)",
+  "Volviste a tu última vista. Se guarda solo en este celular.": "Back to your last view. It is saved only on this device.",
+  "Modo normal. Recargando…": "Normal mode. Reloading…",
+  "Modo liviano: sin animaciones y con menos imágenes. Recargando…": "Light mode: no animations and fewer images. Reloading…",
+  "Tu conexión es lenta o tienes el ahorro de datos activado: el mapa abrió en modo liviano, sin animaciones. Puedes quitarlo en Herramientas.": "Your connection is slow or data saver is on: the map opened in light mode, without animations. You can turn it off in Tools."
 }

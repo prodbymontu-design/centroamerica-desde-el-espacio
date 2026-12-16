@@ -487,7 +487,7 @@ window.lugarES = (s) => {
     ["Tierra", [["t-sismos", "Sismos fuertes desde 1900", 1], ["t-fallas", "Fallas y volcanes", 1]]],
     ["Emergencias", [["t-resumen", "Riesgos de hoy", 1], ["t-expuestos", "Personas con lluvia fuerte", 1], ["t-laderas", "Deslizamientos con lluvia de hoy", 1], ["t-cercana", "Ayuda más cercana", 1]]],
     ["Herramientas", [["t-proyector", "Modo proyector con QR", 1], ["t-aqui", "¿Qué hay aquí?", 1], ["t-medir", "Medir distancia y área", 1], ["t-preguntas", "Preguntas al mapa", 1],
-      ["t-instalar", "Instalar en el celular"], ["t-compartir", "Copiar enlace de esta vista"], ["t-bajar", "Descargar capas visibles"], ["t-imprimir", "Imprimir mapa"], ["t-offline", "Guardar para usar sin internet"]]],
+      ["t-instalar", "Instalar en el celular"], ["t-compartir", "Copiar enlace de esta vista"], ["t-bajar", "Descargar capas visibles"], ["t-imprimir", "Imprimir mapa"], ["t-offline", "Guardar para usar sin internet"], ["t-liviano", "Modo liviano (conexión lenta)", 1]]],
   ];
   // Cada grupo se muestra solo en el cajón, cuando se toca su ícono del riel.
   barra.innerHTML = GRUPOS.map(([titulo, botones], g) => `<div class="grupo" data-g="${g}" hidden role="group" aria-label="${titulo}"><div class="grupo-btns">
@@ -666,6 +666,7 @@ window.lugarES = (s) => {
     const ab = abierto ? "&ab=" + [$("t-antes-m").value, $("t-antes-a")?.value || "", $("t-antes-d")?.value || "", Math.round(+($("t-antes-c")?.value ?? 50))].map(encodeURIComponent).join("~") : "";
     const h = `#v=${c.lat.toFixed(4)},${c.lng.toFixed(4)},${+map.getZoom().toFixed(2)}&c=${capasActivas().join(",")}${ab}`;
     history.replaceState(null, "", h);
+    try { localStorage.setItem("cde-ultima-vista", h.replace(/&ab=[^&]*/, "")); } catch {}
   }
   // «Antes y después» compartido: se guarda aquí y se aplica cuando la herramienta ya está armada (más abajo).
   let abPendiente = null;
@@ -683,7 +684,14 @@ window.lugarES = (s) => {
       if (chk && chk.checked !== quiero.has(id)) { chk.checked = quiero.has(id); chk.dispatchEvent(new Event("change", { bubbles: true })); }
     }
   }
+  // Sin enlace compartido: vuelve al último encuadre y capas de este navegador (se guarda solo aquí, nunca se envía).
+  let volvio = false;
+  if (!/(^|[#&])v=/.test(location.hash)) {
+    try { const u = localStorage.getItem("cde-ultima-vista");
+      if (u && /^#v=[-\d.]+,[-\d.]+,[\d.]+&c=[\w,-]*$/.test(u)) { history.replaceState(null, "", u); volvio = true; } } catch {}
+  }
   leerHash();
+  if (volvio) avisar("Volviste a tu última vista. Se guarda solo en este celular.");
   // Pegar otro enlace en la misma pestaña solo cambia lo que va después de "#": no recarga la página.
   addEventListener("hashchange", leerHash);
   map.on("moveend", escribirHash);
@@ -694,6 +702,18 @@ window.lugarES = (s) => {
     try { await navigator.clipboard.writeText(location.href); avisar("Enlace copiado: abre este mismo encuadre con las mismas capas."); }
     catch { avisar(`No se pudo copiar solo. Copia esta dirección: ${location.href}`); }
   };
+
+  // ================= Modo liviano (conexión lenta) =================
+  {
+    const liv = window.CDE_LIVIANO || { on: false };
+    $("t-liviano").setAttribute("aria-pressed", String(!!liv.on));
+    $("t-liviano").onclick = () => {
+      try { localStorage.setItem("cde-liviano", liv.on ? "0" : "1"); } catch {}
+      avisar(liv.on ? "Modo normal. Recargando…" : "Modo liviano: sin animaciones y con menos imágenes. Recargando…");
+      setTimeout(() => location.reload(), 700);
+    };
+    if (liv.auto && !volvio) avisar("Tu conexión es lenta o tienes el ahorro de datos activado: el mapa abrió en modo liviano, sin animaciones. Puedes quitarlo en Herramientas.");
+  }
 
   // ================= ¿Qué hay aquí? =================
   // Carga una sola vez municipios, lluvia y las copias de OSM; todo sale de archivos del sitio.
@@ -890,7 +910,7 @@ window.lugarES = (s) => {
     if (!sm || ![...sm.options].some((o) => o.value === m)) { escribirHash(); return; }
     sm.value = m; modoAntes(false);
     const poner = (id, val) => { const e = $(id); if (!e || !val) return;
-      const vale = e.tagName === "SELECT" ? [...e.options].some((o) => o.value === val) : /^\d{4}-\d{2}-\d{2}$/.test(val) && (!e.min || val >= e.min) && (!e.max || val <= e.max);
+      const vale = e.matches("select") ? [...e.options].some((o) => o.value === val) : /^\d{4}-\d{2}-\d{2}$/.test(val) && (!e.min || val >= e.min) && (!e.max || val <= e.max);
       if (vale) e.value = val; };
     poner("t-antes-a", a); poner("t-antes-d", d);
     capasAntes();
