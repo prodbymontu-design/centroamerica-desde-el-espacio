@@ -493,6 +493,31 @@ function controlRepaso(alPulsar){
 // Con «reducir movimiento» o ahorro de datos solo baja el último; los demás, si quien mira lo pide.
 // GOES llega hasta el nivel 7 (~1 km): se usa entero salvo con ahorro de datos (cada nivel cuadruplica los mosaicos).
 const ZOOM_GOES=(navigator.connection?.saveData||window.CDE_LIVIANO?.on)?6:7;
+// Lluvia acumulada medida por satélite (24 h y 7 días): NOAA CPC CMORPH2, sin cuenta ni clave.
+// data/lluvia_acumulada.json lo arma actualizar_lluvia_satelite.py cada hora (GitHub Actions).
+const LLUVIA_ACU_MAX_H=6;   // si el último dato tiene más de 6 h, se avisa
+let lluviaAcu=null;
+async function lluviaAcumulada(id,clave){
+  lluviaAcu=lluviaAcu||await fetchJSON("data/lluvia_acumulada.json");
+  const d=lluviaAcu, v=d[clave], la=d.rejilla.lat, lo=d.rejilla.lon, pts=[], dia=clave==="h24";
+  v.mm.forEach((fila,i)=>fila.forEach((mm,j)=>{ if(mm!=null&&mm>=1) pts.push([la[i],lo[j],mm]); }));   // menos de 1 mm: sin color
+  const tope=dia?100:300, desde=new Date(v.desde_utc), hasta=new Date(v.hasta_utc), edadH=(Date.now()-hasta)/36e5;
+  const capa=L.superficie(pts,{modo:"valor",radioM:17000,radioMin:6,radioMax:220,rango:[0,tope],opacidad:.85,
+    paleta:["#9fd8ff","#3a9be0","#2456c7","#7b3fd1","#e0399a"],
+    texto:mm=>dia?`${mm.toLocaleString("es-HN")} mm en 24 horas (celda de ~27 km)`:`${mm.toLocaleString("es-HN")} mm en 7 días (celda de ~27 km)`,
+    leyenda:{titulo:dia?"Lluvia en 24 horas":"Lluvia en 7 días",marcas:dia?["1 mm","25","50","75","100 mm o más"]:["1 mm","75","150","225","300 mm o más"],
+      nota:"Sin color: menos de 1 mm o sin medición. Celdas de ~27 km: un aguacero de barrio puede no verse.",fuente:`NOAA CMORPH2, dato hasta ${fmtDate(hasta)}`}});
+  const viejo=edadH>LLUVIA_ACU_MAX_H, incompleto=!v.completo;
+  setStatus(id,viejo||incompleto?"warn":"ok",`Del ${fmtDate(desde)} al ${fmtDate(hasta)} (fecha del dato de NOAA). Máximo en la región: ${(v.max_mm??0).toLocaleString("es-HN")} mm.${incompleto?" Faltan archivos de NOAA en este periodo: la suma puede quedarse corta.":""}${viejo?" El último dato tiene más de 6 h.":""}`);
+  const k=dia?2:3, top=Object.values(d.municipios||{}).filter(m=>m[k]!=null&&m[k]>=1).sort((a,b)=>b[k]-a[k]).slice(0,10);
+  listCard(id,dia?"Municipios con más lluvia (24 h)":"Municipios con más lluvia (7 días)",
+    `Fuente: NOAA CMORPH2, estimación por satélite. Promedio de las celdas de ~27 km que tocan cada municipio. Toca uno para verlo.`,
+    top.length?`<ul class="list">${top.map(m=>`<li><button data-lat="${m[5]}" data-lon="${m[6]}"><span>${esc(m[0])}</span><span class="v">${m[k].toLocaleString("es-HN")} mm</span><small>${esc(m[1]||"")}</small></button></li>`).join("")}</ul>`
+      :`<div class="empty">Ningún municipio pasó de 1 mm en este periodo según el satélite.</div>`);
+  capa.on("remove",()=>dropCard(id));
+  return capa;
+}
+
 const BUCLE_CUADRO_MS=600, BUCLE_PAUSA_MS=1400, BUCLE_ESPERA_MS=12000, BUCLE_MIN_LISTOS=4;
 const isoMin=ms=>new Date(ms).toISOString().replace(".000Z","Z");
 const gibsURL=(capa,matriz,t)=>`${GIBS}${capa}/default/${t}/${matriz}/{z}/{y}/{x}.png`;
@@ -937,6 +962,16 @@ const LAYERS=[
   make:id=>bucleGIBS(id,{capa:"IMERG_Precipitation_Rate_30min",matriz:"GoogleMapsCompatible_Level6",cuadros:12,pasoMin:30,huecoMin:30,zoomMax:6,opacidad:.8,panel:"lluviasat",
     atrib:"Lluvia: NASA GPM IMERG vía "+GIBS_ATTR,quien:"Lluvia medida (IMERG)",retraso:"NASA la publica con unas 5–6 h de retraso: es lo que ya llovió, no lo que viene.",
     pausar:"Pausar la lluvia",animarTxt:"Animar las últimas 6 horas"})},
+ {id:"rain24",group:"Riesgos",name:"Lluvia acumulada: últimas 24 horas",kind:"Medido",
+  src:'NOAA CPC <a href="https://ftp.cpc.ncep.noaa.gov/precip/CMORPH2/CMORPH2NRT/">CMORPH2</a> (tiempo casi real)',lic:"Dominio público (Gobierno de EE. UU.)",
+  lim:"Lluvia estimada con microondas de más de 10 satélites y el infrarrojo de 5 geoestacionarios, en celdas de ~27 km, con 1 a 2 h de retraso. Suaviza los aguaceros locales y suele quedarse corta en montaña. No reemplaza los pluviómetros.",
+  note:"Cuánta lluvia cayó en las últimas 24 horas.",
+  make:id=>lluviaAcumulada(id,"h24")},
+ {id:"rain7d",group:"Riesgos",name:"Lluvia acumulada: últimos 7 días",kind:"Medido",
+  src:'NOAA CPC <a href="https://ftp.cpc.ncep.noaa.gov/precip/CMORPH2/CMORPH2NRT/">CMORPH2</a> (tiempo casi real)',lic:"Dominio público (Gobierno de EE. UU.)",
+  lim:"Suma de 336 mediciones de media hora, en celdas de ~27 km. Suaviza los aguaceros locales y suele quedarse corta en montaña. No reemplaza los pluviómetros.",
+  note:"Cuánta lluvia cayó en la última semana: varios días de lluvia empapan el suelo.",
+  make:id=>lluviaAcumulada(id,"d7")},
  {id:"floods",group:"Riesgos",name:"Inundaciones vistas por satélite",kind:"Medido",
   src:'NASA LANCE MODIS NRT Global Flood Product (combinado de 3 días) vía <a href="https://earthdata.nasa.gov/gibs">GIBS</a>',lic:"Datos abiertos de NASA",lim:"Agua fuera de su cauce normal detectada por MODIS (Terra y Aqua) en los últimos 3 días, celda ~250 m. Las nubes la tapan (no se ve agua bajo una tormenta) y las sombras de nubes o montañas pueden dar falsos positivos. No ve agua bajo los árboles ni entre casas.",
   note:"Agua donde normalmente no hay, vista desde el espacio en los últimos 3 días.",

@@ -8,3 +8,4 @@ dist/
 .cache_icesat/
 .cache_dist/
 .cache_ciudades/
+.cache_cmorph2/

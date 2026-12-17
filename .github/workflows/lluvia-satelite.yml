@@ -1,0 +1,44 @@
+# Lluvia acumulada medida por satélite (24 h y 7 días) con NOAA CPC CMORPH2: dominio público, sin cuenta ni clave.
+# Cada hora a los :29 (NOAA publica cada media hora con ~1 h de retraso). Las medias horas ya recortadas
+# se guardan en la caché de Actions: una corrida normal baja solo las últimas 13 h (~26 archivos de 0,6 MB).
+name: Lluvia acumulada (satélite)
+on:
+  schedule:
+    - cron: "29 * * * *"
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: actualizar-datos  # la misma que "Actualizar datos": nunca dos pushes a la vez
+  cancel-in-progress: false
+jobs:
+  lluvia:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50   # la primera vez (sin caché) baja 7 días: ~340 archivos; NOAA a veces va lento
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Memoria de medias horas
+        uses: actions/cache@v4
+        with:
+          path: .cache_cmorph2
+          key: cmorph2-${{ github.run_id }}
+          restore-keys: cmorph2-
+      - name: Lluvia de las últimas 24 horas y 7 días
+        run: |
+          pip install --quiet numpy h5py
+          python actualizar_lluvia_satelite.py
+      - name: Guardar cambios
+        run: |
+          git add data/lluvia_acumulada.json
+          if git diff --cached --quiet; then
+            echo "Sin cambios."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "datos: lluvia acumulada por satélite ($(date -u +%Y-%m-%dT%H:%MZ))"
+          git pull --rebase --quiet
+          git push
