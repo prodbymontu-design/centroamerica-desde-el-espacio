@@ -485,7 +485,7 @@ window.lugarES = (s) => {
     ["Bosque y clima", [["t-bosque", "Pérdida de bosque", 1], ["t-altura", "Altura del bosque", 1], ["t-seco", "Corredor Seco", 1], ["t-calor", "Islas de calor", 1]]],
     ["Luz y cambios", [["t-noche", "La noche año por año", 1], ["t-apagon", "Apagones tras un desastre", 1], ["t-antes", "Antes y después", 1]]],
     ["Tierra", [["t-sismos", "Sismos fuertes desde 1900", 1], ["t-fallas", "Fallas y volcanes", 1]]],
-    ["Emergencias", [["t-resumen", "Riesgos de hoy", 1], ["t-expuestos", "Personas con lluvia fuerte", 1], ["t-laderas", "Deslizamientos con lluvia de hoy", 1], ["t-cercana", "Ayuda más cercana", 1]]],
+    ["Emergencias", [["t-resumen", "Riesgos de hoy", 1], ["t-expuestos", "Personas con lluvia fuerte", 1], ["t-laderas", "Deslizamientos con lluvia de hoy", 1], ["t-cercana", "Ayuda más cercana", 1], ["t-salud", "Salud: virus y dengue"]]],
     ["Herramientas", [["t-proyector", "Modo proyector con QR", 1], ["t-aqui", "¿Qué hay aquí?", 1], ["t-medir", "Medir distancia y área", 1], ["t-preguntas", "Preguntas al mapa", 1],
       ["t-instalar", "Instalar en el celular"], ["t-compartir", "Copiar enlace de esta vista"], ["t-bajar", "Descargar capas visibles"], ["t-imprimir", "Imprimir mapa"], ["t-offline", "Guardar para usar sin internet"], ["t-liviano", "Modo liviano (conexión lenta)", 1]]],
   ];
@@ -712,6 +712,9 @@ window.lugarES = (s) => {
     const av = $("aviso"); if (!av) return;
     e.preventDefault(); av.scrollIntoView({ behavior: reducido ? "auto" : "smooth", block: "center" }); av.focus({ preventScroll: true });
   }));
+
+  // Salud vive en su propia página (salud.html): virus respiratorios de la OMS, dengue de la OPS y lluvia por departamento.
+  $("t-salud").onclick = () => { location.href = "salud"; };
 
   // ================= Modo liviano (conexión lenta) =================
   {

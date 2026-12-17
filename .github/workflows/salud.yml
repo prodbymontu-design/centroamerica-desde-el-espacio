@@ -1,0 +1,32 @@
+# Virus respiratorios de Honduras y El Salvador (OMS FluNet, API pública sin clave). FluNet se actualiza por semana:
+# una vez al día alcanza. Hora sin otras tareas para que GitHub no la salte.
+name: Salud (FluNet)
+on:
+  schedule:
+    - cron: "37 14 * * *"
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: actualizar-datos
+  cancel-in-progress: false
+jobs:
+  salud:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - name: Virus respiratorios (FluNet)
+        run: python3 actualizar_salud.py
+      - name: Guardar cambios
+        run: |
+          git add data/salud_respiratorias.json
+          if git diff --cached --quiet; then
+            echo "Sin cambios."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "datos: virus respiratorios FluNet ($(date -u +%Y-%m-%dT%H:%MZ))"
+          git pull --rebase --quiet
+          git push

@@ -10,7 +10,7 @@ import { extraerJS, extraerPagina, traducirJS, traducirPagina } from "./i18n/tex
 
 const SALIDA = "dist";
 const SITIO = "https://centroamerica-desde-el-espacio.prodbymontu.workers.dev/";
-const PAGINAS = ["index.html", "en.html", "honduras.html", "el_salvador.html", "plataforma.html", "ciudad.html", "tv.html", "municipios.html", "cielo.html", "404.html"];
+const PAGINAS = ["index.html", "en.html", "honduras.html", "el_salvador.html", "plataforma.html", "ciudad.html", "tv.html", "municipios.html", "cielo.html", "salud.html", "404.html"];
 // Hojas de estilo y scripts compartidos por varias páginas (se publican comprimidos).
 const RECURSOS = ["atlas.css", "herramientas.js", "vivo.js", "muestras.js", "sw.js"];
 // Imágenes propias del sitio (ya optimizadas): se copian tal cual.
