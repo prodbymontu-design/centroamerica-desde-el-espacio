@@ -1265,5 +1265,19 @@
   "Ningún municipio pasó de 1 mm en este periodo según el satélite.": "No municipality got more than 1 mm in this period according to the satellite.",
   "1 mm": "1 mm",
   "<div class=\"empty\">Ningún municipio pasó de 1 mm en este periodo según el satélite.</div>": "<div class=\"empty\">No municipality got more than 1 mm in this period according to the satellite.</div>",
-  "NOAA CPC <a href=\"https://ftp.cpc.ncep.noaa.gov/precip/CMORPH2/CMORPH2NRT/\">CMORPH2</a> (tiempo casi real)": "NOAA CPC <a href=\"https://ftp.cpc.ncep.noaa.gov/precip/CMORPH2/CMORPH2NRT/\">CMORPH2</a> (near real time)"
+  "NOAA CPC <a href=\"https://ftp.cpc.ncep.noaa.gov/precip/CMORPH2/CMORPH2NRT/\">CMORPH2</a> (tiempo casi real)": "NOAA CPC <a href=\"https://ftp.cpc.ncep.noaa.gov/precip/CMORPH2/CMORPH2NRT/\">CMORPH2</a> (near real time)",
+  "VIIRS NOAA-20 NDVI 8 días vía <a href=\"https://earthdata.nasa.gov/gibs\">GIBS</a>": "VIIRS NOAA-20 8-day NDVI via <a href=\"https://earthdata.nasa.gov/gibs\">GIBS</a>",
+  "Compuesto de 8 días a ~500 m; nubes pueden dejar huecos.": "8-day composite at ~500 m; clouds can leave gaps.",
+  "NDVI VIIRS, último compuesto disponible.": "VIIRS NDVI, latest available composite.",
+  "Temperatura de la superficie (techos, calles, campo) hacia la 1:30 p. m., ~1 km. No es la temperatura del aire que se siente; las nubes dejan huecos.": "Surface temperature (roofs, streets, fields) around 1:30 p.m., ~1 km. Not the air temperature you feel; clouds leave gaps.",
+  "Temperatura de la superficie hacia la 1:30 a. m., ~1 km. Las ciudades que no se enfrían de noche son islas de calor.": "Surface temperature around 1:30 a.m., ~1 km. Cities that do not cool at night are heat islands.",
+  "Temperatura del tope de las nubes en la pasada de la tarde (hacia la 1:30 p. m.), ~5 km. Muy fría = nube muy alta, típica de tormentas fuertes. Es una foto de un momento.": "Cloud-top temperature on the afternoon pass (around 1:30 p.m.), ~5 km. Very cold = very tall cloud, typical of strong storms. It is a snapshot of one moment.",
+  "NDVI VIIRS: compuesto de 8 días con fecha {0} (fecha de NASA GIBS).": "VIIRS NDVI: 8-day composite dated {0} (NASA GIBS date).",
+  "VIIRS en NOAA-20": "VIIRS en NOAA-20",
+  "MODIS Aqua": "MODIS Aqua",
+  "VIIRS_NOAA20_NDVI_8Day": "VIIRS_NOAA20_NDVI_8Day",
+  "GoogleMapsCompatible_Level8": "GoogleMapsCompatible_Level8",
+  "VIIRS_NOAA20_Land_Surface_Temp_Day": "VIIRS_NOAA20_Land_Surface_Temp_Day",
+  "VIIRS_NOAA20_Land_Surface_Temp_Night": "VIIRS_NOAA20_Land_Surface_Temp_Night",
+  "MODIS_Aqua_Cloud_Top_Temp_Day": "MODIS_Aqua_Cloud_Top_Temp_Day"
 }

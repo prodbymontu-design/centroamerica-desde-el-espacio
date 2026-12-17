@@ -411,7 +411,8 @@ async function gibsCatalogo(id,c){
   const capa=f=>L.tileLayer(`${GIBS}${c.capa}/default/${f}/${c.matriz}/{z}/{y}/{x}.png`,{maxNativeZoom:c.z,maxZoom:17,opacity:c.op??.75,pane:"raster",attribution:`${c.atrib} vía ${GIBS_ATTR}`});
   if(!c.relleno) return watchTiles(id,capa(t),c.ok+cuando);
   // Diarias con huecos (nubes, franjas sin pasada): se apilan los días anteriores debajo, el más reciente arriba.
-  const g=L.layerGroup(), dias=Array.from({length:CATALOGO_DIAS_RELLENO},(_,k)=>isoDay(new Date(Date.now()-(CATALOGO_DIAS_RELLENO-k)*864e5)));
+  const base=fecha!=="default"?Date.parse(fecha.slice(0,10)+"T12:00:00Z")+864e5:Date.now();   // «ultima» puede tener días de atraso (NO₂)
+  const g=L.layerGroup(), dias=Array.from({length:CATALOGO_DIAS_RELLENO},(_,k)=>isoDay(new Date(base-(CATALOGO_DIAS_RELLENO-k)*864e5)));
   dias.slice(0,-1).forEach(f=>capa(f).addTo(g));
   watchTiles(id,capa(dias.at(-1)),`${c.ok}${cuando} Donde ese día hubo nubes o no pasó el satélite, se ven los ${CATALOGO_DIAS_RELLENO-1} días anteriores.`).addTo(g);
   return g;
@@ -1086,12 +1087,12 @@ const LAYERS=[
       `SO₂ medido el ${dia}. Si no ves color sobre los volcanes, no se detectó gas ese día (o hubo nubes).`);
   }},
  {id:"ndvi",group:"Ambiente",name:"Vegetación (qué tan verde)",kind:"Medido",
-  src:'MODIS Terra NDVI 8 días vía <a href="https://earthdata.nasa.gov/gibs">GIBS</a>',lic:"Datos abiertos de NASA",lim:"Compuesto de 8 días a ~250 m; nubes pueden dejar huecos.",
+  src:'VIIRS NOAA-20 NDVI 8 días vía <a href="https://earthdata.nasa.gov/gibs">GIBS</a>',lic:"Datos abiertos de NASA",lim:"Compuesto de 8 días a ~500 m; nubes pueden dejar huecos.",
   note:"Verde intenso = vegetación densa.",
   async make(id){   // la fecha real del compuesto se pide a GIBS, igual que en la capa de SO₂
-     const ult=await gibsHay("MODIS_Terra_NDVI_8Day","GoogleMapsCompatible_Level9","default");
+     const ult=await gibsHay("VIIRS_NOAA20_NDVI_8Day","GoogleMapsCompatible_Level8","default");   // MODIS Terra dejó de publicar en dic. 2026
      const dia=ult?new Date(ult).toLocaleDateString("es-HN",{day:"numeric",month:"long",year:"numeric",timeZone:"UTC"}):null;
-     return gibs(id,"MODIS_Terra_NDVI_8Day","GoogleMapsCompatible_Level9",9,.75,dia?`NDVI MODIS: compuesto de 8 días con fecha ${dia} (fecha de NASA GIBS).`:"NDVI MODIS, último compuesto disponible.");
+     return gibs(id,"VIIRS_NOAA20_NDVI_8Day","GoogleMapsCompatible_Level8",8,.75,dia?`NDVI VIIRS: compuesto de 8 días con fecha ${dia} (fecha de NASA GIBS).`:"NDVI VIIRS, último compuesto disponible.");
    }},
  // ---------- Infraestructura
  // CARTO pasó a exigir clave en 2026 (sin ella, los mosaicos traen la marca "API KEY REQUIRED"); Esri Dark Gray no la pide.
@@ -1221,11 +1222,11 @@ const LEG=n=>({img:`https://gibs.earthdata.nasa.gov/legends/${n}_H.svg`});
 const NASA="Datos abiertos de NASA", SEDAC="Datos abiertos de NASA SEDAC (citar CIESIN, Columbia University)";
 const CATALOGO=[
  ["chl","Mar","Clorofila del mar (algas y marea roja)","Medido","VIIRS_NOAA20_Chlorophyll_a","GoogleMapsCompatible_Level7",7,"ayer","NOAA-20 VIIRS (NASA Ocean Color)",NASA,"Una pasada al día a ~750 m; las nubes dejan huecos. Mucha clorofila puede ser floración de algas (a veces marea roja) o agua turbia de ríos: no confirma toxinas. La vigilancia de marea roja es del SENASA (Honduras) y el MARN (El Salvador).","Agua verde de algas: Golfo de Fonseca, desembocaduras y costa norte.","VIIRS_Chlorophyll"],
- ["lstday","Aire y calor","Calor del suelo de día","Medido","MODIS_Terra_Land_Surface_Temp_Day","GoogleMapsCompatible_Level7",7,"ayer","MODIS Terra",NASA,"Temperatura de la superficie (techos, calles, campo) hacia las 10:30 a. m., ~1 km. No es la temperatura del aire que se siente; las nubes dejan huecos.","Qué tan caliente está el suelo de día: ciudades y campo seco arden más.","MODIS_Land_Surface_Temp"],
- ["lstnight","Aire y calor","Calor del suelo de noche","Medido","MODIS_Terra_Land_Surface_Temp_Night","GoogleMapsCompatible_Level7",7,"ayer","MODIS Terra",NASA,"Temperatura de la superficie hacia las 10:30 p. m., ~1 km. Las ciudades que no se enfrían de noche son islas de calor.","Dónde el suelo no se enfría de noche.","MODIS_Land_Surface_Temp"],
+ ["lstday","Aire y calor","Calor del suelo de día","Medido","VIIRS_NOAA20_Land_Surface_Temp_Day","GoogleMapsCompatible_Level7",7,"ayer","VIIRS en NOAA-20",NASA,"Temperatura de la superficie (techos, calles, campo) hacia la 1:30 p. m., ~1 km. No es la temperatura del aire que se siente; las nubes dejan huecos.","Qué tan caliente está el suelo de día: ciudades y campo seco arden más.","MODIS_Land_Surface_Temp"],
+ ["lstnight","Aire y calor","Calor del suelo de noche","Medido","VIIRS_NOAA20_Land_Surface_Temp_Night","GoogleMapsCompatible_Level7",7,"ayer","VIIRS en NOAA-20",NASA,"Temperatura de la superficie hacia la 1:30 a. m., ~1 km. Las ciudades que no se enfrían de noche son islas de calor.","Dónde el suelo no se enfría de noche.","MODIS_Land_Surface_Temp"],
  ["aod","Aire y calor","Humo y polvo en el aire (espesor)","Medido","VIIRS_NOAA20_AOD_Deep_Blue_Land_Ocean","GoogleMapsCompatible_Level6",6,"ayer","NOAA-20 VIIRS Deep Blue",NASA,"Cuánta luz tapan las partículas en toda la columna de aire, ~6 km, una pasada al día. No es lo que se respira a nivel del suelo; para eso, «Calidad del aire».","Humo de quemas y polvo del Sahara vistos desde arriba.","MODIS_VIIRS_AOD"],
  ["no2","Aire y calor","Contaminación de tráfico e industria (NO₂)","Medido","TROPOMI_L2_Nitrogen_Dioxide_Tropospheric_Column","GoogleMapsCompatible_Level6",6,"ultima","TROPOMI en Sentinel-5P (ESA/Copernicus)","Datos abiertos de Copernicus vía NASA","Dióxido de nitrógeno en la columna de aire, una pasada al día a ~5 km; las nubes dejan huecos. Señala ciudades, carreteras y quemas; no es la concentración que se respira en la calle.","Gas de motores, industria y quemas sobre las ciudades.","OMI_Nitrogen_Dioxide_Tropo_Column"],
- ["cloudtop","Aire y calor","Tormentas altas (temperatura de nubes)","Medido","MODIS_Terra_Cloud_Top_Temp_Day","GoogleMapsCompatible_Level6",6,"ayer","MODIS Terra",NASA,"Temperatura del tope de las nubes en la pasada de la mañana, ~5 km. Muy fría = nube muy alta, típica de tormentas fuertes. Es una foto de un momento.","Nubes muy altas y frías: donde había tormentas fuertes.","MODIS_Cloud_Top_Temp"],
+ ["cloudtop","Aire y calor","Tormentas altas (temperatura de nubes)","Medido","MODIS_Aqua_Cloud_Top_Temp_Day","GoogleMapsCompatible_Level6",6,"ayer","MODIS Aqua",NASA,"Temperatura del tope de las nubes en la pasada de la tarde (hacia la 1:30 p. m.), ~5 km. Muy fría = nube muy alta, típica de tormentas fuertes. Es una foto de un momento.","Nubes muy altas y frías: donde había tormentas fuertes.","MODIS_Cloud_Top_Temp"],
  ["rh","Aire y calor","Humedad del aire (satélite)","Medido","AIRS_L3_Surface_Relative_Humidity_Daily_Day","GoogleMapsCompatible_Level6",6,"ultima","AIRS en Aqua",NASA,"Humedad relativa cerca del suelo, celdas de ~100 km, con una semana de retraso. Grueso: sirve para ver la región, no un pueblo.","Qué tan húmedo estuvo el aire en la región.","AIRS_Surface_Relative_Humidity_Daily_Day"],
  ["hzcyclone","Amenaza histórica","Ciclones: frecuencia (1980–2000)","Histórico","NDH_Cyclone_Hazard_Frequency_Distribution_1980-2000","GoogleMapsCompatible_Level7",7,null,"SEDAC Natural Disaster Hotspots",SEDAC,"Cuántas veces pasaron ciclones tropicales por cada celda entre 1980 y 2000. No incluye Mitch tardío ni Eta e Iota (2020).","Dónde pasaron más ciclones entre 1980 y 2000.","NDH_Cyclone_Hazard_Frequency_Distribution_1980-2000"],
  ["hzflood","Amenaza histórica","Inundaciones: frecuencia (1985–2003)","Histórico","NDH_Flood_Hazard_Frequency_Distribution_1985-2003","GoogleMapsCompatible_Level7",7,null,"SEDAC Natural Disaster Hotspots",SEDAC,"Inundaciones grandes registradas por el Dartmouth Flood Observatory entre 1985 y 2003, celda ~5 km. Las pequeñas y locales no aparecen.","Dónde se repitieron las inundaciones grandes.","NDH_Flood_Hazard_Frequency_Distribution_1985-2003"],
