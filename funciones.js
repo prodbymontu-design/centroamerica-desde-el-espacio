@@ -318,6 +318,7 @@
   background:linear-gradient(180deg,rgba(255,255,255,.12),rgba(255,255,255,.04)),rgba(12,12,14,.82);box-shadow:inset 0 1px 0 rgba(255,255,255,.35),inset 0 0 0 1px rgba(255,255,255,.18);transition:transform .25s cubic-bezier(.3,1.5,.5,1)}
 .fn-lupa:hover{transform:scale(1.06)}.fn-lupa:active{transform:scale(.94)}
 .search.fn-con-lupa{display:flex!important;align-items:flex-start;gap:8px}
+.search.fn-con-lupa>.lupa{display:none!important}
 .search.fn-con-lupa form{transition:max-width .5s cubic-bezier(.2,.8,.2,1),opacity .35s ease;max-width:440px;opacity:1;overflow:hidden}
 .search.fn-plegado form{max-width:0!important;opacity:0;pointer-events:none}
 .search.fn-plegado .search-msg:empty{display:none}
@@ -338,8 +339,11 @@
       const lupa = el("button", { type: "button", class: "fn-lupa", "aria-label": T("Buscar un lugar", "Search a place"), "aria-expanded": "false" });
       lupa.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></svg>';
       caja.classList.add("fn-con-lupa", "fn-plegado"); caja.insertBefore(lupa, caja.firstChild);
-      const abrir = (si) => { caja.classList.toggle("fn-plegado", !si); lupa.setAttribute("aria-expanded", String(si)); if (si) setTimeout(() => q.focus({ preventScroll: true }), 120); };
-      lupa.addEventListener("click", () => abrir(caja.classList.contains("fn-plegado")));
+      // herramientas.js también pliega el buscador en el celular (clase «plegado», con su propia lupa): esta lupa
+      // manda sobre las dos clases y la otra se oculta; antes había dos lupas y ninguna abría el buscador.
+      const plegado = () => caja.classList.contains("fn-plegado") || caja.classList.contains("plegado");
+      const abrir = (si) => { caja.classList.toggle("fn-plegado", !si); caja.classList.toggle("plegado", !si); lupa.setAttribute("aria-expanded", String(si)); if (si) setTimeout(() => q.focus({ preventScroll: true }), 120); };
+      lupa.addEventListener("click", () => abrir(plegado()));
       q.addEventListener("keydown", (e) => { if (e.key === "Escape") { abrir(false); lupa.focus(); } });
       document.addEventListener("pointerdown", (e) => { if (!caja.contains(e.target) && !q.value.trim()) abrir(false); });
     }

@@ -655,6 +655,9 @@ window.lugarES = (s) => {
   }
   medir_();
   addEventListener("resize", medir_);
+  // La barra crece cuando nav-liquida.js arma la píldora (después de medir): sin esto, el aviso «No es un sistema
+  // oficial de alerta» y los controles quedaban tapados por el menú en el celular.
+  if (window.ResizeObserver) { const cab = document.querySelector("header.placa"); if (cab) new ResizeObserver(() => medir_()).observe(cab); }
   const avisar = (t) => { msg.textContent = t; };
 
   // ================= Compartir esta vista =================
@@ -702,6 +705,13 @@ window.lugarES = (s) => {
     try { await navigator.clipboard.writeText(location.href); avisar("Enlace copiado: abre este mismo encuadre con las mismas capas."); }
     catch { avisar(`No se pudo copiar solo. Copia esta dirección: ${location.href}`); }
   };
+
+  // El enlace «No es un sistema oficial de alerta» lleva al aviso sin tocar la dirección: con href="#aviso"
+  // se perdía el #v=…&c=… y un enlace copiado justo después ya no abría el mismo mapa.
+  document.querySelectorAll('a[href="#aviso"]').forEach((a) => a.addEventListener("click", (e) => {
+    const av = $("aviso"); if (!av) return;
+    e.preventDefault(); av.scrollIntoView({ behavior: reducido ? "auto" : "smooth", block: "center" }); av.focus({ preventScroll: true });
+  }));
 
   // ================= Modo liviano (conexión lenta) =================
   {
