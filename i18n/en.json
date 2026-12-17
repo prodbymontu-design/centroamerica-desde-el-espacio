@@ -1238,5 +1238,8 @@
   "Volviste a tu última vista. Se guarda solo en este celular.": "Back to your last view. It is saved only on this device.",
   "Modo normal. Recargando…": "Normal mode. Reloading…",
   "Modo liviano: sin animaciones y con menos imágenes. Recargando…": "Light mode: no animations and fewer images. Reloading…",
-  "Tu conexión es lenta o tienes el ahorro de datos activado: el mapa abrió en modo liviano, sin animaciones. Puedes quitarlo en Herramientas.": "Your connection is slow or data saver is on: the map opened in light mode, without animations. You can turn it off in Tools."
+  "Tu conexión es lenta o tienes el ahorro de datos activado: el mapa abrió en modo liviano, sin animaciones. Puedes quitarlo en Herramientas.": "Your connection is slow or data saver is on: the map opened in light mode, without animations. You can turn it off in Tools.",
+  "Datos satelitales informativos. Para alertas oficiales, consulta a protección civil de tu país.": "Satellite data for information only. For official alerts, check your country’s civil protection agency.",
+  "No es un sistema oficial de alerta.": "It is not an official alert system.",
+  "No es un sistema oficial de alerta. Los datos pueden tener retraso, errores o venir de modelos. En una emergencia, sigue las indicaciones de": "It is not an official alert system. Data may be delayed, contain errors, or come from models. In an emergency, follow the instructions of"
 }
