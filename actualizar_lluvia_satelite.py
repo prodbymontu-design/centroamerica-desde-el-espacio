@@ -27,6 +27,7 @@ OESTE, SUR, ESTE, NORTE = -90.2, 12.9, -83.1, 17.5          # la misma caja que 
 CACHE = pathlib.Path(".cache_cmorph2")
 SALIDA = pathlib.Path("data/lluvia_acumulada.json")
 MUNICIPIOS = pathlib.Path("data/municipios.geojson")
+DEPARTAMENTOS = pathlib.Path("data/departamentos.geojson")
 REHECHO_H = 13            # NOAA actualiza un archivo hasta 12 h después: lo más nuevo se vuelve a bajar
 PASO = dt.timedelta(minutes=30)
 VENTANAS = {"h24": 48, "d7": 336}   # medias horas
@@ -134,6 +135,45 @@ def por_municipio(sumas, lat, lon):
     return out
 
 
+def por_departamento(sumas, lat, lon):
+    """Lluvia de cada departamento con la rejilla misma (no promediando municipios, que pesaría igual un
+    municipio chico que uno grande): media de las celdas cuyo centro cae dentro, ponderada por el área de la celda
+    (coseno de la latitud), y la celda más lluviosa. Campos: nombre, país, media 24 h, media 7 días, máximo 7 días, celdas."""
+    if not DEPARTAMENTOS.exists():
+        return {}
+    geo = json.loads(DEPARTAMENTOS.read_text())
+    LO, LA = np.meshgrid(np.array(lon), np.array(lat))
+    peso = np.cos(np.radians(LA))
+    out = {}
+    for f in geo.get("features", []):
+        p = f.get("properties", {})
+        g = f["geometry"]
+        polis = g["coordinates"] if g["type"] == "MultiPolygon" else [g["coordinates"]]
+        xs = [c[0] for pol in polis for c in pol[0]]
+        ys = [c[1] for pol in polis for c in pol[0]]
+        sel = np.zeros(LO.shape, bool)
+        caja = (LO >= min(xs)) & (LO <= max(xs)) & (LA >= min(ys)) & (LA <= max(ys))
+        if caja.any():
+            for pol in polis:
+                dentro_pol = dentro(LO[caja], LA[caja], pol[0])
+                for hueco in pol[1:]:
+                    dentro_pol &= ~dentro(LO[caja], LA[caja], hueco)
+                sel[caja] |= dentro_pol
+        if not sel.any():
+            cy, cx = (min(ys) + max(ys)) / 2, (min(xs) + max(xs)) / 2
+            sel[int(np.abs(np.array(lat) - cy).argmin()), int(np.abs(np.array(lon) - cx).argmin())] = True
+        fila = [p.get("nombre"), p.get("pais")]
+        for clave in VENTANAS:
+            v, w = sumas[clave][sel], peso[sel]
+            ok = np.isfinite(v)
+            fila.append(round(float((v[ok] * w[ok]).sum() / w[ok].sum()), 1) if ok.any() else None)
+        v7 = sumas["d7"][sel]
+        fila.append(round(float(np.nanmax(v7)), 1) if np.isfinite(v7).any() else None)
+        fila.append(int(sel.sum()))
+        out[p.get("codigo")] = fila
+    return out
+
+
 def main():
     CACHE.mkdir(exist_ok=True)
     ahora = dt.datetime.now(dt.timezone.utc).replace(tzinfo=None)
@@ -180,6 +220,8 @@ def main():
         }
         print(f"{clave}: {len(validas)}/{n} medias horas, máximo {salida[clave]['max_mm']} mm")
     salida["municipios"] = por_municipio(sumas, _rejilla["lat"], _rejilla["lon"])
+    salida["departamentos"] = por_departamento(sumas, _rejilla["lat"], _rejilla["lon"])
+    salida["departamentos_nota"] = "Por departamento: media de las celdas de ~27 km cuyo centro cae dentro, ponderada por área; y la celda más lluviosa. Campos: nombre, país, mm 24 h, mm 7 días, máximo 7 días, celdas."
     salida["municipios_nota"] = "Por municipio: promedio de las celdas cuyo centro cae dentro; si el municipio es más chico que una celda, la celda que contiene su centro. Campos: nombre, país, mm 24 h, mm 7 días, celdas, latitud y longitud del centro del recuadro."
     # borrar de la memoria lo que ya no entra en 7 días
     limite = (lista[-1] - PASO).strftime("%Y%m%d%H%M")
