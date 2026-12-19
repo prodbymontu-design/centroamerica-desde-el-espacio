@@ -164,7 +164,7 @@ body{-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;font-f
 @media (hover:none) and (pointer:coarse){.glass-button::after,.glass-button:hover::after,.glass-button:active::after{--angle-1:-75deg}.glass-button .glass-button-text::after,.glass-button:active .glass-button-text::after{--angle-2:-45deg}}
 @media (prefers-reduced-motion:reduce){.glass-button-wrap,.glass-button,.glass-button::after,.glass-button-text,.glass-button-text::after,.glass-button-shadow,.glass-button-shadow::after{transition:none}}
 
-.kicker{font:600 11px/1.4 var(--familia);letter-spacing:.22em;text-transform:uppercase;color:var(--tenue);margin:0}
+.kicker{font:600 12px/1.4 var(--familia);letter-spacing:.22em;text-transform:uppercase;color:var(--tenue);margin:0}
 
 /* Piezas compartidas por todas las páginas */
 .nav.ancho{position:relative;z-index:5;margin-top:12px;max-width:calc(1440px - 2 * clamp(16px,4vw,48px));width:calc(100% - 2 * clamp(16px,4vw,48px));padding-inline:18px;background:var(--glass-fill);-webkit-backdrop-filter:blur(28px) saturate(180%);backdrop-filter:blur(28px) saturate(180%);border:1px solid var(--hl-2);border-radius:var(--r-lg);box-shadow:var(--glass-shadow)}

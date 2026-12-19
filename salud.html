@@ -58,6 +58,15 @@ svg.graf{width:100%;height:auto;display:block}
 .leyenda{display:flex;flex-wrap:wrap;gap:12px;font-size:12px;color:var(--tenue);margin-top:6px}
 .leyenda i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:-1px}
 #mapa{height:420px;background:#0B0F14}
+.senales{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:1fr;gap:8px}
+@media(min-width:760px){.senales{grid-template-columns:1fr 1fr}}
+.senal{display:grid;grid-template-columns:auto 1fr;gap:4px 10px;border:1px solid var(--linea);border-left-width:3px;border-radius:8px;padding:9px 12px;background:#0C1117}
+.senal.sube{border-left-color:var(--rojo)}.senal.baja{border-left-color:var(--verde)}.senal.lluvia{border-left-color:#7B5CF0}.senal.falta{border-left-color:var(--tenue2)}
+.senal .tag{font:600 12px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--tenue);padding-top:2px}
+.senal.sube .tag{color:var(--rojo)}.senal.baja .tag{color:var(--verde)}.senal.lluvia .tag{color:#B48CFF}
+.senal p{margin:0;font-size:14px}.senal small{grid-column:2;font:12px var(--mono);color:var(--tenue2)}
+.senal button{all:unset;cursor:pointer;color:var(--tinta);text-decoration:underline dotted;text-underline-offset:3px}
+.senal button:focus-visible{outline:2px solid var(--cian);outline-offset:2px}
 @media(max-width:640px){#mapa{height:340px}}
 .leaflet-container{font:13px var(--sans)}
 .leaflet-tooltip.dep{background:#0F141B;color:var(--tinta);border:1px solid var(--linea2);border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.5);font:13px var(--sans)}
@@ -113,6 +122,11 @@ th button{all:unset;cursor:pointer;display:inline-block;padding:2px 0}th button:
   <div class="estado" id="estado" aria-label="Estado de las fuentes"></div>
 
   <div class="rejilla">
+    <section class="panel c12" aria-labelledby="t-senales">
+      <div class="cab"><h2 id="t-senales">Señales de esta semana</h2><span class="etq">Calculadas con los datos de abajo</span></div>
+      <div class="cuerpo"><ul class="senales" id="senales" aria-live="polite"><li class="senal falta"><span class="tag">…</span><p>Calculando…</p></li></ul></div>
+      <div class="pie">Una señal es una condición medida, no un brote. Cada una dice con qué criterio se calculó. Los umbrales de lluvia son de este sitio, no oficiales.</div>
+    </section>
     <section class="panel c12" aria-labelledby="t-resp">
       <div class="cab"><h2 id="t-resp">Virus respiratorios</h2><span class="etq">OMS · FluNet</span></div>
       <div class="cuerpo"><div class="paises" id="paises"><p class="cargando">Cargando FluNet…</p></div>
@@ -183,6 +197,15 @@ th button{all:unset;cursor:pointer;display:inline-block;padding:2px 0}th button:
   reloj(); setInterval(reloj, 30000);
   const leer = (u) => fetch(u, { cache: "no-cache" }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
   const chips = [];
+  // ---------- Señales: frases calculadas, cada una con su criterio ----------
+  const SEN = { virus: null, lluvia: null };
+  const LLUVIA_SOSTENIDA = 25, LLUVIA_INTENSA = 50; // mm; umbrales de este sitio, a la vista del usuario
+  const pintarSenales = () => {
+    const l = [...(SEN.virus || []), ...(SEN.lluvia || [])];
+    if (SEN.virus && SEN.lluvia && !l.some((x) => x.cls !== "falta")) l.unshift({ cls: "baja", tag: "estable", txt: "Sin cambios significativos en virus ni lluvia sostenida en ningún departamento.", crit: "" });
+    l.push({ cls: "falta", tag: "falta", txt: "Casos de dengue, diarreas y malaria por departamento: sin fuente abierta semanal.", crit: "Ver «Datos que faltan»" });
+    $("senales").innerHTML = l.map((x) => `<li class="senal ${x.cls}"><span class="tag">${esc(x.tag)}</span><p>${x.html || esc(x.txt)}</p>${x.crit ? `<small>${esc(x.crit)}</small>` : ""}</li>`).join("");
+  };
   const chip = (nombre, estado, detalle) => { chips.push(`<span class="chip ${estado}"><b>${esc(nombre)}</b>${esc(detalle)}</span>`); $("estado").innerHTML = chips.join(""); };
 
   // ---------- Estadística: lo que se puede afirmar con estas muestras ----------
@@ -252,19 +275,22 @@ th button{all:unset;cursor:pointer;display:inline-block;padding:2px 0}th button:
       tip.hidden = false; const izq = ((x / W) * r.width) > r.width / 2; tip.style.left = izq ? "" : `${(x / W) * 100 + 2}%`; tip.style.right = izq ? `${100 - (x / W) * 100 + 2}%` : "";
     };
     svg.addEventListener("pointermove", mover); svg.addEventListener("pointerdown", mover);
-    svg.addEventListener("pointerleave", () => { cruz.setAttribute("visibility", "hidden"); tip.hidden = true; });
+    svg.addEventListener("pointerleave", (e) => { if (e.pointerType !== "mouse") return; cruz.setAttribute("visibility", "hidden"); tip.hidden = true; });
   }
   leer("data/salud_respiratorias.json").then((d) => {
-    if (!d?.paises) { $("paises").innerHTML = `<p class="cargando">No se pudo leer la copia de FluNet.</p>`; chip("FluNet", "sin", " sin datos"); return; }
+    if (!d?.paises) { $("paises").innerHTML = `<p class="cargando">No se pudo leer la copia de FluNet.</p>`; chip("FluNet", "sin", " sin datos"); SEN.virus = [{ cls: "falta", tag: "falta", txt: "No se pudo leer FluNet: sin señales de virus.", crit: "" }]; pintarSenales(); return; }
     chip("FluNet", horas(d.generado_utc) > 8 * 24 ? "viejo" : "ok", ` copia del ${fecha(d.generado_utc)}`);
     $("pie-resp").innerHTML = `Fuente: <a href="${esc(d.enlace)}" rel="noopener">${esc(d.fuente)}</a>. ${esc(d.licencia)}. ${esc(d.nota)} Banda: intervalo de confianza del 95 % (Wilson). «Sube» o «baja» solo si la diferencia es estadísticamente significativa (prueba de dos proporciones, p &lt; 0,05). Semanas con menos de ${MIN_MUESTRAS} muestras: punto hueco.`;
-    const series = {};
+    const series = {}, senV = [];
     $("paises").innerHTML = Object.entries(d.paises).map(([cod, p]) => {
       const s = series[cod] = serie(p);
       const comp = s.filter((x) => !x.parcial), u4 = comp.slice(-4), a4 = comp.slice(-8, -4), y4 = u4.map((x) => x.previo).filter(Boolean);
       const suma = (a, f) => a.reduce((t, x) => t + f(x), 0);
       const F = (a) => [suma(a, (x) => x.influenza), suma(a, (x) => x.muestras)], V = (a) => [suma(a, (x) => x.vsr || 0), suma(a, vsrN)];
       const kpi = (titulo, color, [x, n], [x0, n0], [xy, ny]) => { const ci = wilson(x, n), c = cambio(x, n, x0, n0), cy = cambio(x, n, xy, ny);
+        const virus = titulo.split(",")[0], pct = n ? `${num((100 * x) / n)} % (IC ${num(ci[0])}–${num(ci[1])} %)` : "";
+        if (c.cls === "sube" || c.cls === "baja") senV.push({ cls: c.cls, tag: c.cls === "sube" ? "sube" : "baja", txt: `${virus[0].toUpperCase() + virus.slice(1)} ${c.cls} en ${p.nombre}: ${pct} frente a ${num((100 * x0) / n0)} % de las 4 semanas anteriores.`, crit: `FluNet · ${num(n)} muestras · dos proporciones, p < 0,05` });
+        if (cy.cls === "sube") senV.push({ cls: "sube", tag: "sobre 2025", txt: `${virus[0].toUpperCase() + virus.slice(1)} en ${p.nombre} está por encima de las mismas semanas del año pasado: ${pct} frente a ${num((100 * xy) / ny)} %.`, crit: `FluNet · línea base estacional · p < 0,05` });
         return `<div class="kpi"><div class="v" style="color:${color}">${n ? num((100 * x) / n) : "—"}%</div><div class="ic">IC 95 % ${ci ? `${num(ci[0])}–${num(ci[1])}%` : "—"} · ${num(x)}/${num(n)}</div><div class="l">${titulo}</div>
           <div class="d ${c.cls}">vs 4 sem. antes: ${c.txt}</div><div class="d ${cy.cls}">vs mismas semanas de ${new Date().getFullYear() - 1}: ${cy.txt}</div></div>`; };
       const u = comp.at(-1);
@@ -273,6 +299,7 @@ th button{all:unset;cursor:pointer;display:inline-block;padding:2px 0}th button:
         ${grafica(cod, s)}</article>`;
     }).join("");
     document.querySelectorAll("[data-graf]").forEach((c) => interactiva(c, series[c.dataset.graf]));
+    SEN.virus = senV; pintarSenales();
   });
 
   // ---------- Departamentos: lluvia (rejilla del satélite) y hospitales ----------
@@ -285,7 +312,7 @@ th button{all:unset;cursor:pointer;display:inline-block;padding:2px 0}th button:
   const dentro = (x, y, anillo) => { let r = false; for (let i = 0, j = anillo.length - 1; i < anillo.length; j = i++) { const [xi, yi] = anillo[i], [xj, yj] = anillo[j]; if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) r = !r; } return r; };
   const enPoligono = (x, y, g) => (g.type === "MultiPolygon" ? g.coordinates : [g.coordinates]).some((pol) => dentro(x, y, pol[0]) && !pol.slice(1).some((h) => dentro(x, y, h)));
   Promise.all([leer("data/departamentos.geojson"), leer("data/municipio_departamento.json"), leer("data/lluvia_acumulada.json"), leer("data/osm_health.json")]).then(([deps, md, lluvia, salud]) => {
-    if (!deps?.features) { $("filas").innerHTML = `<tr><td colspan="6">No se pudieron leer los departamentos.</td></tr>`; return; }
+    if (!deps?.features) { $("filas").innerHTML = `<tr><td colspan="6">No se pudieron leer los departamentos.</td></tr>`; SEN.lluvia = []; pintarSenales(); return; }
     const porDep = lluvia?.departamentos || null, acc = {};
     if (!porDep && lluvia?.municipios && md?.municipios) for (const [id, m] of Object.entries(lluvia.municipios)) { const dep = md.municipios[id]; if (dep && m[3] != null) (acc[dep] ||= []).push(m); }
     if (lluvia) { chip("Lluvia CMORPH2", horas(lluvia.ultimo_dato_utc) > 6 ? "viejo" : "ok", ` dato hasta ${fecha(lluvia.ultimo_dato_utc, true)}`);
@@ -329,6 +356,18 @@ th button{all:unset;cursor:pointer;display:inline-block;padding:2px 0}th button:
     $("filas").addEventListener("mouseout", (e) => { const c = fila(e); if (c) resaltar(c, false); });
     const ir = (c) => { const l = capas[c]; if (!l) return; mapa.flyToBounds(l.getBounds(), { padding: [30, 30], maxZoom: 9, duration: matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 0.6 }); l.openTooltip(l.getBounds().getCenter()); };
     $("filas").addEventListener("click", (e) => { const c = fila(e); if (c) ir(c); });
+    // Señales de lluvia: cada departamento es un botón que lleva el mapa hasta él.
+    const btn = (p) => `<button type="button" data-ir="${esc(p.codigo)}">${esc(p.nombre)}</button> ${num(p.d7, 0)} mm`;
+    const sost = filas.filter((p) => p.d7 >= LLUVIA_SOSTENIDA).sort((a, b) => b.d7 - a.d7);
+    const intensa = filas.filter((p) => p.max7 >= LLUVIA_INTENSA && !(p.d7 >= LLUVIA_SOSTENIDA)).sort((a, b) => b.max7 - a.max7);
+    const pocos = sost.filter((p) => p.hosp <= 2);
+    SEN.lluvia = !lluvia ? [{ cls: "falta", tag: "falta", txt: "Sin copia de lluvia del satélite: sin señales de lluvia.", crit: "" }] : [
+      ...(sost.length ? [{ cls: "lluvia", tag: "agua estancada", html: `Lluvia sostenida en ${sost.length} departamento${sost.length > 1 ? "s" : ""}: ${sost.map(btn).join(" · ")}. Condición favorable para criaderos del zancudo del dengue; si hay más casos, suelen notarse semanas después.`, crit: `CMORPH2 · media de 7 días ≥ ${LLUVIA_SOSTENIDA} mm` }] : []),
+      ...(intensa.length ? [{ cls: "lluvia", tag: "lluvia puntual", html: `Lluvia fuerte en parte del departamento: ${intensa.map((p) => `<button type="button" data-ir="${esc(p.codigo)}">${esc(p.nombre)}</button> máx. ${num(p.max7, 0)} mm`).join(" · ")}.`, crit: `CMORPH2 · alguna celda de ~27 km ≥ ${LLUVIA_INTENSA} mm en 7 días` }] : []),
+      ...(pocos.length ? [{ cls: "lluvia", tag: "cruce", html: `Con lluvia sostenida y 2 hospitales o menos en el mapa: ${pocos.map((p) => `<button type="button" data-ir="${esc(p.codigo)}">${esc(p.nombre)}</button> (${p.hosp})`).join(" · ")}.`, crit: "CMORPH2 × OpenStreetMap · OSM puede no tener todos los hospitales" }] : []),
+    ];
+    pintarSenales();
+    $("senales").addEventListener("click", (e) => { const c = e.target.closest("[data-ir]")?.dataset.ir; if (c) { ir(c); $("mapa").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "center" }); } });
     $("filas").addEventListener("keydown", (e) => { if (e.key === "Enter") { const c = fila(e); if (c) ir(c); } });
   });
 
