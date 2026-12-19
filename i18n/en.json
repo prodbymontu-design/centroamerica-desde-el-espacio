@@ -1286,7 +1286,7 @@
  "// Vigía se separa en cuatro áreas: cada capa va en la de su uso principal; el tema anterior queda para el buscador.": "// Vigía is split into four areas: each layer goes in its main use; the old theme stays for search.",
  "fires quakes rain48 storms rivers rain24 rainsat floods landslide gdacs volcanoes wind waves hurricanes hzcyclone hzflood hzvolcano riskcyclone riskflood lightning lecz cloudtop": "fires quakes rain48 storms rivers rain24 rainsat floods landslide gdacs volcanoes wind waves hurricanes hzcyclone hzflood hzvolcano riskcyclone riskflood lightning lecz cloudtop",
  "air aod no2 so2 dust meteo lstday lstnight health rh rain7d": "air aod no2 so2 dust meteo lstday lstnight health rh rain7d",
- "ndvi soil drought crops cosechas": "ndvi soil drought crops cosechas",
+ "ndvi soil drought crops cosechas lluvianormal": "ndvi soil drought crops cosechas lluvianormal",
  "HN-GD": "HN-GD",
  "<b>{0}</b><br>Verdor vs lo normal: <b>{1}</b><br>Zona en estrés: {2} %<br>{3} % visible sin nubes{4}": "<b>{0}</b><br>Greenness vs normal: <b>{1}</b><br>Area under stress: {2}%<br>{3}% visible without clouds{4}",
  "<br>Sobre todo sabana natural, no cultivo": "<br>Mostly natural savanna, not cropland",
@@ -1300,5 +1300,16 @@
  "Copernicus, Observatorio Mundial de Sequía (JRC): <a href=\"https://data.humdata.org/dataset/hnd-anomalies-fapar-viirs\">fAPAR VIIRS</a>. Zona agropecuaria: ESA WorldCover 2021": "Copernicus Global Drought Observatory (JRC): <a href=\"https://data.humdata.org/dataset/hnd-anomalies-fapar-viirs\">fAPAR VIIRS</a>. Farmland: ESA WorldCover 2021",
  "CC BY 4.0": "CC BY 4.0",
  "Celdas de ~9 km promediadas por departamento sobre la zona agropecuaria (cultivo, pasto y milpa). No separa maíz de frijol ni de potrero: mide verdor, no cosecha.": "~9 km cells averaged per department over farmland (crops, grass and hillside maize plots). It cannot tell maize from beans or pasture: it measures greenness, not harvest.",
- "Si los cultivos están más secos o más verdes que lo normal para esta época del año, cada 10 días.": "Whether crops are drier or greener than normal for this time of year, every 10 days."
+ "Si los cultivos están más secos o más verdes que lo normal para esta época del año, cada 10 días.": "Whether crops are drier or greener than normal for this time of year, every 10 days.",
+ "<b>{0}</b><br>Último mes: <b>{1} mm</b>, {2} % de lo normal ({3} mm)<br>Tres meses: {4} % de lo normal{5}": "<b>{0}</b><br>Last month: <b>{1} mm</b>, {2}% of normal ({3} mm)<br>Three months: {4}% of normal{5}",
+ "<br>Época seca: el porcentaje dice poco": "<br>Dry season: the percentage says little",
+ "<b>{0}</b><br>Sin dato confiable del PMA esta década": "<b>{0}</b><br>No reliable WFP data for this 10-day period",
+ "Década del {0} (fecha del dato del PMA).{1}": "10-day period of {0} (WFP data date).{1}",
+ " El PMA no ha publicado una década más nueva.": " WFP has not published a newer 10-day period.",
+ "Donde llovió menos de lo normal": "Where it rained less than normal",
+ "PMA con CHIRPS, último mes hasta la década del {0}. Solo donde el mes trae normalmente 50 mm o más. 100 % es lo normal.": "WFP with CHIRPS, last month up to the 10-day period of {0}. Only where the month normally brings 50 mm or more. 100% is normal.",
+ "Lluvia del último mes vs lo normal": "Last month's rain vs normal",
+ "PMA (WFP), <a href=\"https://data.humdata.org/dataset/hnd-rainfall-subnational\">lluvia por subregión</a> con CHIRPS v2 (satélite y estaciones)": "WFP, <a href=\"https://data.humdata.org/dataset/hnd-rainfall-subnational\">subnational rainfall</a> with CHIRPS v2 (satellite and stations)",
+ "Un dato por departamento cada 10 días. En época seca el porcentaje engaña: donde el mes normal trae menos de 50 mm se muestra gris. Departamentos con datos incompletos del PMA quedan sin color.": "One value per department every 10 days. In the dry season the percentage misleads: where the normal month brings less than 50 mm it is shown grey. Departments with incomplete WFP data are left uncoloured.",
+ "Si el último mes llovió más o menos de lo normal en cada departamento: lo que más pesa para la milpa y los criaderos de zancudo.": "Whether last month brought more or less rain than normal in each department: what matters most for maize plots and mosquito breeding sites."
 }
