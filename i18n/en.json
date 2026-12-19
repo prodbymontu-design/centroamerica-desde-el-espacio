@@ -1280,5 +1280,11 @@
   "VIIRS_NOAA20_Land_Surface_Temp_Day": "VIIRS_NOAA20_Land_Surface_Temp_Day",
   "VIIRS_NOAA20_Land_Surface_Temp_Night": "VIIRS_NOAA20_Land_Surface_Temp_Night",
   "MODIS_Aqua_Cloud_Top_Temp_Day": "MODIS_Aqua_Cloud_Top_Temp_Day",
-  "Salud: virus y dengue": "Health: viruses and dengue (Spanish)"
+  "Salud: virus y dengue": "Health: viruses and dengue (Spanish)",
+ "General": "General",
+ "Agricultura": "Agriculture",
+ "// Vigía se separa en cuatro áreas: cada capa va en la de su uso principal; el tema anterior queda para el buscador.": "// Vigía is split into four areas: each layer goes in its main use; the old theme stays for search.",
+ "fires quakes rain48 storms rivers rain24 rainsat floods landslide gdacs volcanoes wind waves hurricanes hzcyclone hzflood hzvolcano riskcyclone riskflood lightning lecz cloudtop": "fires quakes rain48 storms rivers rain24 rainsat floods landslide gdacs volcanoes wind waves hurricanes hzcyclone hzflood hzvolcano riskcyclone riskflood lightning lecz cloudtop",
+ "air aod no2 so2 dust meteo lstday lstnight health rh rain7d": "air aod no2 so2 dust meteo lstday lstnight health rh rain7d",
+ "ndvi soil drought crops": "ndvi soil drought crops"
 }

@@ -1243,6 +1243,13 @@ const CATALOGO_RELLENO=new Set(["chl","lstday","lstnight","aod","no2"]);
 CATALOGO.forEach(([id,group,name,kind,capa,matriz,z,dia,atrib,lic,lim,note,leg,hora])=>LAYERS.push({id,group,name,kind,
   src:`${atrib} vía <a href="https://earthdata.nasa.gov/gibs">NASA GIBS</a>`,lic,lim,note,legend:leg?LEG(leg):{html:`<small>${esc(note)}</small>`},
   make:id=>gibsCatalogo(id,{capa,matriz,z,dia,atrib,hora,relleno:CATALOGO_RELLENO.has(id),ok:`${name}.`})}));
+// Vigía se separa en cuatro áreas: cada capa va en la de su uso principal; el tema anterior queda para el buscador.
+const AREAS=["General","Riesgos","Salud","Agricultura"], AREA_DE={};
+"fires quakes rain48 storms rivers rain24 rainsat floods landslide gdacs volcanoes wind waves hurricanes hzcyclone hzflood hzvolcano riskcyclone riskflood lightning lecz cloudtop".split(" ").forEach(id=>AREA_DE[id]="Riesgos");
+"air aod no2 so2 dust meteo lstday lstnight health rh rain7d".split(" ").forEach(id=>AREA_DE[id]="Salud");
+"ndvi soil drought crops".split(" ").forEach(id=>AREA_DE[id]="Agricultura");
+LAYERS.forEach(l=>{l.tema=l.group;l.group=AREA_DE[l.id]||"General";});
+LAYERS.sort((a,b)=>AREAS.indexOf(a.group)-AREAS.indexOf(b.group));
 const REG=Object.fromEntries(LAYERS.map(l=>[l.id,{...l,state:"off",layer:null}]));
 
 // ================= Overpass (hospitales y escuelas) =================
@@ -1295,7 +1302,7 @@ function buildMenu(){
   // Filtro: busca en el nombre, la nota y la fuente, sin tildes; los grupos sin coincidencias se ocultan.
   const sinTilde=t=>t.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
   $("filtro-capas").addEventListener("input",e=>{ const q=sinTilde(e.target.value.trim()); let n=0;
-    const enNombre=LAYERS.filter(l=>sinTilde(`${l.name} ${l.group}`).includes(q)), enTodo=LAYERS.filter(l=>sinTilde(`${l.name} ${l.note} ${l.src} ${l.group}`).includes(q)), elegidas=new Set(enNombre.length?enNombre:enTodo); // primero el nombre; si no hay, la descripcion
+    const enNombre=LAYERS.filter(l=>sinTilde(`${l.name} ${l.group} ${l.tema}`).includes(q)), enTodo=LAYERS.filter(l=>sinTilde(`${l.name} ${l.note} ${l.src} ${l.group} ${l.tema}`).includes(q)), elegidas=new Set(enNombre.length?enNombre:enTodo); // primero el nombre; si no hay, la descripcion
     LAYERS.forEach(l=>{ const fila=$("chk-"+l.id).closest(".row"), si=!q||elegidas.has(l); fila.hidden=!si; if(si) n++; });
     $("menu").querySelectorAll("fieldset").forEach(f=>{ const filas=f.querySelectorAll(".row"); if(filas.length) f.hidden=[...filas].every(r=>r.hidden); });
     $("filtro-msg").textContent=q?`${n} capa(s) con «${e.target.value.trim()}».`:""; });
