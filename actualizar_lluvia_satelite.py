@@ -135,7 +135,50 @@ def por_municipio(sumas, lat, lon):
     return out
 
 
+CELDAS_TIERRA = pathlib.Path("data/cultivos_celdas.json")
+
+
 def por_departamento(sumas, lat, lon):
+    """Lluvia de cada departamento SOLO sobre tierra. Los límites de departamento incluyen mar (Islas de la Bahía mide
+    ~12.000 km² con su mar y ~240 en tierra), así que promediar las celdas de ~27 km cuyo centro cae dentro mezclaba
+    lluvia sobre el océano. Se usa la rejilla de 1/12° de data/cultivos_celdas.json (asignada a cada departamento y con
+    la fracción de tierra de ESA WorldCover): cada celdita toma la lluvia de la celda de CMORPH2 que la contiene y pesa
+    por su área de tierra. Si falta ese archivo, se usa el método anterior por polígono.
+    Campos: nombre, país, media 24 h, media 7 días, máximo 7 días (celda de ~27 km con tierra), celdas de ~27 km usadas."""
+    if not CELDAS_TIERRA.exists():
+        return _por_departamento_poligonos(sumas, lat, lon)
+    lat, lon = np.asarray(lat, float), np.asarray(lon, float)
+    paso = 1 / 12
+
+    def indice(eje, v):
+        k = np.clip(np.searchsorted(eje, v), 1, len(eje) - 1)
+        return np.where(np.abs(eje[k - 1] - v) <= np.abs(eje[k] - v), k - 1, k)
+
+    orden_lat = np.argsort(lat)
+    out = {}
+    for cod, d in json.loads(CELDAS_TIERRA.read_text())["departamentos"].items():
+        c = np.array(d["celdas"], float)
+        if not len(c):
+            continue
+        cl = 90 - (c[:, 0] + 0.5) * paso
+        cx = -180 + (c[:, 1] + 0.5) * paso
+        tierra = c[:, 4]
+        ii = orden_lat[indice(lat[orden_lat], cl)]
+        jj = indice(lon, cx)
+        w = np.cos(np.radians(cl)) * tierra
+        fila = [d["nombre"], d["pais"]]
+        for clave in VENTANAS:
+            v = sumas[clave][ii, jj]
+            ok = np.isfinite(v) & (w > 0)
+            fila.append(round(float((v[ok] * w[ok]).sum() / w[ok].sum()), 1) if ok.any() else None)
+        v7 = sumas["d7"][ii, jj][(tierra >= 0.1)]
+        fila.append(round(float(np.nanmax(v7)), 1) if v7.size and np.isfinite(v7).any() else None)
+        fila.append(int(len({(a, b) for a, b, t in zip(ii.tolist(), jj.tolist(), tierra.tolist()) if t > 0})))
+        out[cod] = fila
+    return out
+
+
+def _por_departamento_poligonos(sumas, lat, lon):
     """Lluvia de cada departamento con la rejilla misma (no promediando municipios, que pesaría igual un
     municipio chico que uno grande): media de las celdas cuyo centro cae dentro, ponderada por el área de la celda
     (coseno de la latitud), y la celda más lluviosa. Campos: nombre, país, media 24 h, media 7 días, máximo 7 días, celdas."""
@@ -221,7 +264,7 @@ def main():
         print(f"{clave}: {len(validas)}/{n} medias horas, máximo {salida[clave]['max_mm']} mm")
     salida["municipios"] = por_municipio(sumas, _rejilla["lat"], _rejilla["lon"])
     salida["departamentos"] = por_departamento(sumas, _rejilla["lat"], _rejilla["lon"])
-    salida["departamentos_nota"] = "Por departamento: media de las celdas de ~27 km cuyo centro cae dentro, ponderada por área; y la celda más lluviosa. Campos: nombre, país, mm 24 h, mm 7 días, máximo 7 días, celdas."
+    salida["departamentos_nota"] = "Por departamento: media solo sobre tierra (celdas de 1/12° con su fracción de tierra, ESA WorldCover), cada una con la lluvia de su celda de ~27 km; y la celda de ~27 km con tierra más lluviosa. Campos: nombre, país, mm 24 h, mm 7 días, máximo 7 días, celdas."
     salida["municipios_nota"] = "Por municipio: promedio de las celdas cuyo centro cae dentro; si el municipio es más chico que una celda, la celda que contiene su centro. Campos: nombre, país, mm 24 h, mm 7 días, celdas, latitud y longitud del centro del recuadro."
     # borrar de la memoria lo que ya no entra en 7 días
     limite = (lista[-1] - PASO).strftime("%Y%m%d%H%M")

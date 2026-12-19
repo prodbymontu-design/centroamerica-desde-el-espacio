@@ -18,9 +18,11 @@ jobs:
       - uses: actions/checkout@v5
       - name: Virus respiratorios (FluNet)
         run: python3 actualizar_salud.py
+      - name: Lluvia vs lo normal por departamento (PMA, CHIRPS)
+        run: python3 actualizar_lluvia_normal.py || echo "Sin copia nueva de lluvia vs normal; se queda la anterior."
       - name: Guardar cambios
         run: |
-          git add data/salud_respiratorias.json
+          git add data/salud_respiratorias.json data/lluvia_normal.json
           if git diff --cached --quiet; then
             echo "Sin cambios."
             exit 0

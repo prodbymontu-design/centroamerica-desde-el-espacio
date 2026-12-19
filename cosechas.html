@@ -156,8 +156,8 @@ th button{all:unset;cursor:pointer;display:inline-block;padding:2px 0}th button:
 
     <section class="panel c5" aria-labelledby="t-tabla">
       <div class="cab"><h2 id="t-tabla">Departamentos</h2><span class="etq">Toca un encabezado para ordenar</span></div>
-      <div class="tabla"><table><thead id="cabeza"></thead><tbody id="filas"><tr><td colspan="5" class="cargando">Cargando…</td></tr></tbody></table></div>
-      <div class="pie">Δ: cambio frente a la década anterior. Cobertura: parte de la zona agropecuaria que el satélite vio sin nubes; con menos de 70 % el dato es menos firme.</div>
+      <div class="tabla"><table><thead id="cabeza"></thead><tbody id="filas"><tr><td colspan="6" class="cargando">Cargando…</td></tr></tbody></table></div>
+      <div class="pie">Δ: cambio frente a la década anterior. Lluvia: último mes en % de lo normal (PMA con CHIRPS; en ámbar si es ≤ 75 % donde el mes trae ≥ 50 mm). Cobertura: parte de la zona agropecuaria que el satélite vio sin nubes; con menos de 70 % el dato es menos firme.</div>
     </section>
 
     <section class="panel c6 metodo" aria-labelledby="t-metodo">
@@ -239,12 +239,14 @@ th button{all:unset;cursor:pointer;display:inline-block;padding:2px 0}th button:
   mapa.attributionControl.setPrefix(false);
   L.tileLayer("https://services.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}", { maxZoom: 16, attribution: "Mapa base: Esri, HERE, Garmin, © OpenStreetMap" }).addTo(mapa);
 
-  Promise.all([leer("data/cosechas.json"), leer("data/departamentos.geojson")]).then(([c, deps]) => {
+  Promise.all([leer("data/cosechas.json"), leer("data/departamentos.geojson"), leer("data/lluvia_normal.json")]).then(([c, deps, normal]) => {
+    const LN = normal?.departamentos || {}, MES_MIN = 50;   // en época seca el % de lo normal engaña: solo cuenta si lo normal es ≥ 50 mm
     if (!c?.departamentos) { $("senales").innerHTML = `<li class="senal falta"><span class="tag">falta</span><p>No se pudo leer la copia de Copernicus.</p></li>`; chip("Verdor Copernicus", "sin", " sin datos"); return; }
     const F = c.decadas, n = F.length, u = n - 1, prov = c.provisional || [];
     const dias = (Date.now() - Date.parse(F[u] + "T00:00:00Z")) / 864e5;
     chip("Verdor Copernicus", dias > 30 ? "viejo" : "ok", ` década del ${corto(F[u])}${prov[u] ? " (provisional)" : ""}`);
     chip("Zona agropecuaria", "ok", " ESA WorldCover 2021");
+    if (normal) chip("Lluvia vs normal", "ok", ` PMA/CHIRPS, década del ${corto(normal.ultima_decada)}`);
     $("etq-decada").textContent = `Década del ${corto(F[u])}`;
     $("pie-nac").innerHTML = `Fuente: <a href="${esc(c.enlace)}" rel="noopener">Copernicus, Observatorio Mundial de Sequía (JRC), vía HDX</a> · ${esc(c.licencia)}. ${esc(c.nota)} Copia del ${esc(fecha(c.generado_utc))}.`;
     $("nac").innerHTML = Object.entries(c.pais).map(([p, s]) => { const [v, i] = ultimo(s.a), [v0] = ultimo(s.a.slice(0, i));
@@ -255,7 +257,7 @@ th button{all:unset;cursor:pointer;display:inline-block;padding:2px 0}th button:
     document.querySelectorAll("[data-graf]").forEach((g) => interactiva(g, c.pais[g.dataset.graf], F, prov));
 
     const filas = Object.entries(c.departamentos).map(([cod, d]) => { const [v, i] = ultimo(d.a), [v0] = ultimo(d.a.slice(0, i));
-      return { cod, nombre: d.n, pais: d.p, v, dv: v != null && v0 != null ? v - v0 : null, e: i >= 0 ? d.e[i] : null, cob: i >= 0 ? d.cob[i] : 0, km2: d.agro_km2, serie: d.a.slice(-12), sabana: cod === "HN-GD" }; });
+      return { cod, nombre: d.n, pais: d.p, v, dv: v != null && v0 != null ? v - v0 : null, e: i >= 0 ? d.e[i] : null, cob: i >= 0 ? d.cob[i] : 0, km2: d.agro_km2, serie: d.a.slice(-12), sabana: cod === "HN-GD", lq: LN[cod]?.r1q ?? null, lh: LN[cod]?.r1h ?? null, lavg: LN[cod]?.r1h_avg ?? null }; });
     // Señales
     const btn = (f) => `<button type="button" data-ir="${esc(f.cod)}">${esc(f.nombre)}</button> ${firma(f.v)}${f.cob < COB_MIN ? ` <span class="cob-baja">(${f.cob} % visible)</span>` : ""}`;
     const agri = filas.filter((f) => f.v != null && !f.sabana);
@@ -266,6 +268,8 @@ th button{all:unset;cursor:pointer;display:inline-block;padding:2px 0}th button:
     if (estres.length) sen.push({ cls: "estres", tag: "estrés", html: `Por debajo de lo normal en ${estres.length} departamento${estres.length > 1 ? "s" : ""}: ${estres.map(btn).join(" · ")}.`, crit: "Media de la zona agropecuaria ≤ −1" });
     if (bajo.length) sen.push({ cls: "estres", tag: "vigilar", html: `Algo más secos que lo normal: ${bajo.map(btn).join(" · ")}.`, crit: "Media entre −1 y −0.5" });
     if (caen.length) sen.push({ cls: "estres", tag: "cae rápido", html: `Perdieron verdor en los últimos 10 días: ${caen.map((f) => `<button type="button" data-ir="${esc(f.cod)}">${esc(f.nombre)}</button> ${firma(f.dv)}`).join(" · ")}.`, crit: "Cambio frente a la década anterior ≤ −0.5" });
+    const seca = agri.filter((f) => f.lq != null && f.lq <= 75 && f.lavg >= MES_MIN).sort((a, b) => a.lq - b.lq);
+    if (seca.length) sen.push({ cls: "estres", tag: "poca lluvia", html: `Llovió menos de lo normal el último mes: ${seca.map((f) => `<button type="button" data-ir="${esc(f.cod)}">${esc(f.nombre)}</button> ${Math.round(f.lq)} % (${num(f.lh, 0)} de ${num(f.lavg, 0)} mm)`).join(" · ")}. Si sigue, el verdor suele bajar después.`, crit: `PMA/CHIRPS · ≤ 75 % de lo normal donde el mes trae ≥ ${MES_MIN} mm` });
     if (verde.length) sen.push({ cls: "verde", tag: "más verde", html: `Más verde que lo normal: ${verde.map(btn).join(" · ")}.`, crit: "Media ≥ +1" });
     if (!estres.length && !bajo.length) sen.push({ cls: "baja", tag: "sin estrés", txt: "Ningún departamento agrícola está por debajo de lo normal en esta década.", crit: "Umbral: media ≤ −0.5" });
     if (prov[u]) sen.push({ cls: "falta", tag: "provisional", txt: "La última década es provisional: Copernicus puede corregirla.", crit: "" });
@@ -276,20 +280,20 @@ th button{all:unset;cursor:pointer;display:inline-block;padding:2px 0}th button:
     const estilo = (f, act) => ({ color: act ? "#E8EDF3" : "#2B3949", weight: act ? 2.2 : 1, fillColor: color(f?.v), fillOpacity: f?.v == null ? 0.2 : f.cob < COB_MIN || f.sabana ? (act ? 0.6 : 0.45) : act ? 0.92 : 0.8, dashArray: f?.sabana ? "4 4" : null });
     const resaltar = (cod, si) => { const l = capas[cod]; if (!l) return; l.setStyle(estilo(porCod[cod], si)); if (si) l.bringToFront(); document.querySelectorAll(`#filas tr[data-cod="${cod}"]`).forEach((t) => t.classList.toggle("activa", si)); };
     if (deps?.features) L.geoJSON(deps, { style: (g) => estilo(porCod[g.properties.codigo], false), onEachFeature: (g, l) => { const p = g.properties, f = porCod[p.codigo]; capas[p.codigo] = l;
-      l.bindTooltip(() => `<b>${esc(p.nombre)}</b> · ${PAIS[p.pais]}<br>Verdor vs normal: <b>${firma(f?.v)}</b>${f?.dv != null ? ` (Δ ${firma(f.dv)})` : ""}<br>Zona en estrés: ${f?.e ?? "—"} %<br><span style="color:#6B7B8D">${num(f?.km2, 0)} km² agropecuarios · ${f?.cob ?? 0} % visible${f?.sabana ? "<br>Sobre todo sabana natural, no cultivo" : ""}</span>`, { className: "dep", sticky: true });
+      l.bindTooltip(() => `<b>${esc(p.nombre)}</b> · ${PAIS[p.pais]}<br>Verdor vs normal: <b>${firma(f?.v)}</b>${f?.dv != null ? ` (Δ ${firma(f.dv)})` : ""}<br>Zona en estrés: ${f?.e ?? "—"} %${f?.lq != null ? `<br>Lluvia del último mes: ${Math.round(f.lq)} % de lo normal` : ""}<br><span style="color:#6B7B8D">${num(f?.km2, 0)} km² agropecuarios · ${f?.cob ?? 0} % visible${f?.sabana ? "<br>Sobre todo sabana natural, no cultivo" : ""}</span>`, { className: "dep", sticky: true });
       l.on("mouseover", () => resaltar(p.codigo, true)); l.on("mouseout", () => resaltar(p.codigo, false)); } }).addTo(mapa);
 
     // Tabla ordenable con mini serie de 4 meses
     const spark = (s) => { const W = 60, H = 18, pts = s.map((v, i) => (v == null ? null : [(i / (s.length - 1)) * W, H / 2 - Math.max(-2, Math.min(2, v)) * (H / 4.4)])).filter(Boolean);
       return `<svg class="spark" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" aria-hidden="true"><line x1="0" x2="${W}" y1="${H / 2}" y2="${H / 2}" stroke="#2B3949"/><polyline points="${pts.map((p) => p.map((x) => x.toFixed(1)).join(",")).join(" ")}" fill="none" stroke="#5AAE61" stroke-width="1.4"/></svg>`; };
-    const COLS = [["nombre", "Departamento"], ["v", "Verdor"], ["dv", "Δ"], ["e", "Estrés"], ["cob", "Visible"]];
+    const COLS = [["nombre", "Departamento"], ["v", "Verdor"], ["dv", "Δ"], ["e", "Estrés"], ["lq", "Lluvia"], ["cob", "Visible"]];
     let orden = ["v", 1];
     const pintar = () => { const [k, dir] = orden;
       $("cabeza").innerHTML = `<tr>${COLS.map(([cl, t], j) => `<th scope="col" class="${j ? "n" : ""}" aria-sort="${cl === k ? (dir < 0 ? "descending" : "ascending") : "none"}"><button type="button" data-col="${cl}">${t}${cl === k ? (dir < 0 ? " ↓" : " ↑") : ""}</button></th>`).join("")}</tr>`;
       const val = (f) => (k === "nombre" ? f.nombre : f[k] ?? (dir > 0 ? 99 : -99));
       $("filas").innerHTML = [...filas].sort((a, b) => (val(a) > val(b) ? 1 : val(a) < val(b) ? -1 : 0) * dir).map((f) => `<tr data-cod="${esc(f.cod)}" tabindex="0"><td>${esc(f.nombre)} <span class="pais-cod">${f.pais}</span>${spark(f.serie)}</td>
         <td class="n"><span class="barrita" style="width:10px;height:10px;display:inline-block;border-radius:2px;margin-right:6px;vertical-align:-1px;background:${color(f.v)}"></span>${firma(f.v)}</td>
-        <td class="n">${firma(f.dv)}</td><td class="n">${f.e == null ? "—" : f.e + " %"}</td><td class="n${f.cob < COB_MIN ? " cob-baja" : ""}">${f.cob} %</td></tr>`).join(""); };
+        <td class="n">${firma(f.dv)}</td><td class="n">${f.e == null ? "—" : f.e + " %"}</td><td class="n${f.lq != null && f.lq <= 75 && f.lavg >= MES_MIN ? " cob-baja" : ""}" title="${f.lh == null ? "Sin dato confiable del PMA" : `${num(f.lh, 0)} mm de ${num(f.lavg, 0)} mm normales`}">${f.lq == null ? "—" : Math.round(f.lq) + " %"}</td><td class="n${f.cob < COB_MIN ? " cob-baja" : ""}">${f.cob} %</td></tr>`).join(""); };
     pintar();
     $("cabeza").addEventListener("click", (e) => { const cl = e.target.closest("button")?.dataset.col; if (!cl) return; orden = [cl, orden[0] === cl ? -orden[1] : cl === "nombre" ? 1 : cl === "v" || cl === "dv" ? 1 : -1]; pintar(); });
     const fila = (e) => e.target.closest("tr[data-cod]")?.dataset.cod;
