@@ -1,0 +1,41 @@
+# Cosechas: verdor de la zona agropecuaria vs lo normal (Copernicus JRC GDO, fAPAR VIIRS, vía HDX, CC BY 4.0, sin clave).
+# Copernicus publica cada 10 días; una vez al día alcanza. Hora sin otras tareas para que GitHub no la salte.
+name: Cosechas (Copernicus)
+
+on:
+  schedule:
+    - cron: "53 15 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: actualizar-datos
+  cancel-in-progress: false
+
+jobs:
+  cosechas:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Dependencias
+        run: pip install --quiet numpy rasterio
+      - name: Verdor por departamento
+        run: python actualizar_cosechas.py
+      - name: Guardar cambios
+        run: |
+          git add data/cosechas.json
+          if git diff --cached --quiet; then
+            echo "Sin cambios."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "datos: verdor agropecuario Copernicus ($(date -u +%Y-%m-%dT%H:%MZ))"
+          git pull --rebase --quiet
+          git push

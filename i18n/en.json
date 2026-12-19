@@ -1286,5 +1286,19 @@
  "// Vigía se separa en cuatro áreas: cada capa va en la de su uso principal; el tema anterior queda para el buscador.": "// Vigía is split into four areas: each layer goes in its main use; the old theme stays for search.",
  "fires quakes rain48 storms rivers rain24 rainsat floods landslide gdacs volcanoes wind waves hurricanes hzcyclone hzflood hzvolcano riskcyclone riskflood lightning lecz cloudtop": "fires quakes rain48 storms rivers rain24 rainsat floods landslide gdacs volcanoes wind waves hurricanes hzcyclone hzflood hzvolcano riskcyclone riskflood lightning lecz cloudtop",
  "air aod no2 so2 dust meteo lstday lstnight health rh rain7d": "air aod no2 so2 dust meteo lstday lstnight health rh rain7d",
- "ndvi soil drought crops": "ndvi soil drought crops"
+ "ndvi soil drought crops cosechas": "ndvi soil drought crops cosechas",
+ "HN-GD": "HN-GD",
+ "<b>{0}</b><br>Verdor vs lo normal: <b>{1}</b><br>Zona en estrés: {2} %<br>{3} % visible sin nubes{4}": "<b>{0}</b><br>Greenness vs normal: <b>{1}</b><br>Area under stress: {2}%<br>{3}% visible without clouds{4}",
+ "<br>Sobre todo sabana natural, no cultivo": "<br>Mostly natural savanna, not cropland",
+ "Década del {0} (fecha del dato de Copernicus).{1}{2}": "10-day period of {0} (Copernicus data date).{1}{2}",
+ " Dato provisional.": " Provisional data.",
+ " Copernicus no ha publicado una década más nueva.": " Copernicus has not published a newer 10-day period.",
+ "Cultivos más secos que lo normal": "Crops drier than normal",
+ "Copernicus (JRC), década del {0}. 0 es lo normal; −1 o menos es estrés. <a href=\"cosechas\">Ver el tablero de cosechas</a>.": "Copernicus (JRC), 10-day period of {0}. 0 is normal; −1 or lower is stress. <a href=\"cosechas\">See the harvest dashboard (Spanish)</a>.",
+ "<li><button data-lat=\"{0}\" data-lon=\"{1}\"><span>{2}</span><span class=\"v\">{3}</span><small>{4} % en estrés</small></button></li>": "<li><button data-lat=\"{0}\" data-lon=\"{1}\"><span>{2}</span><span class=\"v\">{3}</span><small>{4}% under stress</small></button></li>",
+ "Cultivos: verdor vs lo normal": "Crops: greenness vs normal",
+ "Copernicus, Observatorio Mundial de Sequía (JRC): <a href=\"https://data.humdata.org/dataset/hnd-anomalies-fapar-viirs\">fAPAR VIIRS</a>. Zona agropecuaria: ESA WorldCover 2021": "Copernicus Global Drought Observatory (JRC): <a href=\"https://data.humdata.org/dataset/hnd-anomalies-fapar-viirs\">fAPAR VIIRS</a>. Farmland: ESA WorldCover 2021",
+ "CC BY 4.0": "CC BY 4.0",
+ "Celdas de ~9 km promediadas por departamento sobre la zona agropecuaria (cultivo, pasto y milpa). No separa maíz de frijol ni de potrero: mide verdor, no cosecha.": "~9 km cells averaged per department over farmland (crops, grass and hillside maize plots). It cannot tell maize from beans or pasture: it measures greenness, not harvest.",
+ "Si los cultivos están más secos o más verdes que lo normal para esta época del año, cada 10 días.": "Whether crops are drier or greener than normal for this time of year, every 10 days."
 }
