@@ -1065,7 +1065,7 @@ window.lugarES = (s) => {
   function dibujarMedida() {
     capaMedir?.remove();
     const estilo = { color: "#F2B045", weight: 3, opacity: 0.95 };
-    const partes = [L.polyline(puntosMedir, estilo), ...puntosMedir.map((p) => L.glifo(p, { radius: 4, color: "#04060A", weight: 1, fillColor: "#F2B045", fillOpacity: 1 }))];
+    const partes = [L.polyline(puntosMedir, estilo), ...puntosMedir.map((p) => L.glifo(p, { forma: "mira", radius: 5, color: "#04060A", weight: 1, fillColor: "#F2B045", fillOpacity: 1 }))];
     if (puntosMedir.length >= 3) partes.unshift(L.polygon(puntosMedir, { ...estilo, weight: 0, fillOpacity: 0.12, fillColor: "#F2B045" }));
     capaMedir = L.layerGroup(partes).addTo(map);
     const total = puntosMedir.reduce((s, p, i) => (i ? s + km([puntosMedir[i - 1].lat, puntosMedir[i - 1].lng], [p.lat, p.lng]) : 0), 0);
@@ -1096,7 +1096,7 @@ window.lugarES = (s) => {
     const visibles = sismos.features.filter((f) => new Date(f.properties.time).getFullYear() <= hasta);
     capaSismos = L.layerGroup(visibles.map((f) => {
       const [lon, lat, prof] = f.geometry.coordinates, M = f.properties.mag, y = new Date(f.properties.time).getFullYear();
-      const c = L.glifo([lat, lon], { forma: "rombo", radius: 3 + (M - 5.5) * 6, color: NOCHE, weight: 1, opacity: 0.5, fillColor: y >= 2000 ? "#FF4D4D" : y >= 1950 ? "#F5A623" : "#9AA8C0", fillOpacity: 0.8 });
+      const c = L.glifo([lat, lon], { forma: "sismo", radius: 2.6 + (M - 5.5) * 5, color: NOCHE, weight: 1, opacity: 0.5, fillColor: y >= 2000 ? "#FF4D4D" : y >= 1950 ? "#F5A623" : "#9AA8C0", fillOpacity: 0.8 });
       c.feature = { properties: { time: f.properties.time } };
       return c.bindTooltip(`M ${M.toFixed(1)}, ${y}, ${Math.round(prof)} km de profundidad<br>${esc(lugarES(f.properties.place || ""))}`);
     })).addTo(map);
@@ -1138,7 +1138,7 @@ window.lugarES = (s) => {
       if (m.mediana_despues < m.rango_bajo) varias.push([id, m]);
       else if (m.primera[1] < m.rango_bajo) una.push([id, m]);
     }
-    const marca = ([id, m], color) => L.glifo(C[id].c, { radius: 7, color: NOCHE, weight: 1, opacity: 0.6, fillColor: color, fillOpacity: 0.9 })
+    const marca = ([id, m], color) => L.glifo(C[id].c, { forma: "bombilla", radius: 8, color: NOCHE, weight: 1, opacity: 0.6, fillColor: color, fillOpacity: 0.9 })
       .bindTooltip(`${esc(m.n)}: primera noche despejada ${m.primera[1]} % de su luz normal (${m.primera[0]})`)
       .bindPopup(`<b>${esc(m.n)}</b> (${m.p})<br>Primera noche despejada después de ${esc(apagon.evento)}: <b>${m.primera[1]} %</b> de su luz normal (${m.primera[0]}).<br>Valor típico de ${m.despues.length} noches sin nubes: <b>${m.mediana_despues} %</b>. En una noche normal no baja de ${m.rango_bajo} %.<br>Noche por noche: ${m.despues.map(([d, v]) => `${d.slice(5)} ${v} %`).join(", ")}<br><small style="color:#55627A">Una sola noche baja puede ser una nube que el filtro no vio. Confirmar con la empresa eléctrica (ENEE, distribuidoras) y COPECO.</small>`, { maxWidth: 300 });
     capaApagon = L.layerGroup([...una.map((x) => marca(x, "#F5A623")), ...varias.map((x) => marca(x, "#FF4D4D"))]).addTo(map);
@@ -1165,7 +1165,7 @@ window.lugarES = (s) => {
     if (!fallas?.volcanes) { sinDatos("Todavía no hay datos de fallas y volcanes en el sitio (falta correr exportar_fallas_volcanes.py)."); $("t-fallas").setAttribute("aria-pressed", "false"); return; }
     const lineas = L.geoJSON(fallas.fallas, { style: (f) => ({ color: COLOR_FALLA(f.properties.tipo), weight: 2, opacity: 0.85, dashArray: /Subduction/.test(f.properties.tipo) ? "6 4" : null }) })
       .bindTooltip((l) => `${l.feature.properties.n ? esc(l.feature.properties.n) + ": " : ""}falla ${MOV(l.feature.properties.tipo)}`);
-    const volcanes = fallas.volcanes.map((v) => L.marker([v.lat, v.lon], { keyboard: false, icon: L.divIcon({ className: "", iconSize: [14, 12], iconAnchor: [7, 10], html: `<div class="volcan" style="--v:${v.ultima >= 1900 ? "#FF4D4D" : "#9AA8C0"}"></div>` }) })
+    const volcanes = fallas.volcanes.map((v) => L.marker([v.lat, v.lon], { keyboard: false, icon: L.divIcon({ className: "", iconSize: [18, 18], iconAnchor: [9, 13], html: L.glifoSVG("volcan", 18, v.ultima >= 1900 ? "#FF4D4D" : "#9AA8C0", "#04060A", 1.2) }) })
       .bindTooltip(`${esc(nombreVolcan(v.n))} (${esc(v.pais)}): ${erupcion(v.ultima)}`)
       .bindPopup(`<b>${esc(nombreVolcan(v.n))}</b>, ${esc(v.pais)}<br>${esc(v.tipo)}${v.alt ? `, ${num(v.alt)} m` : ""}<br>${erupcion(v.ultima)}<br><a href="https://volcano.si.edu/volcano.cfm?vn=${v.id}" rel="noopener">Ficha del Smithsonian</a>`));
     capaFallas = L.layerGroup([lineas, ...volcanes]).addTo(map);
@@ -1604,9 +1604,9 @@ ${filas.map((f, i) => `<tr><td class="n">${i + 1}</td><td>${esc(f.t)}</td><td${f
     capaCercana?.remove();
     const linea = (c, color) => L.polyline([p, [lat_(c.e), lon_(c.e)]], { color, weight: 1.5, opacity: 0.7, dashArray: "4 4", interactive: false });
     capaCercana = L.layerGroup([
-      L.glifo(p, { radius: 6, color: NOCHE, weight: 2, fillColor: "#EEF1F5", fillOpacity: 1 }),
-      ...salud.flatMap((c) => [linea(c, "#FF8A7A"), L.glifo([lat_(c.e), lon_(c.e)], { ...ESTILO.salud, radius: 6 }).bindTooltip(esc(c.e.tags?.name || tipo(c.e.tags)))]),
-      ...alb.flatMap((c) => [linea(c, "#F2B045"), L.glifo([lat_(c.e), lon_(c.e)], { color: "#F2B045", weight: 3, fill: false, radius: 7 }).bindTooltip(esc(c.e.nombre))]),
+      L.glifo(p, { forma: "pin", radius: 9, color: NOCHE, weight: 1.4, fillColor: "#EEF1F5", fillOpacity: 1 }),
+      ...salud.flatMap((c) => [linea(c, "#FF8A7A"), L.glifo([lat_(c.e), lon_(c.e)], { ...ESTILO.salud, forma: esHospital(c.e) ? "hospital" : "clinica", radius: 7 }).bindTooltip(esc(c.e.tags?.name || tipo(c.e.tags)))]),
+      ...alb.flatMap((c) => [linea(c, "#F2B045"), L.glifo([lat_(c.e), lon_(c.e)], { forma: "casa", color: NOCHE, weight: 1.2, fillColor: "#F2B045", fillOpacity: 1, radius: 7 }).bindTooltip(esc(c.e.nombre))]),
     ]).addTo(map);
     map.fitBounds(capaCercana.getLayers().filter((c) => c.getLatLng).map((c) => c.getLatLng()).reduce((b, ll) => b.extend(ll), L.latLngBounds([p, p])), { padding: [40, 40], maxZoom: 13, animate: !reducido });
     const fila = (c, nombre, detalle) => `<li><b style="color:var(--sobre-noche)">${num(c.d, 1)} km</b> ${esc(nombre)}${detalle ? ` <span>(${esc(detalle)})</span>` : ""}</li>`;
@@ -1733,7 +1733,7 @@ ${filas.map((f, i) => `<tr><td class="n">${i + 1}</td><td>${esc(f.t)}</td><td${f
     bosque = bosque || (await cargar("data/bosque_mosquitia.json"));
     if (!bosque?.puntos?.length) { sinDatos("Todavía no hay datos de pérdida de bosque en el sitio (falta correr exportar_bosque.py)."); $("t-bosque").setAttribute("aria-pressed", "false"); panelBosque.classList.remove("on"); return; }
     const lienzo = L.canvas({ padding: 0.2 });
-    const punto = ([la, lo, f, p, u]) => L.glifo([la, lo], { renderer: lienzo, radius: Math.min(6, 1.2 + Math.sqrt(f + p) * 0.45), color: NOCHE, weight: 0.5, opacity: 0.5, fillColor: colorBosque(u), fillOpacity: 0.8 })
+    const punto = ([la, lo, f, p, u]) => L.glifo([la, lo], { forma: "hoja", renderer: lienzo, radius: Math.min(6, 1.2 + Math.sqrt(f + p) * 0.45), color: NOCHE, weight: 0.5, opacity: 0.5, fillColor: colorBosque(u), fillOpacity: 0.8 })
       .bindTooltip(`${num(f + p, 1)} ha con pérdida: ${num(f, 1)} ha fuerte (más de la mitad de la vegetación) y ${num(p, 1)} ha parcial. Última detección: ${u}`);
     const vistosBosque = [];
     capaBosque = L.superficie([], { modo: "densidad", radioM: 1200, radioMin: 12, aporte: 0.25,
@@ -1835,7 +1835,7 @@ ${filas.map((f, i) => `<tr><td class="n">${i + 1}</td><td>${esc(f.t)}</td><td${f
       <p style="margin:6px 0 0;color:var(--sobre-noche-tenue)">${filas.length > 15 ? `Se muestran 15 de ${filas.length}. ` : ""}${P.nota}</p>
       <div class="ciudades"><button type="button" id="t-preg-csv">Descargar la respuesta (CSV)</button></div>` : `<p>Sin resultados con los datos actuales.</p>`;
     const conLugar = filas.filter((f) => f.lat && f.lon);
-    capaPreguntas = L.layerGroup(conLugar.map((f) => L.glifo([f.lat, f.lon], { radius: 6, color: NOCHE, weight: 1, opacity: 0.6, fillColor: "#F2B045", fillOpacity: 0.9 }).bindTooltip(esc(String(f.fila[0]))))).addTo(map);
+    capaPreguntas = L.layerGroup(conLugar.map((f) => L.glifo([f.lat, f.lon], { forma: "dato", radius: 7, color: NOCHE, weight: 1, opacity: 0.6, fillColor: "#F2B045", fillOpacity: 0.9 }).bindTooltip(esc(String(f.fila[0]))))).addTo(map);
     if (conLugar.length) map.fitBounds(L.latLngBounds(conLugar.map((f) => [f.lat, f.lon])).pad(0.2), { animate: !reducido, maxZoom: 12 });
     avisar(`${filas.length} resultado(s). ${P.nota}`);
     $("t-preg-csv")?.addEventListener("click", () => {

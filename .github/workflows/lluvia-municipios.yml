@@ -7,6 +7,7 @@ name: Lluvia por municipio
 on:
   schedule:
     - cron: "13 5,11,17,23 * * *"
+    - cron: "43 5,11,17,23 * * *"    # segundo intento
   workflow_dispatch:
 
 permissions:

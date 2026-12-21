@@ -5,6 +5,7 @@ name: Lluvia acumulada (satélite)
 on:
   schedule:
     - cron: "29 * * * *"
+    - cron: "59 * * * *"    # segundo intento: GitHub se salta horarios cuando está cargado
   workflow_dispatch:
 permissions:
   contents: write

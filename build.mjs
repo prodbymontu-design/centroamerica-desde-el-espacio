@@ -114,6 +114,7 @@ await cp("favicon.svg", `${SALIDA}/favicon.svg`);
 
 // Funciones nuevas (tarjeta, modo crisis, historia, repeticion)
 await cp("funciones.js", `${SALIDA}/funciones.js`);
+await cp("glifos.js", `${SALIDA}/glifos.js`);
 
 // Redirecciones de páginas retiradas (Cloudflare las lee de dist/_redirects)
 await cp("_redirects", `${SALIDA}/_redirects`);

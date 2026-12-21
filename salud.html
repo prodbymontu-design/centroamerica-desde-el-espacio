@@ -184,7 +184,7 @@ th button{all:unset;cursor:pointer;display:inline-block;padding:2px 0}th button:
     </section>
   </div>
 </main>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script><script src="glifos.js"></script>
 <script>
 (() => {
   const $ = (id) => document.getElementById(id);
@@ -342,7 +342,7 @@ th button{all:unset;cursor:pointer;display:inline-block;padding:2px 0}th button:
       l.bindTooltip(() => `<b>${esc(p.nombre)}</b> · ${p.pais === "HN" ? "Honduras" : "El Salvador"}<br>Lluvia 7 días: <b>${p.d7 == null ? "sin dato" : num(p.d7, 1) + " mm"}</b>${p.max7 != null ? ` · máx. ${num(p.max7, 0)} mm` : ""}<br>Últimas 24 h: ${p.h24 == null ? "—" : num(p.h24, 1) + " mm"}${LN[p.codigo]?.r1h != null ? `<br>Último mes: ${num(LN[p.codigo].r1h, 0)} mm, ${Math.round(LN[p.codigo].r1q)} % de lo normal (${num(LN[p.codigo].r1h_avg, 0)} mm)` : ""}<br>Hospitales ${p.hosp} · clínicas ${p.clin}${p.celdas ? `<br><span style="color:#6B7B8D">${p.celdas} celda${p.celdas > 1 ? "s" : ""} de satélite</span>` : ""}`, { className: "dep", sticky: true });
       l.on("mouseover", () => resaltar(p.codigo, true)); l.on("mouseout", () => resaltar(p.codigo, false)); } }).addTo(mapa);
     const lienzo = L.canvas({ padding: 0.3 });
-    hosp.filter((e) => esHosp(e.tags || {})).forEach((e) => L.circleMarker([e.lat, e.lon], { renderer: lienzo, radius: 2.4, weight: 0.6, color: "#0A0E13", fillColor: "#FF6B7A", fillOpacity: 0.95, interactive: false }).addTo(mapa));
+    hosp.filter((e) => esHosp(e.tags || {})).forEach((e) => L.glifo([e.lat, e.lon], { forma: "hospital", renderer: lienzo, radius: 3.4, weight: 0.7, color: "#0A0E13", fillColor: "#FF6B7A", fillOpacity: 0.95, interactive: false }).addTo(mapa));
     // Tabla ordenable; pasar sobre una fila resalta el departamento y tocarla lo encuadra.
     const COLS = [["nombre", "Departamento", false], ["d7", "7 d media", true], ["max7", "7 d máx.", true], ["h24", "24 h", true], ["hosp", "Hosp.", true], ["clin", "Clín.", true]];
     let orden = ["d7", -1];
@@ -367,12 +367,15 @@ th button{all:unset;cursor:pointer;display:inline-block;padding:2px 0}th button:
     const sost = filas.filter((p) => p.d7 >= LLUVIA_SOSTENIDA).sort((a, b) => b.d7 - a.d7);
     const intensa = filas.filter((p) => p.max7 >= LLUVIA_INTENSA && !(p.d7 >= LLUVIA_SOSTENIDA)).sort((a, b) => b.max7 - a.max7);
     const pocos = sost.filter((p) => p.hosp <= 2);
+    // Si NOAA no publicó parte de la semana, la media de 7 días queda en blanco (sumar lo que hay mostraría menos lluvia de la que cayó).
+    const huecoSemana = lluvia && lluvia.d7 && !lluvia.d7.completo ? lluvia.d7.faltan_medias_horas : 0;
     SEN.lluvia = !lluvia ? [{ cls: "falta", tag: "falta", txt: "Sin copia de lluvia del satélite: sin señales de lluvia.", crit: "" }] : [
       ...(sost.length ? [{ cls: "lluvia", tag: "agua estancada", html: `Lluvia sostenida en ${sost.length} departamento${sost.length > 1 ? "s" : ""}: ${sost.map(btn).join(" · ")}. Condición favorable para criaderos del zancudo del dengue; si hay más casos, suelen notarse semanas después.`, crit: `CMORPH2 · media de 7 días ≥ ${LLUVIA_SOSTENIDA} mm` }] : []),
       ...(humedo.length ? [{ cls: "lluvia", tag: "mes húmedo", html: `Último mes más lluvioso que lo normal: ${humedo.map((p) => `<button type="button" data-ir="${esc(p.codigo)}">${esc(p.nombre)}</button> ${Math.round(LN[p.codigo].r1q)} %`).join(" · ")}. Más agua de lo habitual para criaderos.`, crit: `PMA/CHIRPS · ≥ 130 % de lo normal y ≥ ${MES_MIN} mm en el mes` }] : []),
       ...(intensa.length ? [{ cls: "lluvia", tag: "lluvia puntual", html: `Lluvia fuerte en parte del departamento: ${intensa.map((p) => `<button type="button" data-ir="${esc(p.codigo)}">${esc(p.nombre)}</button> máx. ${num(p.max7, 0)} mm`).join(" · ")}.`, crit: `CMORPH2 · alguna celda de ~27 km ≥ ${LLUVIA_INTENSA} mm en 7 días` }] : []),
       ...(pocos.length ? [{ cls: "lluvia", tag: "cruce", html: `Con lluvia sostenida y 2 hospitales o menos en el mapa: ${pocos.map((p) => `<button type="button" data-ir="${esc(p.codigo)}">${esc(p.nombre)}</button> (${p.hosp})`).join(" · ")}.`, crit: "CMORPH2 × OpenStreetMap · OSM puede no tener todos los hospitales" }] : []),
     ];
+    if (huecoSemana) SEN.lluvia.push({ cls: "falta", tag: "incompleto", txt: `NOAA no publicó ${Math.round(huecoSemana / 2)} horas de la última semana: la lluvia de 7 días queda en blanco hasta tener la semana completa, para no mostrar menos lluvia de la que cayó. La de 24 horas sí está completa.`, crit: "NOAA CPC CMORPH2 · ver nota bajo el mapa" });
     pintarSenales();
     $("senales").addEventListener("click", (e) => { const c = e.target.closest("[data-ir]")?.dataset.ir; if (c) { ir(c); $("mapa").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "center" }); } });
     $("filas").addEventListener("keydown", (e) => { if (e.key === "Enter") { const c = fila(e); if (c) ir(c); } });

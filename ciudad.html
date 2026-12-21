@@ -7,7 +7,7 @@
 <meta name="description" content="Tu ciudad colonia por colonia: ríos, servicios, pendientes, fuego y lluvia, con la fuente y la fecha de cada dato.">
 <meta name="theme-color" content="#000000">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
-<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script><script src="glifos.js"></script>
 <style>
 :root{--fondo:#05070c;--panel:rgba(14,15,19,.92);--borde:rgba(255,255,255,.14);--tinta:#F2F3F5;--tenue:#A8ABB3;--suave:rgba(255,255,255,.06);
   --rio:#4CC3FF;--via:#9AA0AA;--puente:#FFD27A;--salud:#FF6B6B;--escuela:#8FD3A8;--bomberos:#FF8A3D;--policia:#7FA2E0;--colonia:#E7E9EE;--alerta:#FF6B5E;
@@ -43,7 +43,7 @@ h1{font-size:1.35rem;letter-spacing:-.02em;margin:2px 0 0}h2{font-size:.78rem;le
 .ayuda{position:fixed;z-index:1000;right:12px;top:60px}
 @media (max-width:760px){.aviso{left:12px;right:12px;transform:none;max-width:none;font-size:12px;padding:7px 10px}.ayuda{top:calc(env(safe-area-inset-top,0px) + 62px)}}
 .glifo{background:none;border:0}
-.srv{display:grid;place-items:center;width:22px;height:22px;border-radius:6px;color:#05070c;font:800 12px/1 var(--familia);box-shadow:0 0 0 2px rgba(0,0,0,.55),0 2px 6px rgba(0,0,0,.4)}
+.srv-g{width:22px;height:22px;filter:drop-shadow(0 1px 3px rgba(0,0,0,.65))}.srv{display:grid;place-items:center;width:22px;height:22px;border-radius:6px;color:#05070c;font:800 12px/1 var(--familia);box-shadow:0 0 0 2px rgba(0,0,0,.55),0 2px 6px rgba(0,0,0,.4)}
 .llama{transform-origin:50% 90%;animation:titila 1.4s ease-in-out infinite alternate;filter:drop-shadow(0 0 4px rgba(255,138,61,.7))}
 @keyframes titila{0%{transform:scale(.94,1) rotate(-2deg)}100%{transform:scale(1,1.06) rotate(2deg)}}
 .leaflet-tooltip.etiqueta{background:transparent;border:0;box-shadow:none;color:var(--colonia);font:600 11px/1.2 var(--familia);text-shadow:0 0 3px var(--fondo),0 0 3px var(--fondo)}
@@ -95,6 +95,7 @@ h2{font-size:.8125rem}
   L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}", { maxZoom: 17, maxNativeZoom: 16, attribution: "Mapa base: Esri, HERE, Garmin" }).addTo(map);
   map.attributionControl.addAttribution("© colaboradores de OpenStreetMap (ODbL)");
 
+  const SRV_FORMA = { hospital: "hospital", salud: "clinica", escuela: "escuela", bomberos: "bomberos", policia: "placa" };
   const SRV = { hospital: ["H", "var(--salud)", "Hospitales"], salud: ["+", "#FFB3B3", "Centros de salud"], escuela: ["E", "var(--escuela)", "Escuelas"], bomberos: ["B", "var(--bomberos)", "Bomberos"], policia: ["P", "var(--policia)", "Policía"] };
   const LLAMA = '<svg class="llama" width="16" height="20" viewBox="0 0 20 25" aria-hidden="true"><path d="M10 1c1.5 4 6.5 7 6.5 13.2A6.5 6.5 0 0 1 3.5 14.2C3.5 10.6 6 9 6.3 6.2c1.6 1.6 2.3 3.2 2.1 5.2C10 9.6 9.7 5 10 1z" fill="#FF8A3D"/><path d="M10 12c1 1.6 2.6 2.8 2.6 4.9a2.6 2.6 0 0 1-5.2 0c0-1.5 1.4-2.6 2.6-4.9z" fill="#FFE3A3"/></svg>';
   let indice = null, ciudad = null, capas = {}, datos = {}, modoAyuda = false, capaAyuda = null, seleccion = null;
@@ -134,7 +135,7 @@ h2{font-size:.8125rem}
         onEachFeature: (f, l) => f.properties.nombre && l.bindTooltip(`${f.properties.tipo === "puente" ? "Puente" : "Vía"}: ${esc(f.properties.nombre)}`) }); }
     if (id === "servicios") { const g = await una(base + "servicios.geojson"); datos.servicios = g;
       return L.geoJSON(g, { filter: (f) => SRV[f.properties.tipo], pointToLayer: (f, ll) => { const [letra, color, nombre] = SRV[f.properties.tipo];
-        return L.marker(ll, { icon: L.divIcon({ className: "glifo srv-toque", iconSize: [22, 22], html: `<div class="srv" style="background:${color}" aria-hidden="true">${letra}</div>` }), alt: nombre })
+        return L.marker(ll, { icon: L.divIcon({ className: "glifo srv-toque", iconSize: [22, 22], html: `<div class="srv-g" aria-hidden="true">${L.glifoSVG(SRV_FORMA[f.properties.tipo] || "pin", 22, color, "#05070c", 1.3)}</div>` }), alt: nombre })
           .bindTooltip(`${esc(f.properties.nombre || "Sin nombre en OSM")} · ${nombre.toLowerCase()}`); } }); }
     if (id === "pendiente") { const m = await una(base + "pendiente.json"); datos.pendiente = m;
       return L.imageOverlay(base + "pendiente.png", m.limites, { opacity: .85, interactive: false }); }

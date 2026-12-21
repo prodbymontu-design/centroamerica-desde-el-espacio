@@ -12,6 +12,7 @@ name: Actualizar datos
 on:
   schedule:
     - cron: "17 * * * *"    # NHC y GDACS
+    - cron: "47 * * * *"    # NHC y GDACS, segundo intento: GitHub se salta horarios cuando está cargado
     - cron: "41 */6 * * *"  # TLE de la EEI, oleaje y volcanes
     - cron: "52 */3 * * *"  # Focos de calor FIRMS, viento y lluvia de 48 h
     - cron: "23 7 * * 1"    # OSM (lunes 07:23 UTC)
@@ -43,6 +44,7 @@ jobs:
         run: |
           case "${{ github.event.schedule }}" in
             "17 * * * *")   que=nhc ;;
+            "47 * * * *")   que=nhc ;;
             "41 */6 * * *") que=tle ;;
             "52 */3 * * *") que=focos ;;
             "23 7 * * 1")   que=osm ;;

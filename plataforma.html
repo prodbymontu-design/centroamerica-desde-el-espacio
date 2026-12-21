@@ -181,8 +181,8 @@ th{font-weight:700;color:var(--tenue);font-size:.8125rem}
 /* Agrupador (Leaflet.markercluster): transición al separar y juntar */
 .leaflet-cluster-anim .leaflet-marker-icon{transition:transform .35s ease-out,opacity .35s ease-in}
 .leaflet-cluster-spider-leg{transition:stroke-dashoffset .35s ease-out,stroke-opacity .35s ease-in}
-.flecha-viento{display:block;width:18px;text-align:center;color:#DCEBFF;font:700 14px/18px var(--familia);text-shadow:0 0 3px #04060A}
-.iss-icon{width:14px;height:14px;border-radius:50%;background:#fff;box-shadow:0 0 0 2px #04060A,0 0 10px 3px rgba(207,239,255,.85)}
+.flecha-viento{display:block;width:18px;height:18px;color:#DCEBFF;filter:drop-shadow(0 0 2px #04060A)}
+.iss-icon{width:24px;height:24px;filter:drop-shadow(0 0 5px rgba(207,239,255,.95))}
 .spark{display:block;width:100%;height:46px}
 .legal{margin:clamp(56px,8vw,96px) 0 0;padding-top:32px;border-top:1px solid var(--linea);color:var(--tenue);font-size:.875rem;max-width:var(--medida)}
 /* Leyenda y buscador sobre el mapa: piezas de la placa oscura */
@@ -196,7 +196,7 @@ th{font-weight:700;color:var(--tenue);font-size:.8125rem}
 .legend small{display:block;color:var(--sobre-noche-tenue);margin-top:3px}
 .lg-steps{display:flex;flex-wrap:wrap;gap:4px 10px;margin-top:4px}
 .lg-steps span{display:inline-flex;align-items:center;gap:5px}
-.lg-steps i{width:12px;height:12px;border-radius:2px;display:inline-block;box-shadow:0 0 0 1px rgba(255,255,255,.5)}
+.lg-steps i{width:12px;height:12px;border-radius:2px;display:inline-block;box-shadow:0 0 0 1px rgba(255,255,255,.5)}.lg-steps i.lg-g{width:16px;height:16px;border-radius:0;box-shadow:none;background:none;flex:none}
 .lg-note{margin:6px 0 2px;color:var(--sodio);font-size:12px}
 .search{padding:6px;max-width:min(330px,calc(100vw - 110px))}
 .search form{display:flex;gap:6px}
@@ -205,7 +205,7 @@ th{font-weight:700;color:var(--tenue);font-size:.8125rem}
 .search-msg{margin:4px 2px 0;font-size:12px;max-width:300px}
 .search-msg:empty{display:none}
 .pop-list{margin:6px 0 4px;padding-left:16px}
-.gdacs-icono{width:28px;height:28px;margin:8px;border-radius:50%;background:var(--v);color:var(--t);font:800 14px/28px var(--familia);text-align:center;box-shadow:0 0 0 2px #04060A,0 0 0 3px rgba(255,255,255,.7)}
+.gdacs-icono{width:30px;height:30px;margin:7px;filter:drop-shadow(0 0 1px rgba(255,255,255,.9)) drop-shadow(0 0 7px var(--v))}
 </style>
 <style>
 /* Pantalla de carga del mapa */
@@ -279,7 +279,7 @@ th{font-weight:700;color:var(--tenue);font-size:.8125rem}
 <p class="legal">© 2026 Iso Corporations. Todos los derechos reservados. Prohibida la copia o reutilización del código y el diseño sin autorización escrita. Los datos pertenecen a sus fuentes, citadas en cada página.</p>
 </section>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script><script src="funciones.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script><script src="glifos.js"></script><script src="funciones.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/satellite.js/5.0.0/satellite.min.js"></script>
 <script src="vivo.js"></script>
 <script>
@@ -729,6 +729,7 @@ function spark(vals){
 // salen en la lista de en curso). Se quedan los que caen en la región o nombran a uno de los dos países.
 const GDACS_API="https://www.gdacs.org/gdacsapi/api/events/geteventlist/";
 const GDACS_COLOR={Green:"#3FA34D",Orange:"#F28C28",Red:"#D7263D"}, GDACS_NIVEL={Green:"verde",Orange:"naranja",Red:"roja"};
+const GDACS_FORMA={EQ:"sismo",TC:"ciclon",FL:"gota",VO:"volcan",DR:"sol",WF:"llama"};
 const GDACS_TIPO={EQ:["Sismo","S"],TC:["Ciclón tropical","C"],FL:["Inundación","I"],VO:["Volcán","V"],DR:["Sequía","Q"],WF:["Incendio forestal","F"]};
 const GDACS_ZONA={s:9.5,n:19.5,w:-93,e:-80.5};
 const GDACS_MAX_H=12;  // la copia en data/ se renueva cada hora (o cada 6 h si no cambia)
@@ -799,7 +800,7 @@ const LAYERS=[
     const d=await fetchJSON("https://earthquake.usgs.gov/fdsnws/event/1/query?"+q);
     const feats=d.features||[]; quakesLast=feats;
     const g=L.geoJSON(feats,{pointToLayer:(f,ll)=>{const m=f.properties.mag||0;
-      return (L.glifo||L.circleMarker)(ll,{forma:"rombo",radius:3+m*2.2,color:"#fff",weight:1,fillColor:m>=5?"#FF4D4D":m>=4?"#FF8A45":"#F5D06B",fillOpacity:.8});},
+      return (L.glifo||L.circleMarker)(ll,{forma:"sismo",radius:2.6+m*1.9,color:"#fff",weight:1,fillColor:m>=5?"#FF4D4D":m>=4?"#FF8A45":"#F5D06B",fillOpacity:.8});},
       onEachFeature:(f,l)=>{const p=f.properties;l.bindPopup(`<b>M ${p.mag?.toFixed(1)}</b>, ${esc((window.lugarES||String)(p.place||""))}<br>${fmtDate(new Date(p.time))}<br>Profundidad: ${f.geometry.coordinates[2]?.toFixed(0)} km<br><a href="${esc(p.url)}" target="_blank" rel="noopener">Ficha USGS</a>`);}});
     // Los de la última semana laten (vivo.js): ondas más grandes con más magnitud, más vivas si son recientes.
     const recientes=feats.map(f=>({lat:f.geometry.coordinates[1],lon:f.geometry.coordinates[0],mag:f.properties.mag||0,horas:(Date.now()-f.properties.time)/36e5}));
@@ -932,7 +933,7 @@ const LAYERS=[
     if(VIVO.reducido){
       // Sin movimiento: una flecha por cada dos puntos de la cuadrícula.
       for(let f=0;f<d.filas;f+=2) for(let c=0;c<d.columnas;c+=2){ const i=f*d.columnas+c, u=d.u[i], v=d.v[i], deg=Math.atan2(u,v)*180/Math.PI;
-        L.marker([d.norte-f*d.paso,d.oeste+c*d.paso],{icon:L.divIcon({className:"",iconSize:[18,18],html:`<span class="flecha-viento" style="transform:rotate(${deg.toFixed(0)}deg)">↑</span>`}),keyboard:false,interactive:false}).addTo(g); }
+        L.marker([d.norte-f*d.paso,d.oeste+c*d.paso],{icon:L.divIcon({className:"",iconSize:[18,18],html:`<span class="flecha-viento">${L.flechaSVG(deg)}</span>`}),keyboard:false,interactive:false}).addTo(g); }
     } else {
       let sis=null; g.on("add",()=>{ sis=VIVO.viento(map,d); }); g.on("remove",()=>{ sis?.quitar(); sis=null; });
     }
@@ -954,7 +955,7 @@ const LAYERS=[
     if(VIVO.reducido){
       for(let f=0;f<d.filas;f+=2) for(let c=0;c<d.columnas;c+=2){ const i=f*d.columnas+c; if(d.altura[i]==null) continue;
         const deg=Math.atan2(d.u[i],d.v[i])*180/Math.PI;
-        L.marker([d.norte-f*d.paso,d.oeste+c*d.paso],{icon:L.divIcon({className:"",iconSize:[18,18],html:`<span class="flecha-viento" style="transform:rotate(${deg.toFixed(0)}deg)">↑</span>`}),keyboard:false,interactive:false}).addTo(g); }
+        L.marker([d.norte-f*d.paso,d.oeste+c*d.paso],{icon:L.divIcon({className:"",iconSize:[18,18],html:`<span class="flecha-viento">${L.flechaSVG(deg)}</span>`}),keyboard:false,interactive:false}).addTo(g); }
     } else {
       let sis=null; g.on("add",()=>{ sis=VIVO.olas(map,d); }); g.on("remove",()=>{ sis?.quitar(); sis=null; });
     }
@@ -1052,11 +1053,11 @@ const LAYERS=[
  {id:"gdacs",group:"Riesgos",name:"Alertas internacionales (GDACS)",kind:"Alerta automática",
   src:'<a href="https://www.gdacs.org/">GDACS</a> (Naciones Unidas y Comisión Europea)',lic:"Uso libre citando a GDACS",lim:"Alertas automáticas calculadas por modelos según el tamaño del evento y la gente expuesta. Verde: impacto bajo; naranja: medio; rojo: alto. No reemplazan a COPECO ni a Protección Civil.",
   note:"Sismos, ciclones, inundaciones, volcanes, sequías e incendios activos que tocan la región.",
-  legend:{html:`<div class="lg-steps"><span><i style="background:#3FA34D"></i>Verde</span><span><i style="background:#F28C28"></i>Naranja</span><span><i style="background:#D7263D"></i>Rojo</span></div><small>Nivel de alerta de GDACS para cada evento.</small>`},
+  legend:{html:`<div class="lg-steps"><span><i style="background:#3FA34D"></i>Verde</span><span><i style="background:#F28C28"></i>Naranja</span><span><i style="background:#D7263D"></i>Rojo</span></div><div class="lg-steps"><span><i class="lg-g">${L.glifoSVG("sismo",16,"#C9D3E0","#04060A",1)}</i>Sismo</span><span><i class="lg-g">${L.glifoSVG("ciclon",16,"#C9D3E0","#04060A",1)}</i>Ciclón</span><span><i class="lg-g">${L.glifoSVG("gota",16,"#C9D3E0","#04060A",1)}</i>Inundación</span><span><i class="lg-g">${L.glifoSVG("volcan",16,"#C9D3E0","#04060A",1)}</i>Volcán</span><span><i class="lg-g">${L.glifoSVG("sol",16,"#C9D3E0","#04060A",1)}</i>Sequía</span><span><i class="lg-g">${L.glifoSVG("llama",16,"#C9D3E0","#04060A",1)}</i>Incendio</span></div><small>El color es el nivel de alerta de GDACS; la forma, el tipo de evento.</small>`},
   async make(id){
     const eventos=await eventosGDACS(), g=L.layerGroup();
     eventos.forEach(e=>{ const [lon,lat]=e.geometry.coordinates, p=e.properties, c=GDACS_COLOR[p.alertlevel]||GDACS_COLOR.Green;
-      L.marker([lat,lon],{icon:L.divIcon({className:"",iconSize:[44,44],html:`<div class="gdacs-icono" style="--v:${c};--t:${p.alertlevel==="Red"?"#fff":"#04060A"}">${esc(GDACS_TIPO[p.eventtype]?.[1]||"!")}</div>`}),title:`${GDACS_TIPO[p.eventtype]?.[0]||"Evento"}, alerta ${GDACS_NIVEL[p.alertlevel]||p.alertlevel}`})
+      L.marker([lat,lon],{icon:L.divIcon({className:"",iconSize:[44,44],html:`<div class="gdacs-icono" style="--v:${c}">${L.glifoSVG(GDACS_FORMA[p.eventtype]||"aviso",30,c,"#04060A",1.4)}</div>`}),title:`${GDACS_TIPO[p.eventtype]?.[0]||"Evento"}, alerta ${GDACS_NIVEL[p.alertlevel]||p.alertlevel}`})
         .bindPopup(`<b>${esc(GDACS_TIPO[p.eventtype]?.[0]||p.eventtype)}: alerta ${esc(GDACS_NIVEL[p.alertlevel]||p.alertlevel)}</b><br>${esc(p.name)}<br>Desde el ${esc(p.fromdate.slice(0,10))}${p.todate?` hasta el ${esc(p.todate.slice(0,10))}`:""}<br><a href="${esc(p.url?.report||"https://www.gdacs.org/")}" target="_blank" rel="noopener">Reporte de GDACS</a><br><small>Alerta automática de GDACS, no oficial del país.</small>`).addTo(g); });
     // Cada alerta late con su color; más grande y más seguido cuanto más alto el nivel (vivo.js).
     const PULSO={Green:["63,163,77",26,2.6,.5],Orange:["242,140,40",42,1.9,.8],Red:["215,38,61",58,1.3,1]};
@@ -1069,15 +1070,15 @@ const LAYERS=[
  {id:"volcanoes",group:"Riesgos",name:"Volcanes activos esta semana",kind:"Reporte semanal",
   src:'<a href="https://volcano.si.edu/">Smithsonian Institution y USGS</a>, Weekly Volcanic Activity Report; volcanes de la Global Volcanism Program (GVP)',lic:"Uso libre citando al Smithsonian Global Volcanism Program",lim:"Resumen semanal de lo que reportan los observatorios de cada país; texto original en inglés. No es una alerta: la vigilancia oficial es del MARN (El Salvador), COPECO (Honduras), INSIVUMEH (Guatemala) e INETER (Nicaragua).",
   note:"Volcanes de la región con actividad en el último reporte semanal; en gris, los de Honduras y El Salvador.",
-  legend:{html:`<div class="lg-steps"><span><i style="background:#FF6B3D"></i>Con actividad en el reporte</span><span><i style="background:#8A94A8"></i>Volcán de HN o SV sin reporte</span></div>`},
+  legend:{html:`<div class="lg-steps"><span><i class="lg-g">${L.glifoSVG("volcan",16,"#FF6B3D","#04060A",1)}</i>Con actividad en el reporte</span><span><i class="lg-g">${L.glifoSVG("volcan",16,"#8A94A8","#04060A",1)}</i>Volcán de HN o SV sin reporte</span></div>`},
   async make(id){
     const [sem,base]=await Promise.all([fetchJSON("data/volcanes_semana.json",{cache:"no-cache"}),fetchJSON("data/fallas_volcanes.json").catch(()=>null)]);
     if(!Array.isArray(sem?.reportes)) throw new Error("la copia del reporte de volcanes no tiene la forma esperada");
     const g=L.layerGroup(), activos=new Set(sem.reportes.map(r=>r.id));
-    const tri=(c,lado)=>L.divIcon({className:"",iconSize:[44,44],html:`<svg viewBox="0 0 20 20" width="${lado}" height="${lado}" style="margin:${(44-lado)/2}px" aria-hidden="true"><path d="M10 2 19 18H1Z" fill="${c}" stroke="#04060A" stroke-width="1.4"/></svg>`});
-    (base?.volcanes||[]).filter(v=>!activos.has(v.id)).forEach(v=>L.marker([v.lat,v.lon],{icon:tri("#8A94A8",14),title:`Volcán ${v.n}`})
+    const tri=(c,lado)=>L.divIcon({className:"",iconSize:[44,44],html:`<div style="margin:${(44-lado)/2}px">${L.glifoSVG("volcan",lado,c,"#04060A",1.3)}</div>`});
+    (base?.volcanes||[]).filter(v=>!activos.has(v.id)).forEach(v=>L.marker([v.lat,v.lon],{icon:tri("#8A94A8",19),title:`Volcán ${v.n}`})
       .bindPopup(`<b>${esc(v.n)}</b> (${esc(v.pais)})<br>${esc(v.tipo||"")}${v.alt?`, ${v.alt} m`:""}<br>Sin actividad en el último reporte semanal.`).addTo(g));
-    sem.reportes.forEach(r=>L.marker([r.lat,r.lon],{icon:tri("#FF6B3D",24),title:`Volcán ${r.nombre}, con actividad`})
+    sem.reportes.forEach(r=>L.marker([r.lat,r.lon],{icon:tri("#FF6B3D",28),title:`Volcán ${r.nombre}, con actividad`})
       .bindPopup(`<b>${esc(r.nombre)}</b> (${esc(r.pais)}): ${r.nueva?"actividad nueva":"actividad que continúa"}<br><small>Semana: ${esc(r.periodo)}</small><p style="margin:6px 0" lang="en">${esc(r.texto)}</p><small>Texto original en inglés del Smithsonian y el USGS. <a href="https://volcano.si.edu/volcano.cfm?vn=${r.id}" target="_blank" rel="noopener">Ficha del volcán</a></small>`,{maxWidth:320}).addTo(g));
     // Humo que sube de los volcanes con actividad (vivo.js); el de actividad nueva, más denso y con más brillo.
     let humo=null; g.on("add",()=>{ humo=VIVO.humo(map,sem.reportes.map(r=>({lat:r.lat,lon:r.lon,fuerte:r.nueva}))); }); g.on("remove",()=>{ humo?.quitar(); humo=null; });
@@ -1103,7 +1104,7 @@ const LAYERS=[
     if(VIVO.reducido){
       for(let f=0;f<d.filas;f+=2) for(let c=0;c<d.columnas;c+=2){ const i=f*d.columnas+c; if(d.corriente_u[i]==null) continue;
         const deg=Math.atan2(d.corriente_u[i],d.corriente_v[i])*180/Math.PI;
-        L.marker([d.norte-f*d.paso,d.oeste+c*d.paso],{icon:L.divIcon({className:"",iconSize:[18,18],html:`<span class="flecha-viento" style="transform:rotate(${deg.toFixed(0)}deg)">↑</span>`}),keyboard:false,interactive:false}).addTo(g); }
+        L.marker([d.norte-f*d.paso,d.oeste+c*d.paso],{icon:L.divIcon({className:"",iconSize:[18,18],html:`<span class="flecha-viento">${L.flechaSVG(deg)}</span>`}),keyboard:false,interactive:false}).addTo(g); }
     } else { let sis=null; g.on("add",()=>{ sis=VIVO.corrientes(map,d); }); g.on("remove",()=>{ sis?.quitar(); sis=null; }); }
     setStatus(id,"ok",`Corriente más rápida: ${Math.max(...vel).toLocaleString("es",{maximumFractionDigits:2})} m/s (modelo, ${esc(fmtDate(new Date(d.hora_utc+"Z")))}).`);
     return g;
@@ -1176,7 +1177,7 @@ const LAYERS=[
   note:"Posición actual y trayectoria de los próximos 90 minutos.",
   async make(id){
     const sat=await issSatrec(), g=L.layerGroup();
-    const marker=L.marker([0,0],{icon:L.divIcon({className:"",html:'<div class="iss-icon" aria-hidden="true"></div>',iconSize:[14,14],iconAnchor:[7,7]}),title:"Estación Espacial Internacional"}).addTo(g);
+    const marker=L.marker([0,0],{icon:L.divIcon({className:"",html:'<div class="iss-icon" aria-hidden="true">'+L.glifoSVG("satelite",24,"#FFFFFF","#04060A",1.2)+'</div>',iconSize:[24,24],iconAnchor:[12,12]}),title:"Estación Espacial Internacional"}).addTo(g);
     // Estela de los próximos 90 minutos en 6 tramos cada vez más tenues (no punteada).
     const TRAMOS=6, track=L.layerGroup().addTo(g);
     const tick=()=>{const p=subPoint(sat,new Date()); if(!p) return setStatus(id,"err","No se pudo calcular la posición.");
@@ -1253,7 +1254,7 @@ const LAYERS=[
  {id:"vissat",group:"Cielo",name:"Satélites brillantes ahora",kind:"Calculado",
   src:'Grupo «visual» de <a href="https://celestrak.org/">CelesTrak</a> + satellite.js 5.0.0',lic:"CelesTrak: uso libre, pide no descargar más de una vez por actualización. satellite.js: MIT",lim:"Posición calculada (SGP4). Que un satélite esté arriba no significa que se vea: hace falta noche y que el Sol lo ilumine.",
   note:"Los ~150 satélites más brillantes y cuáles se podrían ver ahora desde la región.",
-  legend:{html:`<div class="lg-steps"><span><i style="background:#FFD86B"></i>Iluminado sobre noche en la región</span><span><i style="background:#8A94A8"></i>Resto</span></div>`},
+  legend:{html:`<div class="lg-steps"><span><i class="lg-g">${L.glifoSVG("satelite",16,"#FFD86B","#04060A",1)}</i>Iluminado sobre noche en la región</span><span><i class="lg-g">${L.glifoSVG("satelite",16,"#8A94A8","#04060A",1)}</i>Resto</span></div>`},
   async make(id){
     if(typeof satellite==="undefined") throw new Error("no cargó la librería satellite.js");
     let txt=null, origen="copia del sitio";
@@ -1263,7 +1264,7 @@ const LAYERS=[
     const ls=txt.trim().split(/\r?\n/).map(s=>s.trimEnd()), sats=[];
     for(let i=0;i+2<ls.length;i+=3){ if(/^1 /.test(ls[i+1])&&/^2 /.test(ls[i+2])) try{ sats.push({name:ls[i].trim(),rec:satellite.twoline2satrec(ls[i+1],ls[i+2])}); }catch{} }
     if(sats.length<10) throw new Error("CelesTrak no devolvió elementos orbitales válidos");
-    const g=L.layerGroup(), dots=sats.map(s=>({s,m:(L.glifo||L.circleMarker)([0,0],{radius:3,weight:1,color:"#0B1428",fillOpacity:1}).addTo(g)}));
+    const g=L.layerGroup(), dots=sats.map(s=>({s,m:(L.glifo||L.circleMarker)([0,0],{forma:"satelite",radius:3.6,weight:.8,color:"#0B1428",fillOpacity:1}).addTo(g)}));
     const tick=()=>{ const d=new Date(); let vis=0, arriba=0;
       dots.forEach(({s,m})=>{ const pv=satellite.propagate(s.rec,d); if(!pv||!pv.position){ m.setStyle({opacity:0,fillOpacity:0}); return; }
         const gd=satellite.eciToGeodetic(pv.position,satellite.gstime(d)), lat=satellite.degreesLat(gd.latitude), lon=satellite.degreesLong(gd.longitude);
@@ -1340,7 +1341,7 @@ function osmRefresh(){
         const g=REG[k].group_; g.clearLayers();
         els.forEach(e=>{const lat=e.lat??e.center?.lat, lon=e.lon??e.center?.lon; if(lat==null) return;
           const t=e.tags||{}, isH=k==="health";
-          (L.glifo||L.circleMarker)([lat,lon],{radius:isH?6:5,color:"#fff",weight:1,fillColor:isH?"#FF5A7A":"#7FB2FF",fillOpacity:.9})
+          (L.glifo||L.circleMarker)([lat,lon],{forma:isH?(t.amenity==="hospital"||t.healthcare==="hospital"?"hospital":"clinica"):"escuela",radius:isH?6.5:6,color:"#04060A",weight:1,fillColor:isH?"#FF5A7A":"#7FB2FF",fillOpacity:.9})
             .bindPopup(`<b>${esc(t.name||"Sin nombre en OSM")}</b><br>${esc(t.amenity||"")}${t["addr:city"]?", "+esc(t["addr:city"]):""}<br><a href="https://www.openstreetmap.org/${e.type}/${e.id}" target="_blank" rel="noopener">Ver en OpenStreetMap</a>`).addTo(g);});
         setStatus(k,"ok",`${els.length}${!own&&els.length>=OSM_MAX?" (límite alcanzado; acércate más)":""} lugares en esta vista según OSM (${origin}).`);
       }
@@ -1384,26 +1385,26 @@ async function toggle(id,on){
 
 // ================= Leyendas, menos amontonado y buscador =================
 let airLast=null, quakesLast=null;
-const steps=a=>`<div class="lg-steps">${a.map(([c,t])=>`<span><i style="background:${c}"></i>${t}</span>`).join("")}</div>`;
+const steps=a=>`<div class="lg-steps">${a.map(([c,t,f])=>`<span>${f?`<i class="lg-g">${L.glifoSVG(f,16,c,"#04060A",1)}</i>`:`<i style="background:${c}"></i>`}${t}</span>`).join("")}</div>`;
 const LEGENDS={
-  fires:{html:steps([["#F5D06B","Menos de 5 MW"],["#FF8A45","5–19 MW"],["#FF4D4D","20 MW o más"]])+`<small>Cada llama es un foco; crece con la potencia del fuego. Los círculos con número agrupan focos cercanos. En «Ver cómo avanzó», las estelas unen focos a menos de 4 km detectados uno tras otro: muestran hacia dónde se movió la detección, no el camino exacto del fuego.</small>`},
-  quakes:{html:steps([["#F5D06B","M 2,5–3,9"],["#FF8A45","M 4–4,9"],["#FF4D4D","M 5 o más"]])+`<small>El tamaño crece con la magnitud. Los sismos de la última semana laten: la onda es más grande con más magnitud y más viva y seguida en los de las últimas 24 h.</small>`},
+  fires:{html:steps([["#F5D06B","Menos de 5 MW","llama"],["#FF8A45","5–19 MW","llama"],["#FF4D4D","20 MW o más","llama"]])+`<small>Cada llama es un foco; crece con la potencia del fuego. Los círculos con número agrupan focos cercanos. En «Ver cómo avanzó», las estelas unen focos a menos de 4 km detectados uno tras otro: muestran hacia dónde se movió la detección, no el camino exacto del fuego.</small>`},
+  quakes:{html:steps([["#F5D06B","M 2,5–3,9","sismo"],["#FF8A45","M 4–4,9","sismo"],["#FF4D4D","M 5 o más","sismo"]])+`<small>El tamaño crece con la magnitud. Los sismos de la última semana laten: la onda es más grande con más magnitud y más viva y seguida en los de las últimas 24 h.</small>`},
   meteo:{dyn:()=>({rain:steps([["#9FD3FF","< 5 mm"],["#4FA3FF","5–19"],["#2E6BFF","20–49"],["#B84DFF","50 o más"]])+`<small>La lluvia cae sobre cada municipio con 5 mm o más pronosticados para hoy; más densa donde llueve más.</small>`,
                    heat:steps([["#FFE08A","< 30 °C"],["#F5A623","30–34"],["#FF7A45","35–39"],["#FF4D4D","40 o más"]]),
                    uv:steps([["#7BD88F","0–2 bajo"],["#F5E35A","3–5"],["#F5A623","6–7"],["#FF5A4D","8–10"],["#C27BFF","11+ extremo"]])}[meteoVar])},
   waves:{html:steps([["rgba(120,200,230,.6)","Menos de 1 m"],["#96E1F5","1–2 m"],["#D7F8FF","Más de 2 m"]])+`<small>Cada frente avanza hacia donde van las olas; más largo y claro con olas más altas.</small>`},
   wind:{html:steps([["rgba(220,230,245,.6)","Menos de 11 km/h"],["#DCEBFF","11–25 km/h"],["#AAE6FF","Más de 25 km/h"]])+`<small>Cada estela sigue la dirección del viento; más rápida y más clara con más viento.</small>`},
   rivers:{html:steps([["#7FB0F0","Caudal de hoy en m³/s. Toca para ver la tendencia"]])+`<small>Las líneas son los cauces con 15 m³/s o más de caudal medio (HydroSHEDS); el agua corre río abajo. Va más rápido y más clara en el río cuyo punto del modelo lleva hoy más agua que su promedio de dos semanas; los ríos sin punto corren a ritmo normal.</small>`},
-  storms:{html:steps([["#FF4D4D","Ciclón activo según el NHC"]])},
+  storms:{html:steps([["#FF4D4D","Ciclón activo según el NHC","ciclon"]])},
   clouds:{html:`<small>Imagen en color del satélite GOES-Este: de día, como la vería un ojo; de noche, nubes del infrarrojo en gris azulado. Lo más blanco y compacto suelen ser tormentas de nubes altas. La hora va en el control de abajo a la izquierda.</small>`},
   soil:{img:"https://gibs.earthdata.nasa.gov/legends/SMAP_Analyzed_Soil_Moisture_H.svg"},
   sst:{img:"https://gibs.earthdata.nasa.gov/legends/GHRSST_Sea_Surface_Temperature_H.svg"},
   night:{html:`<small>Más brillo = más luz artificial hacia el espacio (2016).</small>`},
   air:{html:steps([["#7BD88F","0–50 buena"],["#F5E35A","51–100"],["#F5A623","101–150"],["#FF5A4D","151–200"],["#C27BFF","201–300"],["#9B3B4F","300+"]])+`<small>Índice US AQI del modelo CAMS.</small>`},
   ndvi:{img:"https://gibs.earthdata.nasa.gov/legends/MODIS_NDVI_H.svg"},
-  health:{html:steps([["#FF5A7A","Hospital, clínica o consultorio (OSM)"]])},
-  schools:{html:steps([["#7FB2FF","Escuela o universidad (OSM)"]])},
-  iss:{html:`<small><span class="iss-icon" style="display:inline-block;width:10px;height:10px;vertical-align:-1px;margin:0 6px 0 2px"></span>posición actual; línea punteada: próximos 90 min.</small>`},
+  health:{html:steps([["#FF5A7A","Hospital (OSM)","hospital"],["#FF5A7A","Clínica o consultorio (OSM)","clinica"]])},
+  schools:{html:steps([["#7FB2FF","Escuela o universidad (OSM)","escuela"]])},
+  iss:{html:`<small><span style="display:inline-block;width:16px;height:16px;vertical-align:-3px;margin:0 6px 0 2px">${L.glifoSVG("satelite",16,"#FFFFFF","#04060A",1)}</span>posición actual; línea punteada: próximos 90 min.</small>`},
 };
 LAYERS.forEach(l=>{ if(!l.legend&&LEGENDS[l.id]) l.legend=LEGENDS[l.id]; if(REG[l.id]) REG[l.id].legend=l.legend; });
 
