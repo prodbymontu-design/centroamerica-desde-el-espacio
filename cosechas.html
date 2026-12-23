@@ -17,7 +17,7 @@
 *{box-sizing:border-box}
 html,body{margin:0;background:var(--fondo);color:var(--tinta);font:15px/1.5 var(--sans);-webkit-font-smoothing:antialiased}
 a{color:var(--cian)}a:focus-visible,button:focus-visible{outline:2px solid var(--cian);outline-offset:2px}
-.barra{position:sticky;top:0;z-index:1000;display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 16px;background:rgba(9,12,16,.94);border-bottom:1px solid var(--linea);backdrop-filter:blur(8px)}
+.barra{position:sticky;top:0;z-index:1000;display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 16px;background:#090c10;border-bottom:1px solid var(--linea);box-shadow:0 6px 18px rgba(0,0,0,.45)}
 .marca{display:flex;align-items:center;gap:10px;color:var(--tinta);text-decoration:none;font-weight:700;letter-spacing:.02em}
 .marca svg{flex:none}
 .marca small{font:600 12px var(--mono);color:var(--tenue);letter-spacing:.12em}
@@ -34,6 +34,8 @@ h1{font-size:24px;line-height:1.2;margin:4px 0 6px;letter-spacing:-.01em}
 .chip::before{content:"";width:7px;height:7px;border-radius:1px;transform:rotate(45deg);background:var(--tenue2)}
 .chip.ok::before{background:var(--verde)}.chip.viejo::before{background:var(--ambar)}.chip.sin::before{background:var(--rojo)}
 .chip b{color:var(--tinta);font-weight:600}
+.chip b{white-space:nowrap}
+@media (max-width:560px){.chip{border-radius:10px;align-items:flex-start;flex-wrap:wrap;row-gap:0}.chip::before{margin-top:4px}.cab{flex-wrap:wrap;row-gap:2px}.cab .etq{margin-left:0;flex-basis:100%}}
 .rejilla{display:grid;grid-template-columns:1fr;gap:14px}
 @media(min-width:980px){.rejilla{grid-template-columns:repeat(12,1fr)}.c7{grid-column:span 7}.c5{grid-column:span 5}.c12{grid-column:span 12}.c6{grid-column:span 6}}
 .panel{background:var(--panel);border:1px solid var(--linea);border-radius:12px;overflow:hidden;min-width:0}

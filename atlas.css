@@ -170,6 +170,7 @@ body{-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;font-f
 .nav.ancho{position:relative;z-index:5;margin-top:12px;max-width:calc(1440px - 2 * clamp(16px,4vw,48px));width:calc(100% - 2 * clamp(16px,4vw,48px));padding-inline:18px;background:var(--glass-fill);-webkit-backdrop-filter:blur(28px) saturate(180%);backdrop-filter:blur(28px) saturate(180%);border:1px solid var(--hl-2);border-radius:var(--r-lg);box-shadow:var(--glass-shadow)}
 .nav .marca{font-weight:700;letter-spacing:-.01em}
 .titular{font-weight:600;letter-spacing:-.05em}
+.titular + .lede{margin-top:.6em}
 h2{font-weight:600;letter-spacing:-.03em}
 .cifra{font-weight:600;letter-spacing:-.05em}
 .aviso{position:relative;border:1px solid rgba(255,107,94,.45);border-radius:var(--r-lg);padding:16px 20px;background:linear-gradient(160deg,rgba(255,107,94,.14),rgba(255,107,94,.03) 60%),var(--glass-fill);-webkit-backdrop-filter:blur(28px) saturate(180%);backdrop-filter:blur(28px) saturate(180%)}

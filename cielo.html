@@ -49,7 +49,7 @@ section{margin-top:clamp(48px,7vw,80px)}
 .marcas{display:flex;justify-content:space-between;font-size:.875rem;color:var(--tenue)}
 .leyenda{display:flex;flex-wrap:wrap;gap:6px 20px;margin:16px 0 0;padding:0;list-style:none;font-size:.875rem;color:var(--tenue)}
 .leyenda i{display:inline-block;width:12px;height:12px;clip-path:polygon(50% 0,61% 39%,100% 50%,61% 61%,50% 100%,39% 61%,0 50%,39% 39%);margin-right:6px;vertical-align:-1px}
-.leyenda .perdida-i{border:2px solid var(--estrella-perdida)}
+.leyenda .perdida-i{clip-path:none;background:linear-gradient(45deg,transparent 40%,var(--estrella-perdida) 40% 60%,transparent 60%),linear-gradient(-45deg,transparent 40%,var(--estrella-perdida) 40% 60%,transparent 60%)}
 .leyenda .estrella-i{background:var(--estrella-blanca);outline:1px solid var(--linea)}
 .metodo{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:24px}
 .metodo h3{font-size:1rem;margin-bottom:.4em}
@@ -263,10 +263,13 @@ function dibujar(canvas, cielo, limite, perdidaHasta = null, alfaAnillos = 1) {
     const rho = R * Math.tan((Math.PI / 2 - e.alt) / 2);
     const x = c - rho * Math.sin(e.az), y = c - rho * Math.cos(e.az);
     const r = Math.max(0.6, (0.35 + 0.3 * (6.7 - e.v)) * escala);
-    ctx.beginPath(); ctx.arc(x, y, perdida ? r + 1.5 : r, 0, 2 * Math.PI);
     if (perdida) {
-      ctx.globalAlpha = alfaAnillos; ctx.strokeStyle = col.perdida; ctx.lineWidth = 1.5; ctx.stroke(); ctx.globalAlpha = 1;
+      // tachada: una × roja donde estaba la estrella
+      const k = r + 1.6;
+      ctx.beginPath(); ctx.moveTo(x - k, y - k); ctx.lineTo(x + k, y + k); ctx.moveTo(x + k, y - k); ctx.lineTo(x - k, y + k);
+      ctx.globalAlpha = alfaAnillos; ctx.strokeStyle = col.perdida; ctx.lineWidth = 1.4; ctx.lineCap = "round"; ctx.stroke(); ctx.globalAlpha = 1;
     } else {
+      ctx.beginPath(); ctx.arc(x, y, r, 0, 2 * Math.PI);
       ctx.fillStyle = e.bv < 0.2 ? col.azul : e.bv > 1.1 ? col.naranja : col.blanca; ctx.fill();
     }
   }
