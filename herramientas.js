@@ -492,6 +492,45 @@ window.lugarES = (s) => {
   // Cada grupo se muestra solo en el cajón, cuando se toca su ícono del riel.
   barra.innerHTML = GRUPOS.map(([titulo, botones], g) => `<div class="grupo" data-g="${g}" hidden role="group" aria-label="${titulo}"><div class="grupo-btns">
     ${botones.map(([id, texto, conmuta]) => `<button class="btn" type="button" id="${id}"${conmuta ? ' aria-pressed="false"' : ""}>${texto}</button>`).join("")}</div></div>`).join("");
+  // Una línea por herramienta: qué pregunta responde (el dibujo vive en controles.css)
+  const QUE_HACE = {
+    "t-inunda": "Agua que el radar vio fuera de su cauce",
+    "t-casas": "Cuántos edificios hay donde llega el agua",
+    "t-lagos": "Si su nivel sube o baja, medido desde el espacio",
+    "t-fonseca": "El color del agua del golfo, en lluvias y en seca",
+    "t-fondo": "Qué tan hondo está el mar junto a las islas",
+    "t-bosque": "Dónde se perdió vegetación y hace cuánto",
+    "t-altura": "Cuántos metros miden los árboles, con láser",
+    "t-seco": "Qué tan sedienta está la vegetación",
+    "t-calor": "Los barrios donde el suelo se calienta más",
+    "t-noche": "Cómo cambió la luz de cada lugar desde 2014",
+    "t-apagon": "Qué lugares bajaron su luz varias noches",
+    "t-antes": "Compara dos fechas arrastrando una cortina",
+    "t-sismos": "Más de un siglo de temblores, año por año",
+    "t-fallas": "Dónde se rompe el suelo y qué volcanes hay",
+    "t-resumen": "Lluvia, fuego, sismos y alertas en una lista",
+    "t-expuestos": "Cuánta gente vive donde lloverá más",
+    "t-laderas": "Laderas frágiles donde hoy se espera lluvia",
+    "t-cercana": "Toca un punto y mira el centro de salud más cercano",
+    "t-salud": "Abre la página de salud con sus señales",
+    "t-proyector": "Pantalla completa para una clase o reunión",
+    "t-aqui": "Toca el mapa y lee todo lo de ese lugar",
+    "t-medir": "Marca puntos y mide kilómetros o hectáreas",
+    "t-preguntas": "Respuestas que cruzan varias capas",
+    "t-instalar": "Ponlo en tu pantalla de inicio",
+    "t-compartir": "El mismo encuadre y las mismas capas",
+    "t-bajar": "Los datos que ves, en un archivo",
+    "t-imprimir": "Una hoja con el mapa y su leyenda",
+    "t-offline": "Guarda los datos en este aparato",
+    "t-liviano": "Menos animaciones y menos descarga",
+    "fn-vivo": "Fuegos, sismos y tormentas recién reportados",
+    "fn-tarjeta": "Una tarjeta con los datos de tu municipio",
+    "fn-historia": "El pasado de un lugar, en fechas",
+    "fn-repetir": "Una película corta de lo que acaba de pasar",
+  };
+  const describir = () => barra.querySelectorAll(".btn:not([data-d])").forEach((x) => { if (QUE_HACE[x.id]) x.dataset.d = QUE_HACE[x.id]; });
+  describir();
+  new MutationObserver(describir).observe(barra, { childList: true, subtree: true });   // funciones.js agrega las suyas después
   const msg = document.createElement("p");
   msg.className = "tools-msg";
   msg.setAttribute("aria-live", "polite");
@@ -1104,11 +1143,14 @@ window.lugarES = (s) => {
     if (primeraVez) { entrar("historicos", capaSismos.getLayers()); primeraVez = false; }
     avisar(`${visibles.length} sismos de magnitud 6 o más entre 1900 y ${hasta} (USGS) en Honduras, El Salvador y alrededores, incluida la fosa del Pacífico. Gris: antes de 1950. Ámbar: de 1950 a 1999. Rojo: desde 2000. Los registros antiguos son menos completos.`);
   }
+  // Desde muy cerca (una ciudad) no se vería casi nada: se abre el encuadre a los dos países
+  const verRegion = () => { if (map.getZoom() > 8) map.fitBounds([[12.9, -90.3], [16.6, -83]], { animate: !reducido }); };
   $("t-sismos").onclick = async () => {
     const on = $("t-sismos").getAttribute("aria-pressed") !== "true";
     $("t-sismos").setAttribute("aria-pressed", String(on));
     panelSismos.classList.toggle("on", on);
     if (!on) { capaSismos?.remove(); capaSismos = null; avisar(""); return; }
+    verRegion();
     try {
       avisar("Consultando el catálogo de USGS…");
       if (!sismos) { const r = await fetch(USGS); if (!r.ok) throw new Error(`USGS respondió ${r.status}`); sismos = await r.json(); }
@@ -1138,7 +1180,7 @@ window.lugarES = (s) => {
       if (m.mediana_despues < m.rango_bajo) varias.push([id, m]);
       else if (m.primera[1] < m.rango_bajo) una.push([id, m]);
     }
-    const marca = ([id, m], color) => L.glifo(C[id].c, { forma: "bombilla", radius: 8, color: NOCHE, weight: 1, opacity: 0.6, fillColor: color, fillOpacity: 0.9 })
+    const marca = ([id, m], color) => L.glifo(C[id].c, { forma: "bombilla", radius: 10.5, color: NOCHE, weight: 1, opacity: 0.6, fillColor: color, fillOpacity: 0.9 })
       .bindTooltip(`${esc(m.n)}: primera noche despejada ${m.primera[1]} % de su luz normal (${m.primera[0]})`)
       .bindPopup(`<b>${esc(m.n)}</b> (${m.p})<br>Primera noche despejada después de ${esc(apagon.evento)}: <b>${m.primera[1]} %</b> de su luz normal (${m.primera[0]}).<br>Valor típico de ${m.despues.length} noches sin nubes: <b>${m.mediana_despues} %</b>. En una noche normal no baja de ${m.rango_bajo} %.<br>Noche por noche: ${m.despues.map(([d, v]) => `${d.slice(5)} ${v} %`).join(", ")}<br><small style="color:#55627A">Una sola noche baja puede ser una nube que el filtro no vio. Confirmar con la empresa eléctrica (ENEE, distribuidoras) y COPECO.</small>`, { maxWidth: 300 });
     capaApagon = L.layerGroup([...una.map((x) => marca(x, "#F5A623")), ...varias.map((x) => marca(x, "#FF4D4D"))]).addTo(map);
@@ -1161,6 +1203,7 @@ window.lugarES = (s) => {
     const on = $("t-fallas").getAttribute("aria-pressed") !== "true";
     $("t-fallas").setAttribute("aria-pressed", String(on));
     if (!on) { capaFallas?.remove(); capaFallas = null; avisar(""); return; }
+    verRegion();
     fallas = fallas || (await cargar("data/fallas_volcanes.json"));
     if (!fallas?.volcanes) { sinDatos("Todavía no hay datos de fallas y volcanes en el sitio (falta correr exportar_fallas_volcanes.py)."); $("t-fallas").setAttribute("aria-pressed", "false"); return; }
     const lineas = L.geoJSON(fallas.fallas, { style: (f) => ({ color: COLOR_FALLA(f.properties.tipo), weight: 2, opacity: 0.85, dashArray: /Subduction/.test(f.properties.tipo) ? "6 4" : null }) })

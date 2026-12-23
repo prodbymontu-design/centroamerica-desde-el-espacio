@@ -1012,7 +1012,7 @@ const LAYERS=[
  {id:"rainsat",group:"Riesgos",name:"Lluvia medida por satélite",kind:"Medido",
   src:'NASA GPM IMERG (estimación rápida, cada 30 min) vía <a href="https://earthdata.nasa.gov/gibs">NASA GIBS</a>',lic:"Datos abiertos de NASA",lim:"Lluvia que cayó, estimada con una constelación de satélites a ~10 km. Llega con unas 5–6 h de retraso; subestima aguaceros cortos y la lluvia sobre montañas. No reemplaza los pluviómetros.",
   note:"La lluvia que de verdad cayó en las últimas ~6 horas, en bucle.",
-  legend:{img:"https://gibs.earthdata.nasa.gov/legends/GPM_Precipitation_Rate_H.svg"},
+  legend:{dyn:()=>rampa("rgb(0,148,36),rgb(69,192,0),rgb(195,228,0),rgb(255,176,6),rgb(255,71,48),rgb(231,0,0),rgb(156,0,0)",["0,2","1","5","20 mm/h o más"])+`<small>Intensidad de la lluvia en ese momento. Colores de la NASA.</small>`},
   make:id=>bucleGIBS(id,{capa:"IMERG_Precipitation_Rate_30min",matriz:"GoogleMapsCompatible_Level6",cuadros:12,pasoMin:30,huecoMin:30,zoomMax:6,opacidad:.8,panel:"lluviasat",
     atrib:"Lluvia: NASA GPM IMERG vía "+GIBS_ATTR,quien:"Lluvia medida (IMERG)",retraso:"NASA la publica con unas 5–6 h de retraso: es lo que ya llovió, no lo que viene.",
     pausar:"Pausar la lluvia",animarTxt:"Animar las últimas 6 horas"})},
@@ -1039,7 +1039,7 @@ const LAYERS=[
  {id:"floods",group:"Riesgos",name:"Inundaciones vistas por satélite",kind:"Medido",
   src:'NASA LANCE MODIS NRT Global Flood Product (combinado de 3 días) vía <a href="https://earthdata.nasa.gov/gibs">GIBS</a>',lic:"Datos abiertos de NASA",lim:"Agua fuera de su cauce normal detectada por MODIS (Terra y Aqua) en los últimos 3 días, celda ~250 m. Las nubes la tapan (no se ve agua bajo una tormenta) y las sombras de nubes o montañas pueden dar falsos positivos. No ve agua bajo los árboles ni entre casas.",
   note:"Agua donde normalmente no hay, vista desde el espacio en los últimos 3 días.",
-  legend:{img:"https://gibs.earthdata.nasa.gov/legends/MODIS_Flood_H.svg"},
+  legend:{dyn:()=>steps([["rgb(50,210,245)","Agua de siempre"],["rgb(255,255,0)","Se inunda seguido"],["rgb(250,30,36)","Inundación"],["rgb(175,175,175)","Sin datos suficientes"]])},
   async make(id){
     const capa="MODIS_Combined_Flood_3-Day", matriz="GoogleMapsCompatible_Level9", ult=await gibsHay(capa,matriz,"default");
     const dia=ult?new Date(ult).toLocaleDateString("es-HN",{day:"numeric",month:"long",timeZone:"UTC"}):"último día disponible";
@@ -1049,7 +1049,7 @@ const LAYERS=[
  {id:"landslide",group:"Riesgos",name:"Amenaza de deslizamientos",kind:"Histórico (modelo 2000)",
   src:'SEDAC Natural Disaster Hotspots (CIESIN, Banco Mundial y NGI) vía <a href="https://earthdata.nasa.gov/gibs">GIBS</a>',lic:"Datos abiertos de NASA SEDAC (citar CIESIN)",lim:"Modelo de 2000 que combina pendiente, suelo, sismos y lluvia extrema; celda ~5 km. Dice dónde es más probable un deslizamiento, no dónde va a ocurrir hoy. Para hoy, cruzarlo con la lluvia en «Deslizamientos con lluvia de hoy» (Riesgo).",
   note:"Laderas donde un deslizamiento es más probable. No es el riesgo de hoy.",
-  legend:{img:"https://gibs.earthdata.nasa.gov/legends/NDH_Landslide_Hazard_Distribution_2000_H.svg"},
+  legend:{dyn:()=>rampa("rgb(255,254,204),rgb(255,237,160),rgb(254,217,118),rgb(254,178,76),rgb(253,141,60),rgb(252,78,32),rgb(177,0,38)",["Baja","Media","Muy alta"])+`<small>Amenaza de deslizamientos según el modelo de 2000. Colores de la NASA.</small>`},
   make:id=>gibs(id,"NDH_Landslide_Hazard_Distribution_2000","GoogleMapsCompatible_Level7",7,.6,"Amenaza de deslizamientos (modelo de 2000). No indica deslizamientos de hoy.")},
  {id:"gdacs",group:"Riesgos",name:"Alertas internacionales (GDACS)",kind:"Alerta automática",
   src:'<a href="https://www.gdacs.org/">GDACS</a> (Naciones Unidas y Comisión Europea)',lic:"Uso libre citando a GDACS",lim:"Alertas automáticas calculadas por modelos según el tamaño del evento y la gente expuesta. Verde: impacto bajo; naranja: medio; rojo: alto. No reemplazan a COPECO ni a Protección Civil.",
@@ -1142,7 +1142,7 @@ const LAYERS=[
  {id:"so2",group:"Ambiente",name:"Gas de volcanes (SO₂)",kind:"Medido",
   src:'OMPS en el satélite NOAA-20 (NASA), SO₂ en la troposfera baja, vía <a href="https://earthdata.nasa.gov/gibs">GIBS</a>',lic:"Datos abiertos de NASA",lim:"Una pasada al día, celdas de unos 50 km. Las nubes y el ángulo de la pasada cambian la medida: un día sin color no prueba que el volcán no emita. La vigilancia oficial es la del MARN (El Salvador) y COPECO (Honduras).",
   note:"Dióxido de azufre que sueltan volcanes como San Miguel, Santa Ana e Izalco. Para comparar días, «Antes y después».",
-  legend:{img:"https://gibs.earthdata.nasa.gov/legends/OMPS_SO2_Lower_Troposphere_H.svg"},
+  legend:{dyn:()=>rampa("rgb(8,40,100),rgb(34,110,176),rgb(108,174,213),rgb(197,218,238)",["1","8","16","24 UD o más"])+`<small>Dióxido de azufre en unidades Dobson. Colores de la NASA.</small>`},
   async make(id){
     const capa="OMPS_NOAA20_SO2_Lower_Troposphere", matriz="GoogleMapsCompatible_Level6", ult=await gibsHay(capa,matriz,"default");
     const dia=ult?new Date(ult).toLocaleDateString("es-HN",{day:"numeric",month:"long",timeZone:"UTC"}):"último día disponible";
@@ -1196,12 +1196,12 @@ const LAYERS=[
  {id:"drought",group:"Riesgos",name:"Sequía: amenaza histórica",kind:"Histórico (1980–2000)",
   src:'SEDAC Natural Disaster Hotspots vía <a href="https://earthdata.nasa.gov/gibs">GIBS</a>',lic:"Datos abiertos de NASA SEDAC (citar CIESIN)",lim:"Frecuencia de sequías de 1980 a 2000, celda ~2,5′. Muestra dónde la sequía fue recurrente, NO si hay sequía hoy.",
   note:"Dónde la sequía fue más frecuente (1980–2000). No es el estado actual.",
-  legend:{img:"https://gibs.earthdata.nasa.gov/legends/NDH_Drought_Hazard_Frequency_Distribution_1980-2000_H.svg"},
+  legend:{dyn:()=>rampa("rgb(253,245,228),rgb(253,216,141),rgb(243,137,33),rgb(208,89,11),rgb(180,70,7)",["1","4","8","12","16 o más"])+`<small>A mayor número, sequías más frecuentes entre 1980 y 2000. Colores de la NASA.</small>`},
   make:id=>gibs(id,"NDH_Drought_Hazard_Frequency_Distribution_1980-2000","GoogleMapsCompatible_Level7",7,.7,"Amenaza histórica de sequía 1980–2000. No indica sequía actual.")},
  {id:"lightning",group:"Riesgos",name:"Dónde caen más rayos (1998–2013)",kind:"Histórico",
   src:'NASA LIS (Lightning Imaging Sensor) en el satélite TRMM, climatología de alta resolución, vía <a href="https://earthdata.nasa.gov/gibs">GIBS</a>',lic:"Datos abiertos de NASA (citar Albrecht et al. 2016)",lim:"Promedio de destellos por km² al año entre 1998 y 2013, celda ~0,1°. Muestra dónde los rayos son frecuentes, NO rayos de hoy: no hay una fuente gratuita y abierta de rayos en vivo para esta región.",
   note:"Destellos por km² al año: dónde las tormentas eléctricas son más frecuentes.",
-  legend:{img:"https://gibs.earthdata.nasa.gov/legends/LIS_Very_High_Resolution_Lightning_Full_Climatology_LIS_Mean_Flash_Rate_H.svg"},
+  legend:{dyn:()=>rampa("rgb(142,133,166),rgb(158,92,181),rgb(199,48,168),rgb(214,13,78),rgb(230,98,76),rgb(245,209,152)",["0","25","50","75","100","125 o más"])+`<small>Rayos por km² al año, en promedio. Colores de la NASA.</small>`},
   async make(id){
     const capaLIS="LIS_Very_High_Resolution_Lightning_Full_Climatology_LIS_Mean_Flash_Rate";
     const mapa=gibs(id,capaLIS,"GoogleMapsCompatible_Level6",6,.8,"Promedio de rayos 1998–2013 (histórico). Los destellos caen más seguido donde más rayos hubo; no son rayos de hoy.");
@@ -1245,12 +1245,12 @@ const LAYERS=[
  {id:"mangrove",group:"Ambiente",name:"Manglares (año 2000)",kind:"Medido (año 2000)",
   src:'Global Mangrove Forest Distribution 2000 (USGS/SEDAC) vía <a href="https://earthdata.nasa.gov/gibs">GIBS</a>',lic:"Datos abiertos de NASA SEDAC (citar Giri et al. 2011)",lim:"Extensión del año 2000 a partir de Landsat. Puede no reflejar pérdidas recientes; Global Mangrove Watch (2020) queda en la hoja de ruta.",
   note:"Dónde había manglar en 2000: Golfo de Fonseca y costa norte.",
-  legend:{img:"https://gibs.earthdata.nasa.gov/legends/Mangrove_Forest_Distribution_2000_H.svg"},
+  legend:{dyn:()=>steps([["rgb(0,255,0)","Manglar"]])},
   make:id=>gibs(id,"Mangrove_Forest_Distribution_2000","GoogleMapsCompatible_Level7",7,.9,"Manglares en el año 2000 (dato histórico).")},
  {id:"pop",group:"Ambiente",name:"Densidad de población (2020)",kind:"Estimación",
   src:'GPW v4 (SEDAC, CIESIN) vía <a href="https://earthdata.nasa.gov/gibs">GIBS</a>',lic:"CC BY 4.0 (citar CIESIN)",lim:"Estimación 2020 a partir de censos, celda ~1 km. No es WorldPop ni el dato del INE.",
   note:"Personas por km². Sirve para ver quién queda expuesto a cada riesgo.",
-  legend:{img:"https://gibs.earthdata.nasa.gov/legends/GPW_Population_Density_2020_H.svg"},
+  legend:{dyn:()=>rampa("rgb(255,242,209),rgb(255,218,166),rgb(250,177,81),rgb(247,105,48),rgb(240,59,32)",["1","5","25","250","500 o más"])+`<small>Personas por km². Colores de la NASA.</small>`},
   make:id=>gibs(id,"GPW_Population_Density_2020","GoogleMapsCompatible_Level7",7,.75,"Densidad estimada para 2020 (GPW v4).")},
  {id:"vissat",group:"Cielo",name:"Satélites brillantes ahora",kind:"Calculado",
   src:'Grupo «visual» de <a href="https://celestrak.org/">CelesTrak</a> + satellite.js 5.0.0',lic:"CelesTrak: uso libre, pide no descargar más de una vez por actualización. satellite.js: MIT",lim:"Posición calculada (SGP4). Que un satélite esté arriba no significa que se vea: hace falta noche y que el Sol lo ilumine.",
@@ -1386,6 +1386,7 @@ async function toggle(id,on){
 
 // ================= Leyendas, menos amontonado y buscador =================
 let airLast=null, quakesLast=null;
+const rampa=(c,m)=>`<div class="lg-rampa" style="background:linear-gradient(90deg,${c})"></div><div class="lg-marcas">${m.map(x=>`<span>${x}</span>`).join("")}</div>`;
 const steps=a=>`<div class="lg-steps">${a.map(([c,t,f])=>`<span>${f?`<i class="lg-g">${L.glifoSVG(f,16,c,"#04060A",1)}</i>`:`<i style="background:${c}"></i>`}${t}</span>`).join("")}</div>`;
 const LEGENDS={
   fires:{html:steps([["#F5D06B","Menos de 5 MW","llama"],["#FF8A45","5–19 MW","llama"],["#FF4D4D","20 MW o más","llama"]])+`<small>Cada llama es un foco; crece con la potencia del fuego. Los hexágonos con número agrupan focos cercanos. En «Ver cómo avanzó», las estelas unen focos a menos de 4 km detectados uno tras otro: muestran hacia dónde se movió la detección, no el camino exacto del fuego.</small>`},
