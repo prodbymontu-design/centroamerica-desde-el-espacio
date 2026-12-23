@@ -112,11 +112,11 @@
   /* ---------- estilos (vidrio, como el resto del sitio) ---------- */
   document.head.append(el("style", { texto: `
 .fn-panel{position:fixed;z-index:1300;left:50%;bottom:calc(var(--alto-riel,0px) + 16px);transform:translateX(-50%);width:min(440px,calc(100vw - 24px));max-height:min(70vh,560px);overflow:auto;padding:18px;border-radius:20px;color:#fff;
-  background:linear-gradient(180deg,rgba(255,255,255,.08),rgba(255,255,255,.02)),rgba(12,12,14,.94);border:1px solid rgba(255,255,255,.16);box-shadow:inset 0 1px 1px rgba(255,255,255,.3),0 24px 60px -20px rgba(0,0,0,.9);
+  background:linear-gradient(180deg,rgba(255,255,255,.08),rgba(255,255,255,.02)),#0E1116;border:1px solid rgba(255,255,255,.16);box-shadow:inset 0 1px 1px rgba(255,255,255,.3),0 24px 60px -20px rgba(0,0,0,.9);
   font:400 15px/1.5 var(--familia,Inter,system-ui,sans-serif);animation:fn-entra .45s cubic-bezier(.2,.8,.2,1) both}
 @keyframes fn-entra{from{opacity:0;transform:translate(-50%,14px)}to{opacity:1;transform:translate(-50%,0)}}
-.fn-panel h3{margin:0 0 6px;font-size:1.15rem;font-weight:650;letter-spacing:-.02em}.fn-panel p{margin:6px 0;color:#C9CBD1}
-.fn-panel .fn-cerrar{position:absolute;top:8px;right:8px;width:44px;height:44px;border:0;border-radius:12px;background:transparent;color:#fff;font-size:22px;cursor:pointer}
+.fn-panel h3{margin:0 44px 6px 0;font-size:1.15rem;font-weight:650;letter-spacing:-.02em}.fn-panel p{margin:6px 0;color:#C9CBD1}
+.fn-panel h3+p{margin-right:44px}.fn-panel .fn-cerrar{position:absolute;top:12px;right:12px;width:38px;height:38px;border:1px solid rgba(255,255,255,.16);border-radius:10px;background:rgba(255,255,255,.06);color:#fff;font-size:22px;cursor:pointer}
 .fn-panel .fn-fila{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
 .fn-boton{min-height:44px;padding:0 18px;border:0;border-radius:12px;color:#fff;font:600 15px var(--familia,Inter,system-ui,sans-serif);cursor:pointer;
   background:linear-gradient(-75deg,rgba(255,255,255,.05),rgba(255,255,255,.18),rgba(255,255,255,.05));box-shadow:inset 0 -.125em .125em rgba(255,255,255,.4),inset 0 0 0 1px rgba(255,255,255,.28)}
@@ -468,6 +468,8 @@ body:has(.visor.con-cajon) #fn-frescura{display:none}
       el("span", { texto: tardes.length ? T(`${tardes.length} ${tardes.length === 1 ? "fuente atrasada o sin fecha" : "fuentes atrasadas o sin fecha"}`, `${tardes.length} late or undated ${tardes.length === 1 ? "source" : "sources"}`) : (masNueva == null ? T("Sin fecha en los datos", "Data has no date") : T(`En vivo · ${haceCuanto(masNueva)}`, `Live · ${haceCuanto(masNueva)}`)) })]);
     boton.addEventListener("click", () => { const abrir = lista.hidden; lista.hidden = !abrir; boton.setAttribute("aria-expanded", String(abrir)); });
     caja.append(lista, boton); document.body.append(caja);
+    const alcanceMapa = document.getElementById("visor");   // al bajar a la tabla de fuentes, no la tapa
+    if (alcanceMapa && window.IntersectionObserver) new IntersectionObserver(([x]) => { caja.style.visibility = x.intersectionRatio > 0.35 ? "" : "hidden"; }, { threshold: [0, 0.35, 0.7] }).observe(alcanceMapa);
   }
 
   /* ======================= 8) Onda al llegar a un lugar buscado ======================= */

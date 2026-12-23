@@ -205,7 +205,7 @@ const Fallback = L.TileLayer.extend({
 // ================= Estado =================
 let DATA=null, tab="cities", selected=null, year=null, timer=null, currentLayer=null, layerKey="bm2016";
 const $=id=>document.getElementById(id);
-const fmt=v=>v==null?"—":v>=10?v.toFixed(1):v.toFixed(2);
+const fmt=v=>v==null?"—":(v>=10?v.toFixed(1):v.toFixed(2)).replace(".",",");
 function bortle(r){ if(r==null) return null;
   if(r<0.25) return [2,"Cielo muy oscuro"]; if(r<0.5) return [3,"Rural"]; if(r<1.5) return [4,"Rural/suburbano"]; if(r<4) return [5,"Suburbano"];
   if(r<10) return [6,"Suburbano brillante"]; if(r<25) return [7,"Transición urbana"]; if(r<60) return [8,"Ciudad"]; return [9,"Centro urbano"]; }

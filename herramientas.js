@@ -1,6 +1,7 @@
 // Fichas del mapa: lagos y ríos con nombre y tendencia; escuelas y centros de salud con su dato a la vista.
 (function () {
   if (!window.L || window.fichaAgua) return;
+  L.Popup.mergeOptions({ autoPanPaddingTopLeft: [84, 152], autoPanPaddingBottomRight: [24, 24] });   // que la barra de arriba y el riel no tapen la ventana
   const css = document.createElement("style");
   css.textContent = `.ficha-cde{display:flex;align-items:center;gap:7px;width:max-content;max-width:230px;padding:4px 9px 4px 4px;border-radius:11px;color:#F4F5F7;
       font:600 12px/1.2 Inter,system-ui,sans-serif;background:rgba(8,11,18,.88);box-shadow:inset 0 0 0 1px rgba(255,255,255,.16),0 8px 20px -10px rgba(0,0,0,.9);
@@ -39,7 +40,7 @@
   window.ordenarFichas = (map, marcas) => {
     grupos.add(marcas);
     if (escuchando !== map) { map.on("zoomend moveend", ordenarTodo); escuchando = map; }
-    setTimeout(ordenarTodo, 60);
+    setTimeout(ordenarTodo, 60); setTimeout(ordenarTodo, 700);   // otra vez al terminar la animación de entrada
   };
   window.fichaAgua = (nombre, linea, tipo) => L.divIcon({ className: "", iconSize: null, iconAnchor: [12, 14],
     html: `<div class="ficha-cde"><span class="ico" style="background:${tipo === "rio" ? "#9ED8FF" : "#5AAEF5"}">${ICONO_AGUA}</span><span class="t"><b>${esc(nombre)}</b><small>${esc(linea)}</small></span></div>` });
@@ -461,7 +462,7 @@ window.lugarES = (s) => {
     .bosque-panel td.n{text-align:right;color:var(--sobre-noche);font-variant-numeric:tabular-nums}
     .quake-panel input{flex:1;accent-color:var(--sodio);min-height:44px}
     .ficha-punto dl{display:grid;grid-template-columns:auto auto;gap:2px 12px;margin:6px 0}
-    .ficha-punto dt{color:#55627A}.ficha-punto dd{margin:0;font-weight:600;text-align:right}
+    .ficha-punto dt{color:#A9B4C4}.ficha-punto dd{margin:0;font-weight:600;text-align:right}
     .print-only{display:none}
     @media print{
       .top .btn,#nav,.riel,.cajon,.hoja-cab,.aviso-mapa,.sections,#lists,.leaflet-control-zoom{display:none!important}
@@ -828,11 +829,11 @@ window.lugarES = (s) => {
     const fila = (t, v) => `<dt>${t}</dt><dd>${v}</dd>`;
     const lugar = (c, t) => (c ? `${esc(c.e.tags?.name || t)}, a ${num(c.d, 1)} km` : "sin dato");
     pop.setContent(`<div class="ficha-punto">
-      <b>${f ? esc(f.properties.n) : "Fuera de Honduras y El Salvador"}</b>${f ? `<span style="color:#55627A">, ${f.properties.p === "SV" ? "distrito" : "municipio"}</span>` : ""}
+      <b>${f ? esc(f.properties.n) : "Fuera de Honduras y El Salvador"}</b>${f ? `<span style="color:#A9B4C4">, ${f.properties.p === "SV" ? "distrito" : "municipio"}</span>` : ""}
       <dl>${f ? fila("Lluvia de mañana (modelo)", ll ? `${num(ll[1]?.[0], 1)} mm` : "sin dato") + fila("Población 2025 (modelo)", num(m.pob)) : ""}
         ${fila("Escuela más cercana (OpenStreetMap)", lugar(cercano(d.escuelas, p), "Escuela sin nombre"))}
         ${fila("Salud más cercana (OpenStreetMap)", lugar(cercano(d.salud, p), "Centro sin nombre"))}</dl>
-      <small style="color:#55627A">Distancia en línea recta. OSM puede estar incompleto. No indica si la zona se inunda.</small>
+      <small style="color:#A9B4C4">Distancia en línea recta. OSM puede estar incompleto. No indica si la zona se inunda.</small>
       ${f ? `<br><a href="municipios.html">Ver la ficha completa del municipio</a>` : ""}</div>`);
   });
 
@@ -1182,7 +1183,7 @@ window.lugarES = (s) => {
     }
     const marca = ([id, m], color) => L.glifo(C[id].c, { forma: "bombilla", radius: 10.5, color: NOCHE, weight: 1, opacity: 0.6, fillColor: color, fillOpacity: 0.9 })
       .bindTooltip(`${esc(m.n)}: primera noche despejada ${m.primera[1]} % de su luz normal (${m.primera[0]})`)
-      .bindPopup(`<b>${esc(m.n)}</b> (${m.p})<br>Primera noche despejada después de ${esc(apagon.evento)}: <b>${m.primera[1]} %</b> de su luz normal (${m.primera[0]}).<br>Valor típico de ${m.despues.length} noches sin nubes: <b>${m.mediana_despues} %</b>. En una noche normal no baja de ${m.rango_bajo} %.<br>Noche por noche: ${m.despues.map(([d, v]) => `${d.slice(5)} ${v} %`).join(", ")}<br><small style="color:#55627A">Una sola noche baja puede ser una nube que el filtro no vio. Confirmar con la empresa eléctrica (ENEE, distribuidoras) y COPECO.</small>`, { maxWidth: 300 });
+      .bindPopup(`<b>${esc(m.n)}</b> (${m.p})<br>Primera noche despejada después de ${esc(apagon.evento)}: <b>${m.primera[1]} %</b> de su luz normal (${m.primera[0]}).<br>Valor típico de ${m.despues.length} noches sin nubes: <b>${m.mediana_despues} %</b>. En una noche normal no baja de ${m.rango_bajo} %.<br>Noche por noche: ${m.despues.map(([d, v]) => `${d.slice(5)} ${v} %`).join(", ")}<br><small style="color:#A9B4C4">Una sola noche baja puede ser una nube que el filtro no vio. Confirmar con la empresa eléctrica (ENEE, distribuidoras) y COPECO.</small>`, { maxWidth: 300 });
     capaApagon = L.layerGroup([...una.map((x) => marca(x, "#F5A623")), ...varias.map((x) => marca(x, "#FF4D4D"))]).addTo(map);
     entrar("lugares", capaApagon.getLayers());
     avisar(`${apagon.evento}, impacto el ${apagon.impacto}: luz de noche medida por la NASA (Black Marble) en las noches despejadas hasta el ${apagon.hasta}, frente a los 30 días anteriores. Rojo: ${varias.length} municipios con menos luz que lo normal durante varias noches. Ámbar: ${una.length} con la primera noche despejada muy baja y luego recuperada (revisar). ${Object.keys(apagon.municipios).length} municipios tenían luz suficiente para medir. Los datos de la NASA llegan con unos 3 días de retraso y las nubes del evento tapan las primeras noches. Es una señal desde el espacio, no el reporte de la empresa eléctrica.`);
@@ -1228,10 +1229,10 @@ window.lugarES = (s) => {
     const t0 = Math.min(...t), t1 = Math.max(...t), v0 = Math.min(...v), v1 = Math.max(...v), rv = v1 - v0 || 1;
     const X = (x) => P + ((W - P - 6) * (x - t0)) / (t1 - t0 || 1), Y = (y) => 6 + (H - 30) * (1 - (y - v0) / rv);
     return `<svg viewBox="0 0 ${W} ${H}" width="${W}" role="img" aria-label="Nivel del agua de ${esc(L_.nombre)} medido por SWOT">
-      <polyline fill="none" stroke="#9A5A0B" stroke-width="1.5" points="${p.map((x, i) => `${X(t[i]).toFixed(1)},${Y(v[i]).toFixed(1)}`).join(" ")}"/>
-      ${p.map((x, i) => `<circle cx="${X(t[i]).toFixed(1)}" cy="${Y(v[i]).toFixed(1)}" r="2" fill="#9A5A0B"/>`).join("")}
-      <text x="2" y="12" font-size="10" fill="#55627A">${v1.toFixed(1)} m</text><text x="2" y="${H - 24}" font-size="10" fill="#55627A">${v0.toFixed(1)} m</text>
-      <text x="${P}" y="${H - 6}" font-size="10" fill="#55627A">${p[0][0].slice(0, 7)}</text><text x="${W - 50}" y="${H - 6}" font-size="10" fill="#55627A">${p.at(-1)[0].slice(0, 7)}</text></svg>`;
+      <polyline fill="none" stroke="#F2B045" stroke-width="1.5" points="${p.map((x, i) => `${X(t[i]).toFixed(1)},${Y(v[i]).toFixed(1)}`).join(" ")}"/>
+      ${p.map((x, i) => `<path d="M${X(t[i]).toFixed(1)} ${(Y(v[i]) - 2.6).toFixed(1)}l2.6 2.6-2.6 2.6-2.6-2.6z" fill="#F2B045"/>`).join("")}
+      <text x="2" y="12" font-size="10" fill="#A9B4C4">${v1.toFixed(1)} m</text><text x="2" y="${H - 24}" font-size="10" fill="#A9B4C4">${v0.toFixed(1)} m</text>
+      <text x="${P}" y="${H - 6}" font-size="10" fill="#A9B4C4">${p[0][0].slice(0, 7)}</text><text x="${W - 50}" y="${H - 6}" font-size="10" fill="#A9B4C4">${p.at(-1)[0].slice(0, 7)}</text></svg>`;
   }
   $("t-lagos").onclick = async () => {
     const on = $("t-lagos").getAttribute("aria-pressed") !== "true";
@@ -1246,7 +1247,7 @@ window.lugarES = (s) => {
         .bindTooltip(L_.nombre)
         .bindPopup(`<b>${esc(L_.nombre)}</b><br>${ult ? `Último nivel de buena calidad: <b>${ult[1].toFixed(2)} m</b> (${ult[0]})` : "Sin pasadas de buena calidad"}
           <br>${buenos.length} pasadas buenas de ${L_.puntos.length} desde 2023${grafLago(L_)}
-          <small style="color:#55627A">Nivel sobre el geoide (m). Producto provisional de SWOT (NASA/CNES): puede tener errores de decímetros; pasa cada ~21 días. No usar para operar embalses.</small>`, { maxWidth: 300 });
+          <small style="color:#A9B4C4">Nivel sobre el geoide (m). Producto provisional de SWOT (NASA/CNES): puede tener errores de decímetros; pasa cada ~21 días. No usar para operar embalses.</small>`, { maxWidth: 300 });
     }));
     // Ríos: mismo gráfico; el tercer dato es el ancho (m) en vez del área. Punto más chico y celeste, como la capa de caudal.
     Object.values(rios?.rios || {}).forEach((R) => {
@@ -1255,10 +1256,10 @@ window.lugarES = (s) => {
         .bindTooltip(R.nombre)
         .bindPopup(`<b>${esc(R.nombre)}</b><br>${ult ? `Último nivel de buena calidad: <b>${ult[1].toFixed(2)} m</b>, ${ult[2]} m de ancho (${ult[0]})` : "Sin pasadas de buena calidad"}
           <br>${buenos.length} pasadas buenas de ${R.puntos.length} desde 2023${grafLago(R)}
-          <small style="color:#55627A">Tramo de río de SWORD (${R.reach_id}). Nivel sobre el geoide; SWOT pasa cada ~21 días: no avisa de crecidas a tiempo. Para alertas, COPECO y el SNET.</small>`, { maxWidth: 300 }));
+          <small style="color:#A9B4C4">Tramo de río de SWORD (${R.reach_id}). Nivel sobre el geoide; SWOT pasa cada ~21 días: no avisa de crecidas a tiempo. Para alertas, COPECO y el SNET.</small>`, { maxWidth: 300 }));
     });
     capaLagos.addTo(map);
-    entrar("lagos", capaLagos.getLayers());
+    entrar("lagos", capaLagos.getLayers()); ordenarFichas(map, capaLagos.getLayers());
     const nr = Object.keys(rios?.rios || {}).length;
     avisar(`${Object.keys(lagos.lagos).length} lagos y embalses (azul) y ${nr} ríos (celeste) medidos por el satélite SWOT (NASA/CNES). Toca uno para ver su nivel desde 2023. El Chamelecón y el Choluteca no salen: son más angostos de lo que SWOT mide bien (unos 60 m).`);
   };
@@ -1278,7 +1279,7 @@ window.lugarES = (s) => {
     const color = (f) => (f >= 15 ? "#A3271A" : f >= 5 ? "#D9661F" : "#F5A623");
     const marcas = inunda.lugares.map((p) => L.marker([p.lat, p.lon], { icon: fichaLugar(p.tipo, `${p.frec} %`, color(p.frec)), title: p.n, riseOnHover: true, prioridad: p.frec })
       .bindTooltip(`${esc(p.n)}: agua cerca en ${p.frec} % de las pasadas`)
-      .bindPopup(`<b>${esc(p.n)}</b><br>${p.tipo === "salud" ? "Centro de salud" : "Escuela"} (OpenStreetMap)<br>El radar vio agua a menos de 100 m en <b>${p.frec} %</b> de sus pasadas${p.frec < 5 ? " (probablemente una crecida en el periodo)" : ""} (${inunda.periodo[0]} a ${inunda.periodo[1]}).<br><small style="color:#55627A">Estimación por satélite: no es un mapa oficial de amenaza. Confirmar en el sitio y con COPECO.</small>`));
+      .bindPopup(`<b>${esc(p.n)}</b><br>${p.tipo === "salud" ? "Centro de salud" : "Escuela"} (OpenStreetMap)<br>El radar vio agua a menos de 100 m en <b>${p.frec} %</b> de sus pasadas${p.frec < 5 ? " (probablemente una crecida en el periodo)" : ""} (${inunda.periodo[0]} a ${inunda.periodo[1]}).<br><small style="color:#A9B4C4">Estimación por satélite: no es un mapa oficial de amenaza. Confirmar en el sitio y con COPECO.</small>`));
     capaInunda = L.layerGroup([img, ...marcas]).addTo(map); ordenarFichas(map, marcas);
     entrar("lugares", [img, ...marcas]);
     map.fitBounds(inunda.limites, { animate: !reducido });
@@ -1814,7 +1815,7 @@ ${filas.map((f, i) => `<tr><td class="n">${i + 1}</td><td>${esc(f.t)}</td><td${f
     const img = L.imageOverlay(`data/calor_${ciudadCalor}.png`, C.limites, { pane: "imagenes", opacity: 0.85, attribution: "Calor: ECOSTRESS (NASA JPL)" });
     const marca = (p) => L.marker([p.lat, p.lon], { icon: fichaLugar(p.tipo, `+${num(p.anom, 1)} °C`, p.anom >= 4 ? "#FF6B5E" : p.anom >= 2 ? "#F2903A" : "#F2C45A"), title: p.n, riseOnHover: true, prioridad: p.anom })
       .bindTooltip(`${esc(p.n)}: ${num(p.anom, 1)} °C más que su entorno`)
-      .bindPopup(`<b>${esc(p.n)}</b><br>${p.tipo === "salud" ? "Centro de salud" : "Escuela"} (OpenStreetMap)<br>Su superficie está <b>${num(p.anom, 1)} °C</b> más caliente que la mediana de la zona en las tardes despejadas.<br><small style="color:#55627A">Temperatura del suelo y los techos, no del aire. Árboles y techos claros ayudan.</small>`);
+      .bindPopup(`<b>${esc(p.n)}</b><br>${p.tipo === "salud" ? "Centro de salud" : "Escuela"} (OpenStreetMap)<br>Su superficie está <b>${num(p.anom, 1)} °C</b> más caliente que la mediana de la zona en las tardes despejadas.<br><small style="color:#A9B4C4">Temperatura del suelo y los techos, no del aire. Árboles y techos claros ayudan.</small>`);
     const salud = C.lugares.filter((p) => p.tipo === "salud").map(marca), escuelas = C.lugares.filter((p) => p.tipo === "escuela").map(marca);
     capaCalor = L.layerGroup([img, ...salud, ...escuelas]).addTo(map); ordenarFichas(map, [...salud, ...escuelas]);
     entrar("lugares", [img]); entrar("health", salud); entrar("schools", escuelas);
