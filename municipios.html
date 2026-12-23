@@ -22,6 +22,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="atlas.css">
+<link rel="stylesheet" href="controles.css">
 <style>
 /* Rampas por tipo de dato (DESIGN.md: el color es dato). Sobre el mapa oscuro, de tenue a intenso. */
 :root{
@@ -85,7 +86,8 @@ dl.ficha dd{margin:0;font-weight:700;text-align:right}
   #rk tbody td:not(:first-child)::before{content:attr(data-etq);display:block;margin-bottom:2px;font-size:.75rem;font-weight:500;color:var(--tenue)}
 }
 #rk{border-collapse:collapse;width:100%;min-width:720px;font-size:.9375rem}
-#rk th,#rk td{text-align:left;padding:8px 10px 8px 0;border-top:1px solid var(--linea);vertical-align:top}
+#rk th,#rk td{text-align:left;padding:8px 10px 8px 0;border-top:1px solid var(--linea);vertical-align:middle}
+#rk tbody tr{transition:background .2s}#rk tbody tr:hover{background:rgba(143,193,255,.08)}
 #rk td.n,#rk th.n{text-align:right;font-variant-numeric:tabular-nums}
 #rk th button{all:unset;cursor:pointer;font-weight:700;min-height:44px;display:inline-flex;align-items:center}
 #rk th button:focus-visible,#rk td button:focus-visible{outline:3px solid var(--sodio-texto);outline-offset:2px}

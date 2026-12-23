@@ -10,6 +10,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="stylesheet" href="controles.css">
 <style>
 :root{--fondo:#090C10;--panel:#0F141B;--panel2:#131A23;--linea:#1F2A36;--linea2:#2B3949;--tinta:#E8EDF3;--tenue:#94A3B4;--tenue2:#6B7B8D;
   --cian:#4CC3FF;--ambar:#F2B045;--rojo:#FF5A5A;--verde:#4FD18B;--violeta:#B48CFF;
@@ -115,7 +116,13 @@ th button{all:unset;cursor:pointer;display:inline-block;padding:2px 0}th button:
 .cob-baja{color:var(--ambar)}
 #filas td .d{font:12px var(--mono)}
 .metodo p{margin:0 0 10px;font-size:14px;color:var(--tenue)}.metodo b{color:var(--tinta)}
-.escala-div{height:8px;border-radius:4px;background:linear-gradient(90deg,#8C510A,#D8B365,#1E2833,#5AAE61,#1B7837)}
+.escala .escala-div{height:8px;border-radius:4px;background:linear-gradient(90deg,#8C510A,#D8B365,#1E2833,#5AAE61,#1B7837)}
+
+/* Zoom del mapa con el estilo del panel */
+.leaflet-bar{border:1px solid var(--linea2)!important;border-radius:10px!important;overflow:hidden;box-shadow:0 8px 24px rgba(0,0,0,.45)!important}
+.leaflet-bar a,.leaflet-bar a:hover{width:40px!important;height:40px!important;display:grid!important;place-items:center;background:var(--panel)!important;color:var(--tinta)!important;font:500 20px/1 var(--sans)!important;border-bottom:1px solid var(--linea)!important}
+.leaflet-bar a:hover{background:var(--panel2)!important}.leaflet-bar a:last-child{border-bottom:0!important}
+.leaflet-container .leaflet-control-attribution{background:rgba(9,12,16,.78)!important;color:var(--tenue)!important;border-top-left-radius:8px;padding:2px 8px}.leaflet-control-attribution a{color:var(--tinta)!important}
 </style>
 </head>
 <body>
@@ -241,7 +248,7 @@ th button{all:unset;cursor:pointer;display:inline-block;padding:2px 0}th button:
   mapa.attributionControl.setPrefix(false);
   L.tileLayer("https://services.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}", { maxZoom: 16, attribution: "Mapa base: Esri, HERE, Garmin, © OpenStreetMap" }).addTo(mapa);
 
-  Promise.all([leer("data/cosechas.json"), leer("data/departamentos.geojson"), leer("data/lluvia_normal.json")]).then(([c, deps, normal]) => {
+  Promise.all([leer("data/cosechas.json"), leer("data/departamentos_tierra.geojson"), leer("data/lluvia_normal.json")]).then(([c, deps, normal]) => {
     const LN = normal?.departamentos || {}, MES_MIN = 50;   // en época seca el % de lo normal engaña: solo cuenta si lo normal es ≥ 50 mm
     if (!c?.departamentos) { $("senales").innerHTML = `<li class="senal falta"><span class="tag">falta</span><p>No se pudo leer la copia de Copernicus.</p></li>`; chip("Verdor Copernicus", "sin", " sin datos"); return; }
     const F = c.decadas, n = F.length, u = n - 1, prov = c.provisional || [];

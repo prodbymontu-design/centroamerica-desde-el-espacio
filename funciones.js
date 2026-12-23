@@ -443,6 +443,7 @@
 @media (max-width:700px){#fn-frescura{left:12px;bottom:calc(var(--alto-riel,64px) + 12px)}}
 #fn-frescura .fn-pastilla{display:inline-flex;align-items:center;gap:8px;min-height:36px;padding:0 12px;border:0;border-radius:12px;color:#fff;font:inherit;cursor:pointer;
   background:rgba(12,12,14,.86);box-shadow:inset 0 0 0 1px rgba(255,255,255,.16);transition:background .2s}
+body:has(.visor.con-cajon) #fn-frescura{display:none}
 #fn-frescura .fn-pastilla:hover{background:rgba(36,36,42,.92)}
 #fn-frescura .fn-vivo{width:8px;height:8px;border-radius:2px;background:#3DDC97;animation:fn-respira 2.4s ease-in-out infinite}
 #fn-frescura.fn-tarde .fn-vivo{background:#F2B045}

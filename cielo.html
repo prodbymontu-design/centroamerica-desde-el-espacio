@@ -21,6 +21,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="atlas.css">
+<link rel="stylesheet" href="controles.css">
 <style>
 /* Colores de las estrellas según su índice B−V (azuladas, blancas, anaranjadas) y la marca de las perdidas */
 :root{--estrella-azul:#CADBFF; --estrella-blanca:#F4F6FA; --estrella-naranja:#FFD3A1; --estrella-perdida:#E5634F; --horizonte:#2A3038}
@@ -47,6 +48,7 @@ section{margin-top:clamp(48px,7vw,80px)}
 .deslizador label{font-size:.875rem;color:var(--tenue)}
 .deslizador input{width:100%;min-height:44px;accent-color:var(--sodio-texto)}
 .marcas{display:flex;justify-content:space-between;font-size:.875rem;color:var(--tenue)}
+#mag-valor{margin-left:.35em;font-weight:700;font-size:1.25rem;color:var(--tinta);font-variant-numeric:tabular-nums}
 .leyenda{display:flex;flex-wrap:wrap;gap:6px 20px;margin:16px 0 0;padding:0;list-style:none;font-size:.875rem;color:var(--tenue)}
 .leyenda i{display:inline-block;width:12px;height:12px;clip-path:polygon(50% 0,61% 39%,100% 50%,61% 61%,50% 100%,39% 61%,0 50%,39% 39%);margin-right:6px;vertical-align:-1px}
 .leyenda .perdida-i{clip-path:none;background:linear-gradient(45deg,transparent 40%,var(--estrella-perdida) 40% 60%,transparent 60%),linear-gradient(-45deg,transparent 40%,var(--estrella-perdida) 40% 60%,transparent 60%)}

@@ -31,6 +31,7 @@ var mm=window.matchMedia.bind(window);window.matchMedia=function(q){return /pref
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="atlas.css">
+<link rel="stylesheet" href="controles.css">
 <style>
 /* Plataforma con el sistema «Atlas nocturno» (atlas.css). Los alias mantienen funcionando el código
    existente, que usa los nombres de variables de la versión anterior. El mapa es una placa oscura. */
@@ -201,7 +202,7 @@ th{font-weight:700;color:var(--tenue);font-size:.8125rem}
 .search{padding:6px;max-width:min(330px,calc(100vw - 110px))}
 .search form{display:flex;gap:6px}
 .search input{width:min(250px,44vw);min-height:40px;border-radius:var(--r-sm);border:1px solid #3A424D;background:var(--noche);color:var(--sobre-noche);padding:0 10px;font:14px var(--familia)}
-.search button{min-height:40px;min-width:44px;border-radius:var(--r-sm);border:0;background:var(--sobre-noche);color:var(--noche);font-weight:700;cursor:pointer}
+.search button{min-height:40px;min-width:44px;border-radius:var(--r-sm);border:1px solid rgba(143,193,255,.55);background:#16263B;color:#D8E9FF;font-weight:700;cursor:pointer}
 .search-msg{margin:4px 2px 0;font-size:12px;max-width:300px}
 .search-msg:empty{display:none}
 .pop-list{margin:6px 0 4px;padding-left:16px}
@@ -515,7 +516,7 @@ function colorLluviaNormal(q){
   return "#"+A.map((c,j)=>Math.round(c+(B[j]-c)*t).toString(16).padStart(2,"0")).join("");
 }
 async function lluviaVsNormal(id){
-  const [n,deps]=await Promise.all([fetchJSON("data/lluvia_normal.json"),fetchJSON("data/departamentos.geojson")]);
+  const [n,deps]=await Promise.all([fetchJSON("data/lluvia_normal.json"),fetchJSON("data/departamentos_tierra.geojson")]);
   const D=n.departamentos, MIN=50, centros={}, nombres={};
   const capa=L.geoJSON(deps,{
     style:f=>{ const d=D[f.properties.codigo], seco=d&&d.r1h_avg<MIN; return {color:"#0B0F14",weight:1,fillColor:!d||seco?"#3A4552":colorLluviaNormal(d.r1q),fillOpacity:!d?.1:seco?.3:.75,dashArray:!d?"3 4":null}; },
@@ -531,7 +532,7 @@ async function lluviaVsNormal(id){
   return capa;
 }
 async function verdorCultivos(id){
-  const [c,deps]=await Promise.all([fetchJSON("data/cosechas.json"),fetchJSON("data/departamentos.geojson")]);
+  const [c,deps]=await Promise.all([fetchJSON("data/cosechas.json"),fetchJSON("data/departamentos_tierra.geojson")]);
   const F=c.decadas, u=F.length-1, ult=a=>{ for(let i=a.length-1;i>=0;i--) if(a[i]!=null) return [a[i],i]; return [null,-1]; };
   const firma=v=>v==null?"—":(v>0?"+":v<0?"−":"")+Math.abs(v).toLocaleString("es-HN",{minimumFractionDigits:2,maximumFractionDigits:2});
   const dato=cod=>{ const d=c.departamentos[cod]; if(!d) return null; const [v,i]=ult(d.a); return {v,e:i>=0?d.e[i]:null,cob:i>=0?d.cob[i]:0,km2:d.agro_km2,sabana:cod==="HN-GD"}; };

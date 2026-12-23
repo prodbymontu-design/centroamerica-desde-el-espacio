@@ -22,6 +22,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="atlas.css">
+<link rel="stylesheet" href="controles.css">
 <style>
 /* Páginas por país con el sistema «Atlas nocturno» (atlas.css). Los alias de abajo mantienen
    funcionando el código existente, que usa los nombres de variables de la versión anterior. */
@@ -54,6 +55,11 @@ header.top h1{font-size:clamp(2.6rem,7vw,5.2rem);font-weight:800;letter-spacing:
 .seg:hover{color:var(--sobre-noche)}
 .seg[aria-pressed="true"]{color:var(--sobre-noche);text-decoration-color:var(--sodio)}
 .seg:focus-visible{outline:3px solid var(--sodio);outline-offset:2px}
+/* Selector de imagen: pestañas en bloque, la activa llena */
+:root .seg.seg{padding:0 14px;min-height:40px;border-radius:10px;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.05);text-decoration:none;box-shadow:none!important;transition:background .2s,border-color .2s;box-sizing:border-box}
+:root .seg.seg:hover{border-color:rgba(255,255,255,.4)}
+:root .seg.seg[aria-pressed=true]{background:var(--sodio);border-color:var(--sodio);color:#14100A;font-weight:700}
+
 .layerbar input[type=date]{background:transparent;color:var(--sobre-noche);border:1px solid #3A424D;border-radius:var(--r-sm);padding:6px 8px;min-height:44px;font:inherit;color-scheme:dark}
 .layerbar label.chk{display:inline-flex;gap:8px;align-items:center;margin-left:auto;cursor:pointer;min-height:44px}
 .layernote{padding:0 14px 12px;color:var(--sobre-noche-tenue);font-size:.8125rem;margin:0}

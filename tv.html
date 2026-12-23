@@ -113,8 +113,8 @@ body.transparente .titular::before,body.verde .titular::before{background:radial
     let x0 = 180, x1 = -180, y0 = 90, y1 = -90;
     const anillos = (g) => (g.type === "MultiPolygon" ? g.coordinates.map((p) => p[0]) : [g.coordinates[0]]);
     geo.features.forEach((f) => anillos(f.geometry).forEach((r) => r.forEach(([x, y]) => { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); })));
-    const k = Math.cos(((y0 + y1) / 2) * Math.PI / 180), escala = Math.min(1500 / ((x1 - x0) * k), 860 / (y1 - y0));
-    const ox = 210 + (1500 - (x1 - x0) * k * escala) / 2, oy = 120 + (860 - (y1 - y0) * escala) / 2;
+    const k = Math.cos(((y0 + y1) / 2) * Math.PI / 180), escala = Math.min(1150 / ((x1 - x0) * k), 640 / (y1 - y0));
+    const ox = 80 + (1150 - (x1 - x0) * k * escala) / 2, oy = 290 + (640 - (y1 - y0) * escala) / 2;   // a la izquierda del panel de datos
     const px = ([x, y]) => [ox + (x - x0) * k * escala, oy + (y1 - y) * escala];
     const g = $("#municipios");
     geo.features.forEach((f) => {
@@ -332,7 +332,7 @@ body.transparente .titular::before,body.verde .titular::before{background:radial
 
   Promise.all([traer("data/municipios.geojson"), traer("data/lluvia_municipios.json"), traer("data/focos.json").catch(() => null), traer("data/nhc_current.json").catch(() => null),
     fetch("https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/4.5_day.geojson").then((r) => r.json()).catch(() => null), traer("data/lluvia_horas.json").catch(() => null),
-    traer("data/departamentos.geojson").catch(() => null), traer("data/municipio_departamento.json").catch(() => null)])
+    traer("data/departamentos_tierra.geojson").catch(() => null), traer("data/municipio_departamento.json").catch(() => null)])
     .then(([g, ll, fc, nhc, usgs, lh, deps, md]) => {
       geo = g; lluvia = ll; focos = fc?.focos || []; tormentas = nhc?.activeStorms || [];
       sismos = (usgs?.features || []).filter((f) => { const [lo, la] = f.geometry.coordinates; return la > 11.5 && la < 17.5 && lo > -91.5 && lo < -82; })

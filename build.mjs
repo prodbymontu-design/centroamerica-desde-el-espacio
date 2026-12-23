@@ -12,14 +12,14 @@ const SALIDA = "dist";
 const SITIO = "https://centroamerica-desde-el-espacio.prodbymontu.workers.dev/";
 const PAGINAS = ["index.html", "en.html", "honduras.html", "el_salvador.html", "plataforma.html", "ciudad.html", "tv.html", "municipios.html", "cielo.html", "salud.html", "cosechas.html", "404.html"];
 // Hojas de estilo y scripts compartidos por varias páginas (se publican comprimidos).
-const RECURSOS = ["atlas.css", "herramientas.js", "vivo.js", "muestras.js", "sw.js"];
+const RECURSOS = ["atlas.css", "controles.css", "herramientas.js", "vivo.js", "muestras.js", "sw.js"];
 // Imágenes propias del sitio (ya optimizadas): se copian tal cual.
 const IMAGENES = "img";
 const SOLO_DATOS = /\.(json|geojson|txt|png)$/;
 const NO_PUBLICAR = new Set(["LEEME.txt"]);
 // Datos que solo cambian cuando se vuelve a correr un script a mano (límites, cauces, imágenes anuales):
 // el navegador puede guardarlos un día. Los que copia la tarea de GitHub no van aquí.
-const FIJOS = ["municipios.geojson", "municipios.json", "departamentos.json", "cauces.json", "fallas_volcanes.json", "noche_anual.json", "huracanes.json",
+const FIJOS = ["municipios.geojson", "municipios.json", "departamentos.json", "departamentos_tierra.geojson", "cauces.json", "fallas_volcanes.json", "noche_anual.json", "huracanes.json",
   ...Array.from({ length: 13 }, (_, i) => `noche_${2014 + i}.png`)];
 
 const OPCIONES = {
