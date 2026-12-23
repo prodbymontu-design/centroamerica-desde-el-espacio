@@ -777,7 +777,7 @@ const LAYERS=[
     let fx=null; const ctl=controlRepaso(()=>fx?.repasar());
     g.on("add",()=>{ fx=VIVO.fuego(map,d.focos,ctl.mostrar); if(d.focos.length>1) ctl.addTo(map); });
     g.on("remove",()=>{ fx?.quitar(); fx=null; ctl.remove(); });
-    setStatus(id,"ok",d.focos.length?`${d.focos.length.toLocaleString("es")} focos en las últimas 48 h (copia de ${fmtDate(new Date(d.copiado_utc))}). Los círculos agrupan focos cercanos: acércate o tócalos para separarlos.`:`Sin focos detectados en las últimas 48 h (copia de ${fmtDate(new Date(d.copiado_utc))}).`);
+    setStatus(id,"ok",d.focos.length?`${d.focos.length.toLocaleString("es")} focos en las últimas 48 h (copia de ${fmtDate(new Date(d.copiado_utc))}). Los hexágonos agrupan focos cercanos: acércate o tócalos para separarlos.`:`Sin focos detectados en las últimas 48 h (copia de ${fmtDate(new Date(d.copiado_utc))}).`);
     return g;
   },
   imagen:id=>{  // respaldo: la imagen de GIBS si no hay copia reciente de los puntos
@@ -1387,7 +1387,7 @@ async function toggle(id,on){
 let airLast=null, quakesLast=null;
 const steps=a=>`<div class="lg-steps">${a.map(([c,t,f])=>`<span>${f?`<i class="lg-g">${L.glifoSVG(f,16,c,"#04060A",1)}</i>`:`<i style="background:${c}"></i>`}${t}</span>`).join("")}</div>`;
 const LEGENDS={
-  fires:{html:steps([["#F5D06B","Menos de 5 MW","llama"],["#FF8A45","5–19 MW","llama"],["#FF4D4D","20 MW o más","llama"]])+`<small>Cada llama es un foco; crece con la potencia del fuego. Los círculos con número agrupan focos cercanos. En «Ver cómo avanzó», las estelas unen focos a menos de 4 km detectados uno tras otro: muestran hacia dónde se movió la detección, no el camino exacto del fuego.</small>`},
+  fires:{html:steps([["#F5D06B","Menos de 5 MW","llama"],["#FF8A45","5–19 MW","llama"],["#FF4D4D","20 MW o más","llama"]])+`<small>Cada llama es un foco; crece con la potencia del fuego. Los hexágonos con número agrupan focos cercanos. En «Ver cómo avanzó», las estelas unen focos a menos de 4 km detectados uno tras otro: muestran hacia dónde se movió la detección, no el camino exacto del fuego.</small>`},
   quakes:{html:steps([["#F5D06B","M 2,5–3,9","sismo"],["#FF8A45","M 4–4,9","sismo"],["#FF4D4D","M 5 o más","sismo"]])+`<small>El tamaño crece con la magnitud. Los sismos de la última semana laten: la onda es más grande con más magnitud y más viva y seguida en los de las últimas 24 h.</small>`},
   meteo:{dyn:()=>({rain:steps([["#9FD3FF","< 5 mm"],["#4FA3FF","5–19"],["#2E6BFF","20–49"],["#B84DFF","50 o más"]])+`<small>La lluvia cae sobre cada municipio con 5 mm o más pronosticados para hoy; más densa donde llueve más.</small>`,
                    heat:steps([["#FFE08A","< 30 °C"],["#F5A623","30–34"],["#FF7A45","35–39"],["#FF4D4D","40 o más"]]),

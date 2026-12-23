@@ -225,7 +225,12 @@ def volcanes() -> str:
     import re
     import xml.etree.ElementTree as ET
     # Se pasan los bytes tal cual: el RSS declara su propia codificación (no siempre UTF-8).
-    with urllib.request.urlopen(urllib.request.Request(VOLCANES_RSS, headers=AGENTE), timeout=60) as r:
+    # Un nodo de Cloudflare cerca de GitHub sirvió durante semanas una copia vieja del RSS: se pide con un
+    # parámetro que cambia cada hora y sin caché, para que siempre llegue la versión del servidor.
+    import time
+    sin_cache = f"{VOLCANES_RSS}?v={int(time.time() // 3600)}"
+    cab = {**AGENTE, "Cache-Control": "no-cache", "Pragma": "no-cache"}
+    with urllib.request.urlopen(urllib.request.Request(sin_cache, headers=cab), timeout=60) as r:
         raiz = ET.fromstring(r.read())
     canal = raiz.find("channel")
     if canal is None:
@@ -252,6 +257,10 @@ def volcanes() -> str:
         previo = json.loads(ruta.read_text(encoding="utf-8"))
         if previo.get("publicado") == publicado and previo.get("reportes") == reportes:
             return f"sin cambios (reporte del {publicado}, {len(reportes)} volcán(es) en la región)"
+        # Nunca se retrocede: si llega un reporte más viejo que el guardado (otra copia en caché), se conserva el guardado
+        from email.utils import parsedate_to_datetime
+        if previo.get("publicado") and publicado and parsedate_to_datetime(publicado) < parsedate_to_datetime(previo["publicado"]):
+            return f"llegó un reporte más viejo ({publicado}) que el guardado ({previo['publicado']}); se conserva el guardado"
     except (OSError, ValueError, KeyError, TypeError):
         pass
     salida = {"fuente": "Smithsonian Institution y USGS, Weekly Volcanic Activity Report (texto en inglés)", "copiado_utc": ahora_utc(),
