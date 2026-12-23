@@ -98,7 +98,7 @@ header.top h1{font-size:clamp(2.6rem,7vw,5.2rem);font-weight:800;letter-spacing:
 .star-icon{display:grid;place-items:center;width:28px;height:28px;filter:drop-shadow(0 0 4px rgba(159,232,255,.55))}
 .star-icon.sel{filter:drop-shadow(0 0 7px #fff)}
 @keyframes late{from{transform:scale(.4);opacity:.9}to{transform:scale(2.2);opacity:0}}
-.anillo{width:44px;height:44px;border-radius:50%;border:2px solid var(--sobre-noche);animation:late 700ms ease-out both}
+.anillo{width:44px;height:44px;border-radius:5px;-webkit-mask:linear-gradient(#000 0 0) 0 0/14px 14px no-repeat,linear-gradient(#000 0 0) 100% 0/14px 14px no-repeat,linear-gradient(#000 0 0) 0 100%/14px 14px no-repeat,linear-gradient(#000 0 0) 100% 100%/14px 14px no-repeat;mask:linear-gradient(#000 0 0) 0 0/14px 14px no-repeat,linear-gradient(#000 0 0) 100% 0/14px 14px no-repeat,linear-gradient(#000 0 0) 0 100%/14px 14px no-repeat,linear-gradient(#000 0 0) 100% 100%/14px 14px no-repeat;border:2px solid var(--sobre-noche);animation:late 700ms ease-out both}
 @media (prefers-reduced-motion:reduce){.anillo{display:none}}
 .legal{margin:clamp(56px,8vw,96px) 0 0;padding-top:32px;border-top:1px solid var(--linea);color:var(--tenue);font-size:.875rem;max-width:var(--medida)}
 </style>

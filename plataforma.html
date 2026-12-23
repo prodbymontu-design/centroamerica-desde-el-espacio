@@ -62,7 +62,7 @@ h2{font-weight:700;font-size:1.5rem;line-height:1.15;margin:0 0 10px;letter-spac
 #map{--mapa-mar:#232227;position:absolute;inset:0;background:var(--mapa-mar)}
 .mapnote{margin:0 0 10px;color:var(--tenue);font-size:.8125rem}
 .aviso-mapa{position:absolute;z-index:500;left:50%;transform:translateX(-50%);top:10px;padding:6px 12px;border-radius:999px;background:rgba(4,6,10,.88);color:var(--sobre-noche);font-size:.8125rem;border:1px solid #3A2420;text-decoration:none;white-space:nowrap}
-.aviso-mapa::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--perdida);margin-right:8px;vertical-align:1px}
+.aviso-mapa::before{content:"";display:inline-block;width:8px;height:8px;border-radius:1.5px;transform:rotate(45deg) scale(.9);background:var(--perdida);margin-right:8px;vertical-align:1px}
 .aviso-mapa:hover{text-decoration:underline}
 .aviso-mapa:focus-visible{outline:3px solid var(--sodio);outline-offset:2px}
 /* Celular: la barra del sitio en una sola fila (deslizable) para dar el alto al mapa; el aviso arriba a la izquierda. */
@@ -144,13 +144,13 @@ th{font-weight:700;color:var(--tenue);font-size:.8125rem}
 .leaflet-tooltip,.leaflet-popup-content{font:400 13px var(--familia)}
 .val-icon{position:relative;height:30px;text-align:center}
 .val-icon b{display:block;font:800 15px/18px var(--familia);color:var(--v);text-shadow:0 0 3px #04060A,0 0 6px #04060A,0 0 1px #04060A}
-.val-icon::after{content:"";position:absolute;left:50%;bottom:4px;width:4px;height:4px;margin-left:-2px;border-radius:50%;background:var(--v);box-shadow:0 0 0 1px #04060A}
+.val-icon::after{content:"";position:absolute;left:50%;bottom:4px;width:4px;height:4px;margin-left:-2px;border-radius:1px;transform:rotate(45deg);background:var(--v);box-shadow:0 0 0 1px #04060A}
 .vivo{display:flex;align-items:center;gap:4px;height:24px}
 .vivo svg{width:22px;height:22px;flex:none;overflow:visible;transition:transform .2s ease-out}
 .vivo b{font:800 15px/18px var(--familia);color:var(--v);white-space:nowrap;text-shadow:0 0 3px #04060A,0 0 6px #04060A,0 0 1px #04060A}
 .leaflet-marker-icon:hover .vivo svg,.leaflet-marker-icon:focus-visible .vivo svg,.leaflet-marker-icon:hover .llama{transform:scale(1.25)}
 /* Íconos vivos: movimiento lento y continuo; se detiene durante el zoom (y con «reducir movimiento», atlas.css) */
-.leaflet-zoom-anim .vivo *,.leaflet-zoom-anim .llama *,.leaflet-zoom-anim .grupo-focos::before{animation-play-state:paused}
+.leaflet-zoom-anim .vivo *,.leaflet-zoom-anim .llama *,.leaflet-zoom-anim .gf::before{animation-play-state:paused}
 .ola{clip-path:circle(50%)}
 .ola path{animation:ola var(--vel,2s) linear infinite}
 @keyframes ola{to{transform:translateX(-10px)}}
@@ -166,12 +166,12 @@ th{font-weight:700;color:var(--tenue);font-size:.8125rem}
 .llama{display:block;overflow:visible;transition:transform .2s ease-out;filter:drop-shadow(0 0 3px var(--v)) drop-shadow(0 0 1px #04060A)}
 .llama path{transform-box:fill-box;transform-origin:50% 100%;animation:titila var(--vel,1.4s) ease-in-out infinite;animation-delay:var(--retraso,0s)}
 @keyframes titila{0%,100%{transform:none}25%{transform:scale(.93,1.07) skewX(-3deg)}50%{transform:scale(1.04,.95) skewX(2deg)}75%{transform:scale(.97,1.04) skewX(-1deg)}}
-.grupo-focos{position:relative;display:grid;place-items:center;width:100%;height:100%;border-radius:50%;background:var(--v);color:#04060A;font:800 13px/1 var(--familia);box-shadow:0 0 0 2px #04060A,0 0 10px 1px var(--v);opacity:.92}
-.grupo-focos.fuerte::before{content:"";position:absolute;inset:-4px;border-radius:50%;border:2px solid var(--v);animation:aura 2.6s ease-out infinite}
+.grupo-focos{position:relative;display:grid;place-items:center;width:100%;height:100%;clip-path:polygon(25% 3%,75% 3%,100% 50%,75% 97%,25% 97%,0 50%);background:var(--v);color:#04060A;font:800 13px/1 var(--familia);box-shadow:0 0 0 2px #04060A,0 0 10px 1px var(--v);opacity:.92}
+.gf{position:relative;width:100%;height:100%;filter:drop-shadow(0 0 .6px #04060A) drop-shadow(0 0 1.2px #04060A) drop-shadow(0 0 7px var(--v))}.gf.fuerte::before{content:"";position:absolute;inset:-5px;clip-path:polygon(25% 3%,75% 3%,100% 50%,75% 97%,25% 97%,0 50%);background:var(--v);opacity:.5;animation:aura 2.6s ease-out infinite}
 @keyframes aura{from{transform:scale(.85);opacity:.9}to{transform:scale(1.6);opacity:0}}
 /* Animaciones en lienzo (vivo.js): se apagan durante el zoom y vuelven con un fundido */
 .lienzo-vivo{transition:opacity .35s ease-out}
-.repaso .foco,.repaso .grupo-focos{opacity:.15;transition:opacity .4s}
+.repaso .foco,.repaso .gf{opacity:.15;transition:opacity .4s}
 .repaso-ctl{display:flex;align-items:center;gap:10px;margin-left:72px!important;padding:6px 6px 6px 12px;background:rgba(4,6,10,.92);color:var(--sobre-noche);border:1px solid #262D36;border-radius:var(--r-sm);font:13px/1.3 var(--familia)}
 .repaso-ctl button{min-height:44px;padding:0 14px;border:0;border-radius:var(--r-sm);background:#FF8A45;color:#04060A;font:700 13px var(--familia);cursor:pointer}
 .repaso-ctl button[aria-pressed="true"]{background:#EEF1F5}
@@ -447,7 +447,7 @@ function iconoLlama(frp){
 function grupoFocos(c){
   const n=c.getChildCount(), mx=Math.max(...c.getAllChildMarkers().map(m=>m.options.frp||0)), lado=n<10?26:n<50?32:40;
   // Solo late el grupo que tiene un fuego fuerte: el pulso marca dónde mirar.
-  return L.divIcon({className:"",iconSize:[lado,lado],html:`<div class="grupo-focos${mx>=20?" fuerte":""}" style="--v:${FOCO_COLOR(mx)}">${n}</div>`});
+  return L.divIcon({className:"",iconSize:[lado,lado],html:`<div class="gf${mx>=20?" fuerte":""}" style="--v:${FOCO_COLOR(mx)}"><div class="grupo-focos">${n}</div></div>`});
 }
 // Cauces de HydroSHEDS bajo los puntos del modelo; el agua corre río abajo (vivo.js) y va más rápido
 // en el río cuyo punto GloFAS lleva hoy más que su promedio de 14 días. Sin cauces quedan los puntos.

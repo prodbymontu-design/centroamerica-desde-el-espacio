@@ -279,7 +279,7 @@ window.lugarES = (s) => {
     path.entra{transform-box:fill-box;transform-origin:center;animation:crece ${PUNTO_MS}ms cubic-bezier(.2,.7,.3,1) both}
     .leaflet-marker-icon.entra > *{animation:sube 300ms ease-out both;animation-delay:inherit}
     .volcan{width:0;height:0;border-left:7px solid transparent;border-right:7px solid transparent;border-bottom:12px solid var(--v);filter:drop-shadow(0 0 1px #04060A)}
-    .anillo{width:44px;height:44px;border-radius:50%;border:2px solid #EEF1F5;animation:late 700ms ease-out both}
+    .anillo{width:44px;height:44px;border-radius:5px;-webkit-mask:linear-gradient(#000 0 0) 0 0/14px 14px no-repeat,linear-gradient(#000 0 0) 100% 0/14px 14px no-repeat,linear-gradient(#000 0 0) 0 100%/14px 14px no-repeat,linear-gradient(#000 0 0) 100% 100%/14px 14px no-repeat;mask:linear-gradient(#000 0 0) 0 0/14px 14px no-repeat,linear-gradient(#000 0 0) 100% 0/14px 14px no-repeat,linear-gradient(#000 0 0) 0 100%/14px 14px no-repeat,linear-gradient(#000 0 0) 100% 100%/14px 14px no-repeat;border:2px solid #EEF1F5;animation:late 700ms ease-out both}
     .leaflet-labels-pane{opacity:.55}
     @media (prefers-reduced-motion:reduce){path.entra,.leaflet-marker-icon.entra > *,.anillo{animation:none}}`;
   document.head.appendChild(animCss);
@@ -363,7 +363,7 @@ window.lugarES = (s) => {
     .riel button[aria-expanded="true"],.riel button[aria-pressed="true"]{color:#04060A;background:var(--sodio)}
     .riel button:focus-visible{outline:3px solid var(--sodio);outline-offset:2px}
     .riel svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-    .riel button[data-activo]::after{content:"";position:absolute;top:7px;right:9px;width:8px;height:8px;border-radius:50%;background:var(--sodio);box-shadow:0 0 0 2px #04060A}
+    .riel button[data-activo]::after{content:"";position:absolute;top:7px;right:9px;width:8px;height:8px;border-radius:1.5px;transform:rotate(45deg);background:var(--sodio);box-shadow:0 0 0 2px #04060A}
     .cajon,.hoja{--tinta:var(--sobre-noche);--tenue:var(--sobre-noche-tenue);--linea:#262D36;--sodio-texto:var(--sodio);--ink:var(--sobre-noche);--muted:var(--sobre-noche-tenue);--line:#262D36;--accent:var(--sodio);--sodium:var(--sodio);
       position:absolute;box-sizing:border-box;overflow-y:auto;overscroll-behavior:contain;background:rgba(4,6,10,.95);color:var(--sobre-noche);border:1px solid #262D36;border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.45)}
     .cajon{z-index:1090;left:88px;top:10px;width:min(330px,calc(100% - 100px));max-height:calc(100% - 20px);padding:4px 14px 14px}

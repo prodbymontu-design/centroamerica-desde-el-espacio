@@ -60,7 +60,7 @@ dl.ficha dd{margin:0;font-weight:700;text-align:right}
 /* Cambiar la variable: los municipios cambian de color con una transición; elegir uno: un anillo late */
 #map path.leaflet-interactive{transition:fill .3s ease-out}
 @keyframes late{from{transform:scale(.4);opacity:.9}to{transform:scale(2.2);opacity:0}}
-.anillo{width:44px;height:44px;border-radius:50%;border:2px solid var(--sobre-noche);animation:late 700ms ease-out both}
+.anillo{width:44px;height:44px;border-radius:5px;-webkit-mask:linear-gradient(#000 0 0) 0 0/14px 14px no-repeat,linear-gradient(#000 0 0) 100% 0/14px 14px no-repeat,linear-gradient(#000 0 0) 0 100%/14px 14px no-repeat,linear-gradient(#000 0 0) 100% 100%/14px 14px no-repeat;mask:linear-gradient(#000 0 0) 0 0/14px 14px no-repeat,linear-gradient(#000 0 0) 100% 0/14px 14px no-repeat,linear-gradient(#000 0 0) 0 100%/14px 14px no-repeat,linear-gradient(#000 0 0) 100% 100%/14px 14px no-repeat;border:2px solid var(--sobre-noche);animation:late 700ms ease-out both}
 @media (prefers-reduced-motion:reduce){#map path.leaflet-interactive{transition:none}.anillo{display:none}}
 .btn{font:700 .9375rem var(--familia);background:transparent;color:var(--tinta);border:1px solid var(--linea);border-radius:var(--r-sm);padding:8px 14px;min-height:44px;cursor:pointer}
 .btn:hover{border-color:var(--tinta)}
