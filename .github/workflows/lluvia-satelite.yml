@@ -31,9 +31,16 @@ jobs:
         run: |
           pip install --quiet numpy h5py
           python actualizar_lluvia_satelite.py
+      # GitHub se salta horarios: esta tarea aprovecha para refrescar tambien ciclones y alertas
+      - name: Alertas de paso (NHC y GDACS)
+        continue-on-error: true
+        run: |
+          python3 actualizar_datos.py nhc || true
+          python3 actualizar_datos.py gdacs || true
+
       - name: Guardar cambios
         run: |
-          git add data/lluvia_acumulada.json
+          git add data/lluvia_acumulada.json data/nhc_current.json data/gdacs.json
           if git diff --cached --quiet; then
             echo "Sin cambios."
             exit 0

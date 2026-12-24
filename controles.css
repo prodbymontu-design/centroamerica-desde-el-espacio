@@ -134,3 +134,6 @@
 :root:root .leaflet-container a.leaflet-popup-close-button:hover{background:rgba(143,193,255,.2)}
 :root:root .ficha-punto dl{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:0 14px;margin:10px 0}
 :root:root .ficha-punto :is(dt,dd){padding:7px 0;border-top:1px solid rgba(255,255,255,.09);line-height:1.35}
+
+/* Dedos: los enlaces de la barra y los encabezados que ordenan tablas se tocan sin apuntar */
+@media (pointer:coarse){:root:root a.volver{display:inline-flex;align-items:center;min-height:40px}:root:root th button{min-height:40px}}

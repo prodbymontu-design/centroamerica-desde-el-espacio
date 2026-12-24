@@ -56,15 +56,19 @@ jobs:
           vencido=$(python3 -c 'import json,datetime as d; t=json.load(open("data/focos.json")).get("copiado_utc",""); h=(d.datetime.now(d.timezone.utc)-d.datetime.fromisoformat(t.replace("Z","+00:00"))).total_seconds()/3600 if t else 99; print("true" if h>2.5 else "false")' 2>/dev/null || echo true)
           echo "focos_vencido=$vencido" >> "$GITHUB_OUTPUT"
           echo "Focos vencidos: $vencido"
+          # Lo mismo con ciclones y alertas GDACS: si la copia tiene mas de 45 minutos, se refresca en cualquier ejecucion
+          alertas=$(python3 -c 'import json,datetime as d; e=lambda f:(d.datetime.now(d.timezone.utc)-d.datetime.fromisoformat(json.load(open(f))["copiado_utc"].replace("Z","+00:00"))).total_seconds()/3600; print("true" if max(e("data/nhc_current.json"),e("data/gdacs.json"))>0.75 else "false")' 2>/dev/null || echo true)
+          echo "alertas_vencidas=$alertas" >> "$GITHUB_OUTPUT"
+          echo "Alertas vencidas: $alertas"
           echo "Esta ejecución actualiza: $que"
 
       - name: Ciclones del NHC
-        if: steps.plan.outputs.que == 'nhc' || steps.plan.outputs.que == 'todo'
+        if: steps.plan.outputs.que == 'nhc' || steps.plan.outputs.alertas_vencidas == 'true' || steps.plan.outputs.que == 'todo'
         continue-on-error: true
         run: python3 actualizar_datos.py nhc
 
       - name: Alertas de GDACS
-        if: steps.plan.outputs.que == 'nhc' || steps.plan.outputs.que == 'gdacs' || steps.plan.outputs.que == 'todo'
+        if: steps.plan.outputs.que == 'nhc' || steps.plan.outputs.alertas_vencidas == 'true' || steps.plan.outputs.que == 'gdacs' || steps.plan.outputs.que == 'todo'
         continue-on-error: true
         run: python3 actualizar_datos.py gdacs
 
