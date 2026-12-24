@@ -221,12 +221,12 @@ th button{all:unset;cursor:pointer;display:inline-block;padding:2px 0}th button:
   // ---------- Estadística: lo que se puede afirmar con estas muestras ----------
   // Intervalo de Wilson al 95 %: con pocas muestras el % es incierto y el intervalo lo muestra (no se inventa precisión).
   const wilson = (x, n) => { if (!n) return null; const z = 1.96, p = x / n, d = 1 + z * z / n, c = (p + z * z / (2 * n)) / d, m = (z * Math.sqrt(p * (1 - p) / n + z * z / (4 * n * n))) / d; return [100 * Math.max(0, c - m), 100 * Math.min(1, c + m)]; };
-  // Prueba de dos proporciones: «sube» o «baja» solo si la diferencia no se explica por el azar del muestreo (p < 0,05).
+  // Prueba de dos proporciones: «sube» o «baja» solo si la diferencia no se explica por el azar del muestreo (p < 0.05).
   const cambio = (x1, n1, x0, n0) => { if (!n1 || !n0) return { txt: "sin datos para comparar", cls: "" };
     const p1 = x1 / n1, p0 = x0 / n0, p = (x1 + x0) / (n1 + n0), se = Math.sqrt(p * (1 - p) * (1 / n1 + 1 / n0)), z = se ? (p1 - p0) / se : 0;
     const pp = Math.round(100 * (p1 - p0));
     if (Math.abs(z) < 1.96) return { txt: `${pp >= 0 ? "+" : ""}${pp} pts · dentro del margen`, cls: "igual" };
-    return { txt: `${pp >= 0 ? "▲ +" : "▼ "}${pp} pts · ${pp >= 0 ? "sube" : "baja"} (p < 0,05)`, cls: pp >= 0 ? "sube" : "baja" }; };
+    return { txt: `${pp >= 0 ? "▲ +" : "▼ "}${pp} pts · ${pp >= 0 ? "sube" : "baja"} (p < 0.05)`, cls: pp >= 0 ? "sube" : "baja" }; };
   const MIN_MUESTRAS = 10;   // una semana con menos muestras no se dibuja como dato firme
 
   // ---------- Virus respiratorios (FluNet) ----------
@@ -290,7 +290,7 @@ th button{all:unset;cursor:pointer;display:inline-block;padding:2px 0}th button:
   leer("data/salud_respiratorias.json").then((d) => {
     if (!d?.paises) { $("paises").innerHTML = `<p class="cargando">No se pudo leer la copia de FluNet.</p>`; chip("FluNet", "sin", " sin datos"); SEN.virus = [{ cls: "falta", tag: "falta", txt: "No se pudo leer FluNet: sin señales de virus.", crit: "" }]; pintarSenales(); return; }
     chip("FluNet", horas(d.generado_utc) > 8 * 24 ? "viejo" : "ok", ` copia del ${fecha(d.generado_utc)}`);
-    $("pie-resp").innerHTML = `Fuente: <a href="${esc(d.enlace)}" rel="noopener">${esc(d.fuente)}</a>. ${esc(d.licencia)}. ${esc(d.nota)} Banda: intervalo de confianza del 95 % (Wilson). «Sube» o «baja» solo si la diferencia es estadísticamente significativa (prueba de dos proporciones, p &lt; 0,05). Semanas con menos de ${MIN_MUESTRAS} muestras: punto hueco.`;
+    $("pie-resp").innerHTML = `Fuente: <a href="${esc(d.enlace)}" rel="noopener">${esc(d.fuente)}</a>. ${esc(d.licencia)}. ${esc(d.nota)} Banda: intervalo de confianza del 95 % (Wilson). «Sube» o «baja» solo si la diferencia es estadísticamente significativa (prueba de dos proporciones, p &lt; 0.05). Semanas con menos de ${MIN_MUESTRAS} muestras: punto hueco.`;
     const series = {}, senV = [];
     $("paises").innerHTML = Object.entries(d.paises).map(([cod, p]) => {
       const s = series[cod] = serie(p);

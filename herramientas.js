@@ -22,7 +22,7 @@
   window.tendenciaSWOT = (buenos) => {
     if (!buenos || buenos.length < 2) return buenos && buenos.length === 1 ? "1 pasada de buena calidad" : "Sin pasadas de buena calidad";
     const cm = Math.round((buenos.at(-1)[1] - buenos.at(-2)[1]) * 100), flecha = cm > 2 ? "▲" : cm < -2 ? "▼" : "=";
-    return `${flecha} ${Math.abs(cm).toLocaleString("es")} cm desde la pasada anterior`;
+    return `${flecha} ${Math.abs(cm).toLocaleString("es-HN")} cm desde la pasada anterior`;
   };
   // Las fichas con más prioridad (más riesgo) muestran su dato; las que chocan con otra quedan compactas (solo el ícono).
   const grupos = new Set(); let escuchando = null;
@@ -236,7 +236,7 @@ window.lugarES = (s) => {
   const R = { N: "norte", S: "sur", E: "este", W: "oeste", NE: "noreste", NW: "noroeste", SE: "sureste", SW: "suroeste", NNE: "nor-noreste", ENE: "este-noreste", ESE: "este-sureste", SSE: "sur-sureste", SSW: "sur-suroeste", WSW: "oeste-suroeste", WNW: "oeste-noroeste", NNW: "nor-noroeste" };
   const P = { "Mexico": "México", "Belize": "Belice", "Panama": "Panamá", "Dominican Republic": "República Dominicana", "Haiti": "Haití", "Cayman Islands": "Islas Caimán" };
   let t = String(s)
-    .replace(/^(\d+(?:\.\d+)?) km ([NSEW]{1,3}) of /, (_, k, d) => `a ${k.replace(".", ",")} km al ${R[d] || d} de `)
+    .replace(/^(\d+(?:\.\d+)?) km ([NSEW]{1,3}) of /, (_, k, d) => `a ${k} km al ${R[d] || d} de `)
     .replace(/^offshore /i, "frente a la costa de ").replace(/^near the coast of /i, "cerca de la costa de ")
     .replace(/^(Drought|Flood|Earthquake|Tropical Cyclone|Volcano|Forest fires?|Wildfire) in /i, "");
   for (const k in P) t = t.replace(new RegExp(`\\b${k}\\b`, "g"), P[k]);
@@ -253,7 +253,7 @@ window.lugarES = (s) => {
   const $ = (id) => document.getElementById(id);
   const reducido = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const hoy = () => new Date().toISOString().slice(0, 10);
-  const num = (n, d = 0) => (n == null ? "sin dato" : Number(n).toLocaleString("es", { maximumFractionDigits: d }));
+  const num = (n, d = 0) => (n == null ? "sin dato" : Number(n).toLocaleString("es-HN", { maximumFractionDigits: d }));
 
   // ================= Símbolos y movimiento del mapa (DESIGN.md, anexo del mapa) =================
   // La forma dice el tipo de dato: observación = círculo relleno, infraestructura = círculo hueco,
@@ -1466,7 +1466,7 @@ window.lugarES = (s) => {
     if (Array.isArray(sis?.features)) {
       const f = sis.features[0], p = f?.properties;
       filas.push({ capa: "quakes", t: "Sismos", v: `${sis.features.length} en ${SISMOS_DIAS} días`, alto: p?.mag >= 5,
-        d: f ? `El mayor: M ${num(p.mag, 1)}, ${lugarES(p.place) || "sin nombre"}, ${cuandoFue(new Date(p.time).toISOString())}. USGS, magnitud 2,5 o más.` : "USGS no registra sismos de magnitud 2,5 o más en la región.", en: f && [f.geometry.coordinates[1], f.geometry.coordinates[0]] });
+        d: f ? `El mayor: M ${num(p.mag, 1)}, ${lugarES(p.place) || "sin nombre"}, ${cuandoFue(new Date(p.time).toISOString())}. USGS, magnitud 2.5 o más.` : "USGS no registra sismos de magnitud 2.5 o más en la región.", en: f && [f.geometry.coordinates[1], f.geometry.coordinates[0]] });
     } else filas.push({ capa: "quakes", t: "Sismos", v: "sin dato", d: "El USGS no respondió." });
     // Ciclones: los activos a menos de 1500 km del centro de la región
     if (Array.isArray(nhc?.activeStorms)) {
@@ -1489,7 +1489,7 @@ window.lugarES = (s) => {
   // Reporte del día: una página aparte, blanca y para papel, con un mapa esquemático (sin mosaicos: imprime
   // nítido y no depende de servicios externos), las filas de «Riesgos de hoy», sus fuentes y la hora.
   const FUENTE_RESUMEN = { fires: "NASA FIRMS, VIIRS 375 m (medido)", meteo: "Open-Meteo, modelo de pronóstico; población WorldPop 2025 (modelo)",
-    wind: "Open-Meteo, modelo de pronóstico (cuadrícula de 0,5°)", waves: "Open-Meteo Marine, modelo (cuadrícula de 0,5°)", quakes: "USGS ComCat (medido)", storms: "NOAA NHC (medido y pronóstico)", gdacs: "GDACS, Naciones Unidas y Comisión Europea (alerta automática)" };
+    wind: "Open-Meteo, modelo de pronóstico (cuadrícula de 0.5°)", waves: "Open-Meteo Marine, modelo (cuadrícula de 0.5°)", quakes: "USGS ComCat (medido)", storms: "NOAA NHC (medido y pronóstico)", gdacs: "GDACS, Naciones Unidas y Comisión Europea (alerta automática)" };
   const REPORTE_ANCHO = 640;
   const ROTULOS_REPORTE = [["Honduras", 14.75, -86.9], ["El Salvador", 13.72, -88.95], ["Guatemala", 15.4, -90.6], ["Belice", 17.2, -88.75],
     ["Nicaragua", 12.9, -85.6], ["Mar Caribe", 17.0, -84.6], ["Océano Pacífico", 12.2, -89.6]];
@@ -1726,7 +1726,7 @@ ${filas.map((f, i) => `<tr><td class="n">${i + 1}</td><td>${esc(f.t)}</td><td${f
     avisar(`En el Valle de Sula, ${num(T.seguido)} techos están donde el radar vio agua en el 15 % o más de sus pasadas, y ${num(T.a_veces)} donde la vio a veces (5–15 %), de ${num(T.todos)} techos que hay en el recuadro (${casas.imagenes} imágenes de radar, ${casas.periodo[0]} a ${casas.periodo[1]}). Rojo: cuadros de 1 km donde predominan los techos que se inundan seguido. Ámbar: a veces. El tamaño es el número de techos (se dibujan los cuadros con ${CASAS_MIN_CUADRO} o más). Es un mínimo, no el total: el radar casi no ve agua entre casas (las paredes rebotan la señal y una calle inundada se ve brillante), y en este periodo no hubo un huracán como Eta; en 2020 se inundaron barrios enteros que aquí no aparecen. Un techo puede ser casa, bodega o galera, y solo se muestran conteos por cuadro, por privacidad. Estimación por satélite, no un mapa oficial de amenaza: confirmar con COPECO y la alcaldía.`);
   };
   if (!document.querySelector("#sources [data-casas]")) $("sources")?.insertAdjacentHTML("beforeend",
-    `<tr data-casas><td>Casas en zonas que se inundan (herramienta)</td><td><a href="https://sites.research.google/gr/open-buildings/">Google Open Buildings v3</a> y OPERA DSWx-S1 (NASA JPL)</td><td>Estimación</td><td>Archivo del sitio</td><td>Open Buildings: CC BY 4.0 y ODbL; NASA: datos abiertos</td><td>Techos detectados por satélite (confianza ≥ 0,75), no viviendas. Solo conteos por cuadro de 1 km. Agua desde agosto de 2024.</td></tr>`);
+    `<tr data-casas><td>Casas en zonas que se inundan (herramienta)</td><td><a href="https://sites.research.google/gr/open-buildings/">Google Open Buildings v3</a> y OPERA DSWx-S1 (NASA JPL)</td><td>Estimación</td><td>Archivo del sitio</td><td>Open Buildings: CC BY 4.0 y ODbL; NASA: datos abiertos</td><td>Techos detectados por satélite (confianza ≥ 0.75), no viviendas. Solo conteos por cuadro de 1 km. Agua desde agosto de 2024.</td></tr>`);
 
   // ================= Profundidad del mar (ICESat-2 ATL24) =================
   // data/batimetria_islas.json lo genera exportar_batimetria.py: [lat, lon, profundidad m, fotones].
@@ -1742,10 +1742,10 @@ ${filas.map((f, i) => `<tr><td class="n">${i + 1}</td><td>${esc(f.t)}</td><td${f
     const lienzo = L.canvas({ padding: 0.2 });
     capaFondo = L.superficie(fondo.puntos, { modo: "valor", radioM: "auto", radioMin: 3, radioMax: 40, rango: [0, 30],
       paleta: ["#E3F6FF", "#9ED8FF", "#5AAEF5", "#3B7DE0", "#2F5FC9"],
-      texto: (m, p) => `${m.toLocaleString("es")} m de profundidad (${p[3]} fotones del láser)`,
+      texto: (m, p) => `${m.toLocaleString("es-HN")} m de profundidad (${p[3]} fotones del láser)`,
       leyenda: { titulo: "Profundidad del fondo marino", marcas: ["0 m", "10", "20", "30 m o más"], nota: "Cada franja es una pasada del láser ICESat-2; entre franjas no hubo medición. No es una carta de navegación.", fuente: "NASA ICESat-2 (ATL24)" } }).addTo(map);
     map.fitBounds([[fondo.caja[1], fondo.caja[0]], [fondo.caja[3], fondo.caja[2]]], { animate: !reducido });
-    avisar(`Profundidad del fondo marino medida por el láser del satélite ICESat-2 (NASA): ${fondo.puntos.length.toLocaleString("es")} puntos de ${fondo.pasadas_con_fondo} pasadas. Azul claro: menos de 5 m. Azul oscuro: más de 30 m. Solo el arrecife: mar a menos de 3 km de la costa, donde los datos son confiables. Ayuda científica, no carta de navegación: el láser solo ve el fondo en agua clara y deja huecos entre pasadas.`);
+    avisar(`Profundidad del fondo marino medida por el láser del satélite ICESat-2 (NASA): ${fondo.puntos.length.toLocaleString("es-HN")} puntos de ${fondo.pasadas_con_fondo} pasadas. Azul claro: menos de 5 m. Azul oscuro: más de 30 m. Solo el arrecife: mar a menos de 3 km de la costa, donde los datos son confiables. Ayuda científica, no carta de navegación: el láser solo ve el fondo en agua clara y deja huecos entre pasadas.`);
   };
   if (!document.querySelector("#sources [data-fondo]")) $("sources")?.insertAdjacentHTML("beforeend",
     `<tr data-fondo><td>Profundidad del mar (herramienta)</td><td><a href="https://nsidc.org/data/atl24">ICESat-2 ATL24</a> (NASA), recortado con NASA Harmony</td><td>Medido</td><td>Archivo del sitio</td><td>Datos abiertos de la NASA</td><td>Solo agua clara, hasta unos 40 m; huecos entre pasadas. No es carta de navegación.</td></tr>`);
@@ -1928,7 +1928,7 @@ ${filas.map((f, i) => `<tr><td class="n">${i + 1}</td><td>${esc(f.t)}</td><td${f
     { capas: ["waves"], vista: [14.4, -87.2, 7], t: "Las olas que llegan a la costa", x: "Frentes de ola que avanzan hacia el Golfo de Fonseca y la costa del Caribe; más largos y claros donde las olas son más altas." },
     { capas: ["floods"], vista: [15.3, -86.5, 7], t: "El agua fuera de su cauce", x: "Agua donde normalmente no hay, detectada por los satélites MODIS de la NASA en los últimos 3 días. Las nubes de una tormenta la tapan: si no hay color, puede ser que no se vio." },
     { b: "t-laderas", t: "Laderas que hoy reciben mucha lluvia", x: "Cruzando la lluvia pronosticada para hoy con el mapa de amenaza de deslizamientos de la NASA, se ven los municipios donde conviene mirar las laderas. Prioriza; no predice." },
-    { capas: ["quakes"], vista: [13.4, -88.6, 7], t: "La tierra que tiembla", x: "Sismos de magnitud 2,5 o más del último mes según el USGS. Los de la última semana laten: más grande la onda con más magnitud, más viva si fue en las últimas 24 horas." },
+    { capas: ["quakes"], vista: [13.4, -88.6, 7], t: "La tierra que tiembla", x: "Sismos de magnitud 2.5 o más del último mes según el USGS. Los de la última semana laten: más grande la onda con más magnitud, más viva si fue en las últimas 24 horas." },
   ];
   let pasos = SATELITE, pasoR = -1, autoR = false, relojR = 0, encendidas = [];
   const apagar = (id) => { const b = $(id); if (b?.getAttribute("aria-pressed") === "true") b.click(); };
@@ -2097,7 +2097,7 @@ ${filas.map((f, i) => `<tr><td class="n">${i + 1}</td><td>${esc(f.t)}</td><td${f
   document.addEventListener("fullscreenchange", () => { if (!document.fullscreenElement && $("t-proyector").getAttribute("aria-pressed") === "true") salirProyector(); });
 
   $("t-imprimir").onclick = () => {
-    pie.textContent = `Impreso el ${new Date().toLocaleString("es")} desde ${location.href}. Capas: ${capasActivas().map((id) => REG[id].name).join(", ") || "ninguna"}. No es un sistema oficial de alerta: siga a COPECO o a Protección Civil.`;
+    pie.textContent = `Impreso el ${new Date().toLocaleString("es-HN")} desde ${location.href}. Capas: ${capasActivas().map((id) => REG[id].name).join(", ") || "ninguna"}. No es un sistema oficial de alerta: siga a COPECO o a Protección Civil.`;
     map.invalidateSize();
     setTimeout(() => window.print(), reducido ? 0 : 300);
   };

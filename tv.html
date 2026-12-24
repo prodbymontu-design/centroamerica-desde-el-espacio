@@ -32,7 +32,7 @@ body.transparente .titular::before,body.verde .titular::before{background:radial
 .barra{display:grid;grid-template-columns:1fr auto;gap:6px 16px;align-items:center;margin:14px 0}
 .barra b{font:700 32px/1.15 var(--familia);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .barra span{font:800 34px/1 var(--familia);font-variant-numeric:tabular-nums}
-.barra i{grid-column:1/-1;display:block;height:12px;border-radius:6px;background:var(--acento);transform-origin:left;animation:crece 1s cubic-bezier(.2,.8,.2,1) both}
+.barra i{grid-column:1/-1;display:block;height:12px;border-radius:6px;background:var(--acento);transform:scaleX(var(--s));transform-origin:left;animation:crece-barra 1s cubic-bezier(.2,.8,.2,1) both}
 @keyframes crece{from{transform:scaleX(0)}to{transform:scaleX(1)}}
 .grande{right:96px;top:250px;width:620px}
 .cifra{padding:26px 32px;margin-bottom:18px;border-radius:24px;background:rgba(8,11,18,.86);border:1px solid var(--borde)}
@@ -68,6 +68,7 @@ body.transparente .titular::before,body.verde .titular::before{background:radial
 @keyframes entra{from{opacity:0;transform:translateY(26px)}to{opacity:1;transform:none}}
 .sale{animation:sale .45s ease both}@keyframes sale{to{opacity:0;transform:translateY(-14px)}}
 @media (prefers-reduced-motion:reduce){.entra,.entra2,.entra3,.barra i,.sale{animation:none}}
+@keyframes crece-barra{from{transform:scaleX(0)}}
 </style>
 </head>
 <body>
@@ -85,7 +86,7 @@ body.transparente .titular::before,body.verde .titular::before{background:radial
   const $ = (s) => document.querySelector(s), NS = "http://www.w3.org/2000/svg";
   const P = new URLSearchParams(location.search);
   const QUIETO = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const N = (n, d = 0) => Number(n).toLocaleString("es", { maximumFractionDigits: d, minimumFractionDigits: d });
+  const N = (n, d = 0) => Number(n).toLocaleString("es-HN", { maximumFractionDigits: d, minimumFractionDigits: d });
   const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const norm = (s) => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
   const traer = (u) => fetch(u, { cache: "no-cache" }).then((r) => { if (!r.ok) throw new Error(u + " " + r.status); return r.json(); });
@@ -154,7 +155,7 @@ body.transparente .titular::before,body.verde .titular::before{background:radial
     const top = ranking(dia), max = Math.max(top[0]?.mm || 1, 1);
     rotulo = top[0] ? { titulo: `${dia === 0 ? "Hoy" : dia === 1 ? "Mañana" : "Pasado mañana"} llueve más en ${top[0].f.properties.n}`, linea: `${N(top[0].mm, 0)} mm pronosticados · ${fechaLarga(lluvia.fechas[dia])}` } : { titulo: "Sin lluvia importante en el pronóstico", linea: fechaLarga(lluvia.fechas[dia]) };
     return `<div class="capa titular entra"><div class="kicker">Pronóstico de lluvia</div><h1>${dia === 0 ? "Hoy" : dia === 1 ? "Mañana" : "Pasado mañana"}</h1><div class="fecha">${esc(fechaLarga(lluvia.fechas[dia]))}</div></div>
-      <div class="capa panel entra2"><h2>Dónde llueve más</h2>${top.map((x, i) => `<div class="barra"><b>${esc(x.f.properties.n)}</b><span>${N(x.mm, 0)} mm</span><i style="transform:scaleX(${(x.mm / max).toFixed(3)});animation-delay:${.2 + i * .12}s;background:${color(x.mm)}"></i></div>`).join("") || "<p style='font-size:30px'>Sin lluvia importante en el pronóstico.</p>"}</div>`;
+      <div class="capa panel entra2"><h2>Dónde llueve más</h2>${top.map((x, i) => `<div class="barra"><b>${esc(x.f.properties.n)}</b><span>${N(x.mm, 0)} mm</span><i style="--s:${(x.mm / max).toFixed(3)};animation-delay:${.2 + i * .12}s;background:${color(x.mm)}"></i></div>`).join("") || "<p style='font-size:30px'>Sin lluvia importante en el pronóstico.</p>"}</div>`;
   }
   function escenaCiudad(c) {
     const f = ciudad(c); if (!f) return null;
@@ -183,12 +184,12 @@ body.transparente .titular::before,body.verde .titular::before{background:radial
     rotulo = { titulo: (tormentas || []).length ? (tormentas || []).map((t) => `${t.classification || "Tormenta"} ${t.name}`).join(" · ") : "Sin alertas activas", linea: "Las alertas oficiales de Honduras las emite COPECO" };
     (tormentas || []).forEach((t) => filas.push(`<div class="barra"><b>${esc(t.classification || "Tormenta")} ${esc(t.name)}</b><span>${t.intensity ? N(t.intensity) + " nudos" : ""}</span></div>`));
     (sismos || []).filter((s) => s.mag >= 4.5).slice(0, 3).forEach((s) => filas.push(`<div class="barra"><b>Sismo M ${N(s.mag, 1)}</b><span>${esc(s.hora)}</span></div>`));
-    return `<div class="capa titular entra"><div class="kicker">Vigilancia</div><h1>Alertas activas</h1><div class="fecha">Tormentas (NOAA NHC) y sismos de 4,5 o más (USGS), últimas 24 h</div></div>
+    return `<div class="capa titular entra"><div class="kicker">Vigilancia</div><h1>Alertas activas</h1><div class="fecha">Tormentas (NOAA NHC) y sismos de 4.5 o más (USGS), últimas 24 h</div></div>
       <div class="capa panel entra2"><h2>${filas.length ? "Ahora" : "Sin alertas"}</h2>${filas.join("") || "<p style='font:600 32px/1.4 var(--familia);margin:0'>No hay tormentas activas ni sismos fuertes en la región.</p>"}
       <p style="font:600 22px/1.4 var(--familia);color:var(--tenue);margin:18px 0 0">Las alertas oficiales de Honduras las emite COPECO.</p></div>`;
   }
   // ---------------- lluvia hora por hora (cuadrícula de Open-Meteo, interpolada en el centro de cada municipio)
-  const ESCALA_H = [[0.5, "#1A2433", "menos de 0,5 mm/h"], [2, "#2E7FB8", "0,5–2 mm/h"], [5, "#4CC3FF", "2–5 mm/h"], [10, "#9B7BFF", "5–10 mm/h"], [Infinity, "#FF4FA3", "más de 10 mm/h"]];
+  const ESCALA_H = [[0.5, "#1A2433", "menos de 0.5 mm/h"], [2, "#2E7FB8", "0.5–2 mm/h"], [5, "#4CC3FF", "2–5 mm/h"], [10, "#9B7BFF", "5–10 mm/h"], [Infinity, "#FF4FA3", "más de 10 mm/h"]];
   const colorH = (mm) => ESCALA_H.find(([t]) => mm < t)[1];
   let horasLl = null, animHoras = 0;
   function prepararHoras(d) {

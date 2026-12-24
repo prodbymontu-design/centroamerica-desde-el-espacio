@@ -161,15 +161,15 @@ section{margin-top:clamp(48px,7vw,80px)}
     </div>
     <div>
       <h3>2. De luz a brillo del cielo</h3>
-      <p><span class="formula">brillo ≈ 20,0 − 1,9 × log₁₀(luz)</span> en magnitudes por segundo de arco cuadrado. Es el ajuste de Sánchez de Miguel y colegas (<a href="https://doi.org/10.1038/s41598-020-64673-2" rel="noopener">Scientific Reports, 2020</a>) entre VIIRS y fotómetros en tierra alrededor de Madrid; los coeficientes los toma así <a href="https://arxiv.org/abs/2103.10456" rel="noopener">Yerli y colegas (2021)</a>. No está calibrado en Centroamérica: el aire, la humedad y el tipo de lámparas cambian el resultado.</p>
+      <p><span class="formula">brillo ≈ 20.0 − 1.9 × log₁₀(luz)</span> en magnitudes por segundo de arco cuadrado. Es el ajuste de Sánchez de Miguel y colegas (<a href="https://doi.org/10.1038/s41598-020-64673-2" rel="noopener">Scientific Reports, 2020</a>) entre VIIRS y fotómetros en tierra alrededor de Madrid; los coeficientes los toma así <a href="https://arxiv.org/abs/2103.10456" rel="noopener">Yerli y colegas (2021)</a>. No está calibrado en Centroamérica: el aire, la humedad y el tipo de lámparas cambian el resultado.</p>
     </div>
     <div>
       <h3>3. De brillo a estrellas visibles</h3>
-      <p><span class="formula">magnitud límite = 7,93 − 5 × log₁₀(10<sup>4,316 − brillo/5</sup> + 1)</span>, la relación de Schaefer (1990), con cielo despejado, sin Luna y la vista adaptada a la oscuridad. Cerca del horizonte el aire apaga las estrellas: restamos 0,2 magnitudes por cada espesor de atmósfera (valor típico, no medido aquí). El cielo también es más brillante cerca del horizonte, así que ahí se ven todavía algo menos.</p>
+      <p><span class="formula">magnitud límite = 7.93 − 5 × log₁₀(10<sup>4,316 − brillo/5</sup> + 1)</span>, la relación de Schaefer (1990), con cielo despejado, sin Luna y la vista adaptada a la oscuridad. Cerca del horizonte el aire apaga las estrellas: restamos 0.2 magnitudes por cada espesor de atmósfera (valor típico, no medido aquí). El cielo también es más brillante cerca del horizonte, así que ahí se ven todavía algo menos.</p>
     </div>
     <div>
       <h3>4. Debajo de 1 nW/cm²/sr: cielo natural</h3>
-      <p>Por debajo de 1 nW/cm²/sr el satélite no separa la luz de las lámparas del ruido de fondo (es el mismo umbral del resto del sitio), así que ahí dibujamos el cielo sin luz artificial (brillo 22,0). Por eso un municipio que cruza ese umbral cambia de golpe. Además, en estos datos los municipios más oscuros suben juntos en 2017, incluso La Mosquitia: parece un cambio del producto y no luz nueva.</p>
+      <p>Por debajo de 1 nW/cm²/sr el satélite no separa la luz de las lámparas del ruido de fondo (es el mismo umbral del resto del sitio), así que ahí dibujamos el cielo sin luz artificial (brillo 22.0). Por eso un municipio que cruza ese umbral cambia de golpe. Además, en estos datos los municipios más oscuros suben juntos en 2017, incluso La Mosquitia: parece un cambio del producto y no luz nueva.</p>
     </div>
     <div>
       <h3>5. Lo que el satélite no ve: las luces LED blancas</h3>
@@ -198,11 +198,11 @@ const brilloCielo = (luz) => luz < UMBRAL_LUZ ? CIELO_NATURAL : Math.min(CIELO_N
 const magnitudLimite = (brillo) => 7.93 - 5 * Math.log10(10 ** (4.316 - brillo / 5) + 1);
 
 // La atmósfera apaga las estrellas cerca del horizonte: k magnitudes por cada «masa de aire».
-// 0,2 es un valor típico en banda V para un sitio despejado; no está medido en Centroamérica.
+// 0.2 es un valor típico en banda V para un sitio despejado; no está medido en Centroamérica.
 const EXTINCION_K = 0.2;
 const masaDeAire = (alt) => 1 / (Math.sin(alt) + 0.50572 * (alt / RAD + 6.07995) ** -1.6364);   // Kasten y Young (1989)
 // Vía Láctea según el brillo del cielo (Falchi et al. 2016, Science Advances, tabla 1 y texto):
-// la de invierno se pierde hacia 21,1–20,6 mag/arcsec²; con 20,6–20,0 la de verano queda tapada.
+// la de invierno se pierde hacia 21.1–20.6 mag/arcsec²; con 20.6–20.0 la de verano queda tapada.
 const viaLactea = (brillo) => brillo >= 21.1 ? "se ve" : brillo >= 20.6 ? "solo la de verano" : brillo >= 20.0 ? "apenas, en lo alto" : "ya no se ve";
 const CONSTELACIONES = { Ori: "Orión", UMa: "Osa Mayor", Cru: "Cruz del Sur", Sco: "Escorpión", Cas: "Casiopea", Leo: "Leo" };
 let grupos = null;
@@ -210,7 +210,7 @@ const HORA_LOCAL = 21;         // 9:00 p. m.
 const ASTRO_URL = "https://astromap-green.vercel.app";
 const UTC_LOCAL = -6;          // Honduras y El Salvador, sin horario de verano
 const ALIAS = { tegucigalpa: "distrito central|HN", comayaguela: "distrito central|HN" };
-const fmt = (n, d = 1) => n.toLocaleString("es", { minimumFractionDigits: d, maximumFractionDigits: d });
+const fmt = (n, d = 1) => n.toLocaleString("es-HN", { minimumFractionDigits: d, maximumFractionDigits: d });
 const normal = (s) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
 const PAIS = { HN: "Honduras", SV: "El Salvador" };
 const reducido = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -280,7 +280,7 @@ function dibujar(canvas, cielo, limite, perdidaHasta = null, alfaAnillos = 1) {
 const contar = (cielo, limite) => cielo.filter((e) => e.v <= limite).length;
 // Es una estimación: por encima de 50 se redondea a decenas para no aparentar precisión
 const redondo = (n) => (Math.abs(n) > 50 ? Math.round(n / 10) * 10 : n);
-const aprox = (n) => redondo(n).toLocaleString("es");
+const aprox = (n) => redondo(n).toLocaleString("es-HN");
 
 function estimar(m) {
   const [, , , , luzAntes, luzHoy] = m;
@@ -316,7 +316,7 @@ function pintarSolo() {
   const limite = Number($("mag").value), n = contar(actual.cielo, limite);
   $("mag-valor").textContent = fmt(limite);
   dibujar($("c-solo"), actual.cielo, limite);
-  $("n-solo").textContent = `${n.toLocaleString("es")} estrellas`;
+  $("n-solo").textContent = `${n.toLocaleString("es-HN")} estrellas`;
   $("d-solo").textContent = `sobre ${actual.m[0]} con magnitud límite ${fmt(limite)}`;
   $("c-solo").setAttribute("aria-label", `Cielo sobre ${actual.m[0]} con magnitud límite ${fmt(limite)}: ${n} estrellas visibles`);
 }
@@ -325,7 +325,7 @@ function pintarSolo() {
 function textoCielo(n, limite, brillo, luz) {
   const origen = luz < UMBRAL_LUZ ? `tan poca luz (${fmt(luz, 2)} nW/cm²/sr) que contamos el cielo como natural`
     : `luz medida: ${fmt(luz, 2)} nW/cm²/sr`;
-  return `Se ven estrellas hasta la magnitud ${fmt(limite)} (con cielo natural, hasta 6,6); ${origen}`;
+  return `Se ven estrellas hasta la magnitud ${fmt(limite)} (con cielo natural, hasta 6.6); ${origen}`;
 }
 
 // Una fila: lo que se ve sin luz artificial, en 2014 y en 2025; lo que falta, en rojo
@@ -368,7 +368,7 @@ function calcularRanking() {
   const orden = [...puntaje].sort((a, b) => b.parte - a.parte);
   const porPais = Object.keys(PAIS).map((p) => [p, orden.filter((x) => x.m[1] === p).slice(0, TAMANO_RANKING)]);
   ranking = porPais.flatMap(([, xs]) => xs);
-  $("ranking-via").textContent = `En 2025, ${sinVia.toLocaleString("es")} de ${municipios.length.toLocaleString("es")} municipios ya no ven la Vía Láctea, o apenas en lo alto.`;
+  $("ranking-via").textContent = `En 2025, ${sinVia.toLocaleString("es-HN")} de ${municipios.length.toLocaleString("es-HN")} municipios ya no ven la Vía Láctea, o apenas en lo alto.`;
   let i = 0;
   $("ranking").innerHTML = porPais.map(([p, xs]) => `<div><h3 id="r-${p}">${PAIS[p]}</h3><ol class="ranking" aria-labelledby="r-${p}">${xs.map(({ m, parte }) =>
     `<li><button type="button" class="opcion" data-i="${i++}">${m[0]}: perdió el ${Math.round(parte * 100)} % de las estrellas</button></li>`).join("")}</ol></div>`).join("");
@@ -393,11 +393,11 @@ function elegir(m, { mag = null, animar = true } = {}) {
   $("d-antes").textContent = textoCielo(nA, est.mA, est.bA, est.luzAntes);
   $("d-hoy").textContent = textoCielo(nH, est.mH, est.bH, est.luzHoy);
   $("c-antes").setAttribute("aria-label", `Cielo estimado sobre ${m[0]} en 2014: unas ${aprox(nA)} estrellas visibles`);
-  $("c-hoy").setAttribute("aria-label", `Cielo estimado sobre ${m[0]} en 2025: unas ${aprox(nH)} estrellas visibles${dif > 0 ? `, unas ${dif.toLocaleString("es")} menos que en 2014` : ""}`);
+  $("c-hoy").setAttribute("aria-label", `Cielo estimado sobre ${m[0]} en 2025: unas ${aprox(nH)} estrellas visibles${dif > 0 ? `, unas ${dif.toLocaleString("es-HN")} menos que en 2014` : ""}`);
   $("resumen").textContent = dif > 0
-    ? `Con la luz medida, desde ${m[0]} se dejaron de ver unas ${dif.toLocaleString("es")} estrellas entre 2014 y 2025 (estimación; las LED blancas no se cuentan del todo).`
+    ? `Con la luz medida, desde ${m[0]} se dejaron de ver unas ${dif.toLocaleString("es-HN")} estrellas entre 2014 y 2025 (estimación; las LED blancas no se cuentan del todo).`
     : dif < 0
-      ? `Con la luz medida, desde ${m[0]} se ven unas ${(-dif).toLocaleString("es")} estrellas más que en 2014 (estimación).`
+      ? `Con la luz medida, desde ${m[0]} se ven unas ${(-dif).toLocaleString("es-HN")} estrellas más que en 2014 (estimación).`
       : `Con la luz medida, el cielo de ${m[0]} no cambia entre 2014 y 2025 (estimación; el satélite no ve bien la luz LED blanca).`;
   const limiteSolo = mag ?? Math.round(est.mH * 10) / 10;
   $("mag").value = Math.min(6.6, Math.max(1, limiteSolo));
@@ -445,7 +445,7 @@ async function iniciar() {
   estrellas = datos.estrellas;
   municipios = datos.municipios;
   // Nombres repetidos (hay dos Santa Ana en Honduras): se distinguen por latitud y longitud,
-  // la misma etiqueta que entiende AstroMap (una sola latitud no alcanza: hay dos Santo Domingo a 13,7° N)
+  // la misma etiqueta que entiende AstroMap (una sola latitud no alcanza: hay dos Santo Domingo a 13.7° N)
   const veces = {};
   municipios.forEach((m) => { const k = etiqueta(m); veces[k] = (veces[k] || 0) + 1; });
   municipios.forEach((m) => { m.etiqueta = veces[etiqueta(m)] > 1 ? `${etiqueta(m)} (${fmt(m[2])}° N, ${fmt(-m[3])}° O)` : etiqueta(m); });

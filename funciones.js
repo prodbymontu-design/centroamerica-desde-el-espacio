@@ -286,7 +286,7 @@
     const ini = Date.now() - (rango === "day" ? 864e5 : 6048e5), fin = Date.now();
     const [sis, focos] = await Promise.all([datos.sismos(rango).catch(() => []), datos.focos().catch(() => [])]);
     const ev = [...sis.map((s) => ({ ...s, tipo: "s" })), ...focos.filter((f) => f.t && f.t >= ini && f.t <= fin && enRegion(f.lat, f.lon)).map((f) => ({ ...f, tipo: "f" }))].sort((a, b) => a.t - b.t);
-    if (!ev.length) { panel(T("Repetición", "Replay"), [el("p", { texto: T("No hubo sismos de magnitud 2,5 o más ni focos de calor con hora en este periodo.", "No magnitude 2.5+ quakes or timed hotspots in this period.") })]); return; }
+    if (!ev.length) { panel(T("Repetición", "Replay"), [el("p", { texto: T("No hubo sismos de magnitud 2.5 o más ni focos de calor con hora en este periodo.", "No magnitude 2.5+ quakes or timed hotspots in this period.") })]); return; }
     panelAbierto?.remove(); panelAbierto = null; repitiendo = true;
     const DUR = QUIETO ? 1 : 12000, reloj = el("div", { class: "fn-reloj", role: "status", "aria-live": "off" }); document.body.append(reloj);
     const capa = L.layerGroup().addTo(map); let i = 0, nS = 0, nF = 0; const t0 = performance.now();

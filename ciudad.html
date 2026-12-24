@@ -32,6 +32,8 @@ h1{font-size:1.35rem;letter-spacing:-.02em;margin:2px 0 0}h2{font-size:.78rem;le
 @keyframes entra{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 .cifras{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.cifra b{display:block;font-size:1.25rem;font-variant-numeric:tabular-nums}.cifra span{font-size:12px;color:var(--tenue)}
 .dato{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-top:1px solid var(--borde);font-size:14px}.dato:first-of-type{border-top:0}.dato span:last-child{text-align:right;font-weight:600}
+#res-colonia:empty{display:none}.otra{margin:4px 6px 0 0;min-height:32px;padding:0 10px;border-radius:8px;border:1px solid var(--borde);background:var(--suave);color:var(--tinta);font:600 12px var(--familia);cursor:pointer}
+.dato span:last-child{flex:none;max-width:60%}
 .falta{color:var(--tenue);font-weight:400!important;font-style:italic}
 .capa{display:grid;grid-template-columns:auto auto 1fr;gap:4px 10px;align-items:center;padding:8px 6px;border-radius:12px;cursor:pointer}
 .capa:hover{background:var(--suave)}.capa input{width:20px;height:20px;margin:0;accent-color:#7FA2E0}
@@ -83,7 +85,7 @@ h2{font-size:.8125rem}
   "use strict";
   const $ = (s) => document.querySelector(s);
   const QUIETO = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const N = (n, d = 0) => Number(n).toLocaleString("es", { maximumFractionDigits: d, minimumFractionDigits: d });
+  const N = (n, d = 0) => Number(n).toLocaleString("es-HN", { maximumFractionDigits: d, minimumFractionDigits: d });
   const km = (a, b, c, d) => { const r = Math.PI / 180, x = Math.sin((c - a) * r / 2) ** 2 + Math.cos(a * r) * Math.cos(c * r) * Math.sin((d - b) * r / 2) ** 2; return 12742 * Math.asin(Math.sqrt(x)); };
   const dist = (k) => k < 1 ? `${N(k * 1000, 0)} m` : `${N(k, 1)} km`;
   const fecha = (iso) => { const t = Date.parse(iso); if (!isFinite(t)) return "fecha desconocida"; const h = (Date.now() - t) / 36e5; return h < 1 ? "hace menos de 1 h" : h < 48 ? `hace ${N(h, 0)} h` : new Date(t).toLocaleDateString("es", { day: "numeric", month: "long", year: "numeric" }); };
@@ -243,6 +245,7 @@ h2{font-size:.8125rem}
       </div>
       <label class="oculto" for="buscar-colonia">Buscar colonia</label>
       <input type="search" id="buscar-colonia" list="lista-colonias" placeholder="Buscar una colonia o barrio">
+      <p class="nota" id="res-colonia" role="status"></p>
       <datalist id="lista-colonias"></datalist>
       <h2>Colorear colonias por</h2>
       <label class="oculto" for="colorear">Colorear colonias por</label>
@@ -254,13 +257,29 @@ h2{font-size:.8125rem}
       <p class="nota">${pend ? esc(pend.nota) : ""}</p>`;
     $("#contenido").querySelectorAll("input[data-capa]").forEach((i) => i.addEventListener("change", () => alternar(i.dataset.capa, i.checked)));
     colorear = ""; const sel = $("#colorear"); sel.addEventListener("change", () => { colorear = sel.value; pintarColonias(); });
-    const cols = datos.colonias?.features || [];
-    $("#lista-colonias").innerHTML = cols.map((f) => `<option value="${esc(f.properties.nombre)}">`).join("");
-    $("#buscar-colonia").addEventListener("change", (e) => {
-      const f = cols.find((x) => x.properties.nombre.toLowerCase() === e.target.value.trim().toLowerCase()); if (!f) return;
-      let capa = null; capas.colonias?.eachLayer((g) => g.eachLayer && g.eachLayer((l) => { if (l.feature === f) capa = l; }));
-      if (capa) { map.flyToBounds(capa.getBounds(), { padding: [40, 40], duration: QUIETO ? 0 : .8 }); abrirColonia(f, capa); }
-    });
+    const cols = datos.colonias?.features || [], sueltas = (await una(`data/ciudad-${ciudad}-sin-limite.geojson`).catch(() => null))?.features || [];
+    const limpio = (s) => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/^(colonia|barrio|residencial|aldea|col\.|bo\.)\s+/, "").trim();
+    const todas = [...cols, ...sueltas].filter((f) => f.properties.nombre).map((f) => ({ f, n: limpio(f.properties.nombre), area: f.geometry.type !== "Point" }));
+    $("#lista-colonias").innerHTML = [...new Set(todas.map((x) => x.f.properties.nombre))].sort().map((n) => `<option value="${esc(n)}">`).join("");
+    const res = $("#res-colonia");
+    const irA = (x) => {
+      if (x.area) { let capa = null; capas.colonias?.eachLayer((g) => g.eachLayer && g.eachLayer((l) => { if (l.feature === x.f) capa = l; }));
+        if (capa) { map.flyToBounds(capa.getBounds(), { ...margen(), duration: QUIETO ? 0 : .8 }); abrirColonia(x.f, capa); return; } }
+      const g = x.f.geometry, [lo, la] = g.type === "Point" ? g.coordinates : centro(x.f).reverse();
+      map.flyToBounds([[la - .006, lo - .006], [la + .006, lo + .006]], { ...margen(), duration: QUIETO ? 0 : .8 });
+      L.popup({ closeButton: false, offset: [0, -4] }).setLatLng([la, lo]).setContent(`<b>${esc(x.f.properties.nombre)}</b><br>OpenStreetMap solo tiene su punto, no su límite.`).openOn(map);
+    };
+    const buscar = () => {
+      const q = limpio($("#buscar-colonia").value); res.innerHTML = ""; if (!q) return;
+      const nota = (x) => (x.n === q ? 0 : x.n.startsWith(q) ? 1 : 2), hay = todas.filter((x) => x.n.includes(q)).sort((a, b) => nota(a) - nota(b) || b.area - a.area || a.n.length - b.n.length);
+      if (!hay.length) { res.textContent = `No encontré «${$("#buscar-colonia").value.trim()}» entre las ${N(todas.length)} colonias y barrios que OpenStreetMap tiene con nombre.`; return; }
+      irA(hay[0]);
+      if (hay.length > 1) { res.textContent = "También: "; hay.slice(1, 6).forEach((x) => { const b = document.createElement("button"); b.type = "button"; b.className = "otra"; b.textContent = x.f.properties.nombre; b.onclick = () => irA(x); res.append(b); }); }
+    };
+    let ultima = "", cuando = 0;   // con las sugerencias abiertas, el primer Enter no dispara «change»: se escuchan los dos sin repetir
+    const pedir = () => { const v = $("#buscar-colonia").value; if (v === ultima && Date.now() - cuando < 1200) return; ultima = v; cuando = Date.now(); buscar(); };
+    $("#buscar-colonia").addEventListener("change", pedir);
+    $("#buscar-colonia").addEventListener("keydown", (e) => { if (e.key === "Enter") pedir(); });
   }
 
   // ---------------- panel de colonia
@@ -295,6 +314,9 @@ h2{font-size:.8125rem}
     caja.querySelector("#cerrar-colonia").addEventListener("click", () => { caja.remove(); seleccion?.setStyle({ weight: 1.2 }); seleccion = null; pintarColonias(); });
   }
 
+  // Deja libre lo que tapan el panel (a la izquierda, o abajo en el celular) y el aviso de arriba
+  const margen = () => { const p = $("#lateral").getBoundingClientRect(), cel = innerWidth <= 760;
+    return { paddingTopLeft: [cel ? 34 : p.right + 40, cel ? 150 : 90], paddingBottomRight: [cel ? 34 : 60, cel ? innerHeight - p.top + 24 : 50] }; };
   // ---------------- ayuda más cercana
   const apagarAyuda = () => { modoAyuda = false; $("#ayuda").setAttribute("aria-pressed", "false"); $("#ayuda").textContent = "Ayuda más cercana"; map.getContainer().style.cursor = ""; };
   async function ayudaEn(latlng) {
@@ -305,7 +327,8 @@ h2{font-size:.8125rem}
     L.marker(latlng, { icon: L.divIcon({ className: "glifo", iconSize: [14, 14], html: '<div style="width:14px;height:14px;border-radius:3px;background:#fff;transform:rotate(45deg);box-shadow:0 0 0 2px #05070c"></div>' }) }).addTo(capaAyuda);
     const lineas = [];
     [[h, "Hospital", CV("--salud")], [s, "Centro de salud", "#FFB3B3"]].forEach(([m, et, col]) => { if (!m) return; const p = [m.f.geometry.coordinates[1], m.f.geometry.coordinates[0]];
-      L.polyline([latlng, p], { color: col, weight: 2.5, dashArray: "6 6" }).addTo(capaAyuda); lineas.push(`<div class="dato"><span>${et}: ${esc(m.f.properties.nombre || "sin nombre")}</span><span>${dist(m.d)}</span></div>`); });
+      L.polyline([latlng, p], { color: col, weight: 2.5, dashArray: "6 6" }).addTo(capaAyuda);
+      L.marker(p, { zIndexOffset: 3000, interactive: false, icon: L.divIcon({ className: "glifo", iconSize: [30, 30], html: `<div class="srv-g" style="width:30px;height:30px">${L.glifoSVG(et === "Hospital" ? "hospital" : "clinica", 30, et === "Hospital" ? "var(--salud)" : "#FFB3B3", "#05070c", 1.4)}</div>` }) }).addTo(capaAyuda); lineas.push(`<div class="dato"><span>${et}: ${esc(m.f.properties.nombre || "sin nombre")}</span><span>${dist(m.d)}</span></div>`); });
     const caja = document.createElement("div"); caja.className = "tarjeta"; caja.id = "colonia-activa";
     caja.innerHTML = `<div class="fila" style="justify-content:space-between"><h1 style="font-size:1.1rem">Ayuda más cercana</h1><button type="button" class="boton" id="cerrar-colonia" aria-label="Cerrar">×</button></div>
       ${lineas.join("") || '<p class="nota">No hay servicios de salud registrados en OpenStreetMap cerca.</p>'}
@@ -314,7 +337,7 @@ h2{font-size:.8125rem}
     document.getElementById("colonia-activa")?.remove(); $("#contenido").prepend(caja); $("#lateral").classList.remove("plegado");
     caja.querySelector("#cerrar-colonia").addEventListener("click", () => { caja.remove(); capaAyuda?.remove(); });
     const pts = [latlng, ...[h, s].filter(Boolean).map((m) => [m.f.geometry.coordinates[1], m.f.geometry.coordinates[0]])];
-    if (pts.length > 1) map.flyToBounds(L.latLngBounds(pts), { padding: [60, 60], maxZoom: 16, duration: QUIETO ? 0 : .7 });
+    if (pts.length > 1) map.flyToBounds(L.latLngBounds(pts), { ...margen(), maxZoom: 16, duration: QUIETO ? 0 : .7 });
   }
   $("#ayuda").addEventListener("click", () => { modoAyuda = !modoAyuda; $("#ayuda").setAttribute("aria-pressed", String(modoAyuda)); $("#ayuda").textContent = modoAyuda ? "Toca el mapa…" : "Ayuda más cercana"; map.getContainer().style.cursor = modoAyuda ? "crosshair" : ""; });
   map.on("click", (e) => { if (modoAyuda) ayudaEn(e.latlng); });
@@ -332,8 +355,8 @@ h2{font-size:.8125rem}
     // 1) bajar primero (sin dibujar), 2) volar, 3) dibujar al terminar el vuelo: así el vuelo no se traba
     await Promise.all(["colonias.geojson", "sin-limite.geojson", "rios.geojson", "servicios.geojson"].map((f) => una(base + f).catch(() => null)));
     if (ciudad !== id) return;   // el usuario ya eligió otra ciudad
-    await new Promise((listo) => { if (QUIETO) { map.fitBounds([[s, w], [n, e]]); return listo(); }
-      map.once("moveend", listo); map.flyToBounds([[s, w], [n, e]], { duration: 1.2 }); setTimeout(listo, 2000); });
+    await new Promise((listo) => { if (QUIETO) { map.fitBounds([[s, w], [n, e]], margen()); return listo(); }
+      map.once("moveend", listo); map.flyToBounds([[s, w], [n, e]], { ...margen(), duration: 1.2 }); setTimeout(listo, 2000); });
     if (ciudad !== id) return;
     for (const d of DEF) if (d.on) { await alternar(d.id, true); await new Promise((r) => requestAnimationFrame(() => r())); }   // una capa por cuadro
     if (ciudad !== id) return;

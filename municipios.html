@@ -184,7 +184,7 @@ dl.ficha dd{margin:0;font-weight:700;text-align:right}
   <div class="metodo">
   <div><h3>Lluvia</h3><p>Pronóstico de Open-Meteo (CC BY 4.0) en el centro aproximado de cada municipio, actualizado dos veces al día. Es un pronóstico calculado por computadora: en municipios grandes o montañosos puede llover muy distinto de un lado al otro.</p></div>
   <div><h3>Población, escuelas y salud</h3><p>Población 2025 de WorldPop (una estimación calculada; suele quedar por debajo de las cifras oficiales). Escuelas y lugares de salud de OpenStreetMap (ODbL): puede faltar o sobrar alguno.</p></div>
-  <div><h3>Hoy en el municipio</h3><p>Focos de calor de NASA FIRMS (48 h) y alertas automáticas de GDACS, copiados al sitio; sismos del USGS (magnitud 2,5 o más, 7 días) y aire y calor de Open-Meteo (modelos), en vivo. La amenaza de deslizamientos (SEDAC, modelo de 2000) y el agua de inundación de los últimos 3 días (NASA MODIS, ~250 m; las nubes la tapan) se leen del color de las imágenes de la NASA dentro del municipio.</p></div>
+  <div><h3>Hoy en el municipio</h3><p>Focos de calor de NASA FIRMS (48 h) y alertas automáticas de GDACS, copiados al sitio; sismos del USGS (magnitud 2.5 o más, 7 días) y aire y calor de Open-Meteo (modelos), en vivo. La amenaza de deslizamientos (SEDAC, modelo de 2000) y el agua de inundación de los últimos 3 días (NASA MODIS, ~250 m; las nubes la tapan) se leen del color de las imágenes de la NASA dentro del municipio.</p></div>
   <div><h3>Límites</h3><p>geoBoundaries 6.0. En El Salvador se muestran los 262 distritos (antiguos municipios); desde el 1 de mayo de 2024 están agrupados en 44 municipios. Confirmar con el CNR antes de un uso institucional.</p></div>
   </div>
 </section>
@@ -205,7 +205,7 @@ const ESRI_NOMBRES="https://services.arcgisonline.com/ArcGIS/rest/services/Canva
 const ESRI_BASE="https://services.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}";
 const LLUVIA_MAX_H=18; // la copia se renueva cada 12 h; más vieja que esto, se avisa y no se colorea
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const num=(n,d=0)=>n==null?"sin dato":Number(n).toLocaleString("es",{maximumFractionDigits:d});
+const num=(n,d=0)=>n==null?"sin dato":Number(n).toLocaleString("es-HN",{maximumFractionDigits:d});
 const dia=d=>new Date(d+"T12:00:00Z").toLocaleDateString("es",{weekday:"long",day:"numeric",month:"short",timeZone:"UTC"});
 const sinTilde=s=>s.normalize("NFD").replace(/[̀-ͯ]/g,"").toLowerCase();
 async function json(url){ const r=await fetch(url,{cache:"no-cache"}); if(!r.ok) throw new Error(`${url} respondió ${r.status}`); return r.json(); }
@@ -380,7 +380,7 @@ async function hoyEn(id,f){
       return ["Focos de calor (48 h)",adentro?`${adentro} dentro del municipio`:cerca<FOCOS_CERCA_KM?`ninguno dentro; el más cercano a ${num(cerca)} km`:`ninguno a menos de ${FOCOS_CERCA_KM} km`,"satélite"]; }),
     unaVez("sismos",()=>json(`https://earthquake.usgs.gov/fdsnws/event/1/query?format=geojson&starttime=${D}&minmagnitude=2.5&minlatitude=10&maxlatitude=19&minlongitude=-93&maxlongitude=-81`)).then(d=>{ if(!Array.isArray(d?.features)) return ["Sismos (7 días)","sin dato"];
       const cerca=d.features.map(q=>({m:q.properties.mag,k:km(centro,[q.geometry.coordinates[1],q.geometry.coordinates[0]])})).filter(q=>q.k<SISMOS_CERCA_KM).sort((a,b)=>b.m-a.m);
-      return ["Sismos (7 días)",cerca.length?`${cerca.length} a menos de ${SISMOS_CERCA_KM} km; el mayor, M ${num(cerca[0].m,1)} a ${num(cerca[0].k)} km`:`ninguno de magnitud 2,5 o más a menos de ${SISMOS_CERCA_KM} km`,"USGS"]; }),
+      return ["Sismos (7 días)",cerca.length?`${cerca.length} a menos de ${SISMOS_CERCA_KM} km; el mayor, M ${num(cerca[0].m,1)} a ${num(cerca[0].k)} km`:`ninguno de magnitud 2.5 o más a menos de ${SISMOS_CERCA_KM} km`,"USGS"]; }),
     unaVez("gdacs",()=>json("data/gdacs.json")).then(d=>{ if(!Array.isArray(d?.features)) return ["Alertas GDACS","sin dato"];
       const NIV={Green:"verde",Orange:"naranja",Red:"roja"}, TIPO={EQ:"Sismo",TC:"Ciclón",FL:"Inundación",VO:"Volcán",DR:"Sequía",WF:"Incendio"};
       const toca=d.features.filter(e=>(e.properties.country||"").includes(pais)||km(centro,[e.geometry.coordinates[1],e.geometry.coordinates[0]])<GDACS_CERCA_KM);
@@ -467,7 +467,7 @@ buscar.addEventListener("change",()=>{
     const hn=geo.features.filter(f=>f.properties.p==="HN").length, sv=geo.features.length-hn;
     if(!LLUVIA){ estado.className="nota estado alerta"; estado.textContent=`${hn} municipios de Honduras y ${sv} distritos de El Salvador. El pronóstico de lluvia no está disponible ahora; el resto de los datos sí.`; }
     else if(lluviaVieja){ estado.className="nota estado alerta"; estado.textContent=`El pronóstico guardado tiene más de ${LLUVIA_MAX_H} horas y puede haber cambiado, así que no se muestra. Población, escuelas, salud y luz sí están disponibles.`; }
-    else { estado.className="nota estado"; estado.textContent=`${hn} municipios de Honduras y ${sv} distritos de El Salvador. Pronóstico copiado el ${new Date(LLUVIA.copiado_utc).toLocaleString("es",{dateStyle:"medium",timeStyle:"short"})}.`; }
+    else { estado.className="nota estado"; estado.textContent=`${hn} municipios de Honduras y ${sv} distritos de El Salvador. Pronóstico copiado el ${new Date(LLUVIA.copiado_utc).toLocaleString("es-HN",{dateStyle:"medium",timeStyle:"short"})}.`; }
   }catch(e){
     estado.className="nota estado err";
     estado.textContent=`No se pudieron cargar los municipios (${e.message}). Recarga la página; si sigue, avísale a quien mantiene el sitio.`;

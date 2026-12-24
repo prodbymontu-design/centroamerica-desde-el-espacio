@@ -773,12 +773,12 @@ const LAYERS=[
       animate:!RM,chunkedLoading:true,iconCreateFunction:grupoFocos});
     const CONF={l:"baja",n:"nominal",h:"alta"};
     d.focos.forEach(([lat,lon,frp,hora,sat,conf,dn])=>g.addLayer(L.marker([lat,lon],{icon:iconoLlama(frp),frp,keyboard:false,title:`Foco de calor, ${frp} MW`})
-      .bindPopup(`<b>Foco de calor</b><br>${esc(fmtDate(new Date(hora)))}<br>Potencia radiada: ${frp.toLocaleString("es")} MW<br>Satélite ${esc(sat)}, ${dn==="D"?"de día":"de noche"}, confianza ${CONF[conf]||"s/d"}<br><small>NASA FIRMS (VIIRS 375 m). No siempre es un incendio forestal: también quemas agrícolas o industria.</small>`)));
+      .bindPopup(`<b>Foco de calor</b><br>${esc(fmtDate(new Date(hora)))}<br>Potencia radiada: ${frp.toLocaleString("es-HN")} MW<br>Satélite ${esc(sat)}, ${dn==="D"?"de día":"de noche"}, confianza ${CONF[conf]||"s/d"}<br><small>NASA FIRMS (VIIRS 375 m). No siempre es un incendio forestal: también quemas agrícolas o industria.</small>`)));
     // Chispas que suben y repaso de las 48 h (vivo.js); viven mientras la capa está en el mapa.
     let fx=null; const ctl=controlRepaso(()=>fx?.repasar());
     g.on("add",()=>{ fx=VIVO.fuego(map,d.focos,ctl.mostrar); if(d.focos.length>1) ctl.addTo(map); });
     g.on("remove",()=>{ fx?.quitar(); fx=null; ctl.remove(); });
-    setStatus(id,"ok",d.focos.length?`${d.focos.length.toLocaleString("es")} focos en las últimas 48 h (copia de ${fmtDate(new Date(d.copiado_utc))}). Los hexágonos agrupan focos cercanos: acércate o tócalos para separarlos.`:`Sin focos detectados en las últimas 48 h (copia de ${fmtDate(new Date(d.copiado_utc))}).`);
+    setStatus(id,"ok",d.focos.length?`${d.focos.length.toLocaleString("es-HN")} focos en las últimas 48 h (copia de ${fmtDate(new Date(d.copiado_utc))}). Los hexágonos agrupan focos cercanos: acércate o tócalos para separarlos.`:`Sin focos detectados en las últimas 48 h (copia de ${fmtDate(new Date(d.copiado_utc))}).`);
     return g;
   },
   imagen:id=>{  // respaldo: la imagen de GIBS si no hay copia reciente de los puntos
@@ -794,8 +794,8 @@ const LAYERS=[
     return g;
   }},
  {id:"quakes",group:"Riesgos",name:"Sismos (últimos 30 días)",kind:"Medido",
-  src:'<a href="https://earthquake.usgs.gov/">USGS</a> (catálogo ComCat)',lic:"Dominio público (Gobierno de EE. UU.)",lim:"Magnitud 2,5 o más. Sismos pequeños locales pueden faltar; el catálogo oficial nacional es el de la red sismológica de cada país.",
-  note:"Magnitud 2,5 o más en la región.",
+  src:'<a href="https://earthquake.usgs.gov/">USGS</a> (catálogo ComCat)',lic:"Dominio público (Gobierno de EE. UU.)",lim:"Magnitud 2.5 o más. Sismos pequeños locales pueden faltar; el catálogo oficial nacional es el de la red sismológica de cada país.",
+  note:"Magnitud 2.5 o más en la región.",
   async make(id){
     const q=new URLSearchParams({format:"geojson",starttime:daysAgo(30),minmagnitude:"2.5",minlatitude:BBOX.s,maxlatitude:BBOX.n,minlongitude:BBOX.w,maxlongitude:BBOX.e,orderby:"magnitude"});
     const d=await fetchJSON("https://earthquake.usgs.gov/fdsnws/event/1/query?"+q);
@@ -809,7 +809,7 @@ const LAYERS=[
     const dia=recientes.filter(s=>s.horas<24).length, semana=recientes.filter(s=>s.horas<168).length;
     setStatus(id,"ok",feats.length?`${feats.length} sismos M2,5+ en 30 días; ${semana} en la última semana y ${dia} en las últimas 24 h.`:"Sin sismos M2,5+ en 30 días según USGS.");
     listCard(id,"Sismos más fuertes (30 días)","Fuente: USGS. Toca uno para verlo en el mapa.",feats.length?`<ul class="list">${feats.slice(0,12).map(f=>{const p=f.properties,[lon,lat]=f.geometry.coordinates;
-      return `<li><button data-lat="${lat}" data-lon="${lon}"><span>${esc((window.lugarES||String)(p.place||"Sin nombre"))}</span><span class="v">M ${p.mag?.toFixed(1)}</span><small>${fmtDate(new Date(p.time))}</small></button></li>`;}).join("")}</ul>`:`<div class="empty">USGS no registra sismos de magnitud 2,5 o más en la región en los últimos 30 días.</div>`);
+      return `<li><button data-lat="${lat}" data-lon="${lon}"><span>${esc((window.lugarES||String)(p.place||"Sin nombre"))}</span><span class="v">M ${p.mag?.toFixed(1)}</span><small>${fmtDate(new Date(p.time))}</small></button></li>`;}).join("")}</ul>`:`<div class="empty">USGS no registra sismos de magnitud 2.5 o más en la región en los últimos 30 días.</div>`);
     g.on("remove",()=>dropCard(id));
     return g;
   }},
@@ -836,9 +836,9 @@ const LAYERS=[
     return g;
   }},
  {id:"rain48",group:"Riesgos",name:"Lluvia de las próximas 48 horas",kind:"Pronóstico",
-  src:'<a href="https://open-meteo.com/">Open-Meteo</a>, lluvia por hora en una cuadrícula de 0,5° copiada cada 3 h',lic:"CC BY 4.0; API gratuita solo para uso no comercial",lim:"Modelo de pronóstico en puntos cada 0,5° (unos 55 km), interpolado entre ellos: no ve aguaceros locales ni la lluvia de una montaña en particular. Es pronóstico, no medición.",
+  src:'<a href="https://open-meteo.com/">Open-Meteo</a>, lluvia por hora en una cuadrícula de 0.5° copiada cada 3 h',lic:"CC BY 4.0; API gratuita solo para uso no comercial",lim:"Modelo de pronóstico en puntos cada 0.5° (unos 55 km), interpolado entre ellos: no ve aguaceros locales ni la lluvia de una montaña en particular. Es pronóstico, no medición.",
   note:"Cuánta lluvia viene, hora por hora, con una barra para mover el tiempo.",
-  legend:{dyn:()=>steps([["rgba(159,211,255,.6)","0,5–2 mm/h"],["rgb(79,163,255)","2–5"],["rgb(46,107,255)","5–10"],["rgb(184,77,255)","10–25"],["rgb(255,77,166)","25 o más"]])+`<small>Lluvia de cada hora. Con «Total de 48 h», la suma: 5, 20, 50, 100 y 200 mm.</small>`},
+  legend:{dyn:()=>steps([["rgba(159,211,255,.6)","0.5–2 mm/h"],["rgb(79,163,255)","2–5"],["rgb(46,107,255)","5–10"],["rgb(184,77,255)","10–25"],["rgb(255,77,166)","25 o más"]])+`<small>Lluvia de cada hora. Con «Total de 48 h», la suma: 5, 20, 50, 100 y 200 mm.</small>`},
   async make(id){
     const d=await fetchJSON("data/lluvia_horas.json",{cache:"no-cache"});
     if(!Array.isArray(d?.mm)||d.mm.length!==d.horas||d.mm.some(h=>h.length!==d.columnas*d.filas)) throw new Error("la copia de la lluvia por hora no tiene la forma esperada");
@@ -865,7 +865,7 @@ const LAYERS=[
     let mx={v:0,h:0,i:0}; d.mm.forEach((h,k)=>h.forEach((v,i)=>{ if(v>mx.v&&tierra.has(i)) mx={v,h:k,i}; }));
     const lat=d.norte-Math.floor(mx.i/d.columnas)*d.paso, lon=d.oeste+(mx.i%d.columnas)*d.paso;
     const ciudad=CITIES.reduce((m,c)=>{ const k=Math.hypot(c.lat-lat,c.lon-lon); return k<m.k?{k,c}:m; },{k:Infinity}).c;
-    setStatus(id,edadH>LL48_MAX_H?"warn":"ok",`${mx.v?`La hora más lluviosa en tierra: ${mx.v.toLocaleString("es")} mm el ${cuando(mx.h)}, cerca de ${ciudad.name}.`:"Sin lluvia sobre Honduras y El Salvador en las próximas 48 h según el modelo."} (Copia del ${fmtDate(new Date(d.copiado_utc))})${edadH>LL48_MAX_H?" La copia tiene más de 9 h.":""}`);
+    setStatus(id,edadH>LL48_MAX_H?"warn":"ok",`${mx.v?`La hora más lluviosa en tierra: ${mx.v.toLocaleString("es-HN")} mm el ${cuando(mx.h)}, cerca de ${ciudad.name}.`:"Sin lluvia sobre Honduras y El Salvador en las próximas 48 h según el modelo."} (Copia del ${fmtDate(new Date(d.copiado_utc))})${edadH>LL48_MAX_H?" La copia tiene más de 9 h.":""}`);
     return g;
   }},
  {id:"hurricanes",group:"Amenaza histórica",name:"Huracanes históricos (1852 a hoy)",kind:"Histórico",
@@ -924,7 +924,7 @@ const LAYERS=[
     return g;
   }},
  {id:"wind",group:"Riesgos",name:"Viento",kind:"Pronóstico",
-  src:'<a href="https://open-meteo.com/">Open-Meteo</a>, cuadrícula de 0,5° copiada cada 3 h',lic:"CC BY 4.0; API gratuita solo para uso no comercial",lim:"Viento a 10 m del modelo. Entre puntos de la cuadrícula (unos 55 km) se interpola: no muestra rachas locales.",
+  src:'<a href="https://open-meteo.com/">Open-Meteo</a>, cuadrícula de 0.5° copiada cada 3 h',lic:"CC BY 4.0; API gratuita solo para uso no comercial",lim:"Viento a 10 m del modelo. Entre puntos de la cuadrícula (unos 55 km) se interpola: no muestra rachas locales.",
   note:"Partículas que siguen la dirección y la fuerza del viento.",
   async make(id){
     const d=await fetchJSON("data/viento.json",{cache:"no-cache"});
@@ -942,7 +942,7 @@ const LAYERS=[
     return g;
   }},
  {id:"waves",group:"Riesgos",name:"Oleaje",kind:"Pronóstico",
-  src:'<a href="https://open-meteo.com/en/docs/marine-weather-api">Open-Meteo Marine</a>, cuadrícula de 0,5° copiada cada 6 h',lic:"CC BY 4.0; API gratuita solo para uso no comercial",lim:"Oleaje medio del modelo en mar abierto, cada 0,5° (unos 55 km). Cerca de la costa, en bahías y dentro del Golfo de Fonseca es menos preciso. No sirve para navegar.",
+  src:'<a href="https://open-meteo.com/en/docs/marine-weather-api">Open-Meteo Marine</a>, cuadrícula de 0.5° copiada cada 6 h',lic:"CC BY 4.0; API gratuita solo para uso no comercial",lim:"Oleaje medio del modelo en mar abierto, cada 0.5° (unos 55 km). Cerca de la costa, en bahías y dentro del Golfo de Fonseca es menos preciso. No sirve para navegar.",
   note:"Frentes de ola que avanzan hacia donde van las olas; más largos y claros con olas más altas.",
   async make(id){
     const d=await fetchJSON("data/olas.json",{cache:"no-cache"});
@@ -960,7 +960,7 @@ const LAYERS=[
     } else {
       let sis=null; g.on("add",()=>{ sis=VIVO.olas(map,d); }); g.on("remove",()=>{ sis?.quitar(); sis=null; });
     }
-    const m=x=>x.toFixed(1).replace(".",",");
+    const m=x=>x.toFixed(1);
     setStatus(id,edadH>OLAS_MAX_H?"warn":"ok",`Ola más alta: Pacífico ${m(maximo.Pacífico)} m, Caribe ${m(maximo.Caribe)} m (modelo, ${esc(fmtDate(new Date(d.hora_utc+"Z")))}).${edadH>OLAS_MAX_H?" La copia tiene más de 18 h.":""}`);
     return g;
   }},
@@ -976,7 +976,7 @@ const LAYERS=[
       rows.push({r,now,mx,vals});
       const serie=vals.filter(x=>x!=null), media=serie.reduce((a,b)=>a+b,0)/(serie.length||1), rel=now!=null&&media>0?now/media:1;
       // Modelo por lugar = número (DESIGN.md): caudal de hoy en m³/s, en azul agua.
-      L.marker([r.lat,r.lon],{icon:valIcon(now!=null?Math.round(now).toLocaleString("es"):"s/d","#7FB0F0",GLIFO.ola(Math.min(4,Math.max(.6,2.2/Math.sqrt(rel))))),keyboard:false,title:`Río ${r.name}`})
+      L.marker([r.lat,r.lon],{icon:valIcon(now!=null?Math.round(now).toLocaleString("es-HN"):"s/d","#7FB0F0",GLIFO.ola(Math.min(4,Math.max(.6,2.2/Math.sqrt(rel))))),keyboard:false,title:`Río ${r.name}`})
         .bindPopup(`<b>Río ${esc(r.name)}</b> (punto aproximado)<br>Hoy: ${now!=null?now.toFixed(0)+" m³/s":"sin dato"}<br>Máximo próximos 7 días: ${mx!=null?mx.toFixed(0)+" m³/s":"sin dato"}<br>${now!=null&&media>0?`Hoy lleva el ${Math.round(rel*100)} % de su promedio de estas dos semanas (la ola corre más rápido cuanto más alto).`:""}${spark(vals)}<small>Modelo GloFAS. ${r.check?"Punto por verificar. ":""}Celda usada: ${d[i].latitude.toFixed(3)}, ${d[i].longitude.toFixed(3)}</small>`).addTo(g);});
     if(!rows.length) throw new Error("Open-Meteo respondió sin valores");
     await cauces(g,rows);
@@ -1012,7 +1012,7 @@ const LAYERS=[
  {id:"rainsat",group:"Riesgos",name:"Lluvia medida por satélite",kind:"Medido",
   src:'NASA GPM IMERG (estimación rápida, cada 30 min) vía <a href="https://earthdata.nasa.gov/gibs">NASA GIBS</a>',lic:"Datos abiertos de NASA",lim:"Lluvia que cayó, estimada con una constelación de satélites a ~10 km. Llega con unas 5–6 h de retraso; subestima aguaceros cortos y la lluvia sobre montañas. No reemplaza los pluviómetros.",
   note:"La lluvia que de verdad cayó en las últimas ~6 horas, en bucle.",
-  legend:{dyn:()=>rampa("rgb(0,148,36),rgb(69,192,0),rgb(195,228,0),rgb(255,176,6),rgb(255,71,48),rgb(231,0,0),rgb(156,0,0)",["0,2","1","5","20 mm/h o más"])+`<small>Intensidad de la lluvia en ese momento. Colores de la NASA.</small>`},
+  legend:{dyn:()=>rampa("rgb(0,148,36),rgb(69,192,0),rgb(195,228,0),rgb(255,176,6),rgb(255,71,48),rgb(231,0,0),rgb(156,0,0)",["0.2","1","5","20 mm/h o más"])+`<small>Intensidad de la lluvia en ese momento. Colores de la NASA.</small>`},
   make:id=>bucleGIBS(id,{capa:"IMERG_Precipitation_Rate_30min",matriz:"GoogleMapsCompatible_Level6",cuadros:12,pasoMin:30,huecoMin:30,zoomMax:6,opacidad:.8,panel:"lluviasat",
     atrib:"Lluvia: NASA GPM IMERG vía "+GIBS_ATTR,quien:"Lluvia medida (IMERG)",retraso:"NASA la publica con unas 5–6 h de retraso: es lo que ya llovió, no lo que viene.",
     pausar:"Pausar la lluvia",animarTxt:"Animar las últimas 6 horas"})},
@@ -1094,9 +1094,9 @@ const LAYERS=[
   make:id=>gibs(id,"SMAP_L4_Analyzed_Root_Zone_Soil_Moisture","GoogleMapsCompatible_Level6",6,.7,"Humedad del suelo SMAP L4, último día disponible. Azul = más húmedo.")},
  // ---------- Mar
  {id:"currents",group:"Mar",name:"Corrientes del mar",kind:"Pronóstico",
-  src:'<a href="https://open-meteo.com/en/docs/marine-weather-api">Open-Meteo Marine</a>, corriente de superficie en una cuadrícula de 0,5° copiada cada 6 h',lic:"CC BY 4.0; API gratuita solo para uso no comercial",lim:"Corriente de superficie del modelo en mar abierto, cada 0,5° (unos 55 km). Las partículas van mucho más rápido que el agua real (décimas de metro por segundo) para que se vea el rumbo. No sirve para navegar.",
+  src:'<a href="https://open-meteo.com/en/docs/marine-weather-api">Open-Meteo Marine</a>, corriente de superficie en una cuadrícula de 0.5° copiada cada 6 h',lic:"CC BY 4.0; API gratuita solo para uso no comercial",lim:"Corriente de superficie del modelo en mar abierto, cada 0.5° (unos 55 km). Las partículas van mucho más rápido que el agua real (décimas de metro por segundo) para que se vea el rumbo. No sirve para navegar.",
   note:"Partículas que siguen hacia dónde va el agua del mar en la superficie.",
-  legend:{dyn:()=>steps([["rgba(80,200,190,.6)","Menos de 0,1 m/s"],["rgb(90,225,205)","0,1–0,25"],["rgb(170,255,235)","Más de 0,25"]])+`<small>Velocidad de la corriente; las partículas van exageradas para que se vea el rumbo.</small>`},
+  legend:{dyn:()=>steps([["rgba(80,200,190,.6)","Menos de 0.1 m/s"],["rgb(90,225,205)","0.1–0.25"],["rgb(170,255,235)","Más de 0.25"]])+`<small>Velocidad de la corriente; las partículas van exageradas para que se vea el rumbo.</small>`},
   async make(id){
     const d=await fetchJSON("data/olas.json",{cache:"no-cache"});
     const n=d?.columnas*d?.filas;
@@ -1107,7 +1107,7 @@ const LAYERS=[
         const deg=Math.atan2(d.corriente_u[i],d.corriente_v[i])*180/Math.PI;
         L.marker([d.norte-f*d.paso,d.oeste+c*d.paso],{icon:L.divIcon({className:"",iconSize:[18,18],html:`<span class="flecha-viento">${L.flechaSVG(deg)}</span>`}),keyboard:false,interactive:false}).addTo(g); }
     } else { let sis=null; g.on("add",()=>{ sis=VIVO.corrientes(map,d); }); g.on("remove",()=>{ sis?.quitar(); sis=null; }); }
-    setStatus(id,"ok",`Corriente más rápida: ${Math.max(...vel).toLocaleString("es",{maximumFractionDigits:2})} m/s (modelo, ${esc(fmtDate(new Date(d.hora_utc+"Z")))}).`);
+    setStatus(id,"ok",`Corriente más rápida: ${Math.max(...vel).toLocaleString("es-HN",{maximumFractionDigits:2})} m/s (modelo, ${esc(fmtDate(new Date(d.hora_utc+"Z")))}).`);
     return g;
   }},
  {id:"dust",group:"Aire y calor",name:"Polvo del Sahara (en vivo)",kind:"Medido",
@@ -1199,7 +1199,7 @@ const LAYERS=[
   legend:{dyn:()=>rampa("rgb(253,245,228),rgb(253,216,141),rgb(243,137,33),rgb(208,89,11),rgb(180,70,7)",["1","4","8","12","16 o más"])+`<small>A mayor número, sequías más frecuentes entre 1980 y 2000. Colores de la NASA.</small>`},
   make:id=>gibs(id,"NDH_Drought_Hazard_Frequency_Distribution_1980-2000","GoogleMapsCompatible_Level7",7,.7,"Amenaza histórica de sequía 1980–2000. No indica sequía actual.")},
  {id:"lightning",group:"Riesgos",name:"Dónde caen más rayos (1998–2013)",kind:"Histórico",
-  src:'NASA LIS (Lightning Imaging Sensor) en el satélite TRMM, climatología de alta resolución, vía <a href="https://earthdata.nasa.gov/gibs">GIBS</a>',lic:"Datos abiertos de NASA (citar Albrecht et al. 2016)",lim:"Promedio de destellos por km² al año entre 1998 y 2013, celda ~0,1°. Muestra dónde los rayos son frecuentes, NO rayos de hoy: no hay una fuente gratuita y abierta de rayos en vivo para esta región.",
+  src:'NASA LIS (Lightning Imaging Sensor) en el satélite TRMM, climatología de alta resolución, vía <a href="https://earthdata.nasa.gov/gibs">GIBS</a>',lic:"Datos abiertos de NASA (citar Albrecht et al. 2016)",lim:"Promedio de destellos por km² al año entre 1998 y 2013, celda ~0.1°. Muestra dónde los rayos son frecuentes, NO rayos de hoy: no hay una fuente gratuita y abierta de rayos en vivo para esta región.",
   note:"Destellos por km² al año: dónde las tormentas eléctricas son más frecuentes.",
   legend:{dyn:()=>rampa("rgb(142,133,166),rgb(158,92,181),rgb(199,48,168),rgb(214,13,78),rgb(230,98,76),rgb(245,209,152)",["0","25","50","75","100","125 o más"])+`<small>Rayos por km² al año, en promedio. Colores de la NASA.</small>`},
   async make(id){
@@ -1226,7 +1226,7 @@ const LAYERS=[
   async make(id){
     const P="https://pae-paha.pacioos.hawaii.edu/erddap/griddap/dhw_5km", g=L.layerGroup();
     // El servidor solo entrega imágenes en lat/lon: 3 franjas de 2° para que el error al ponerlas sobre el mapa
-    // Mercator quede por debajo de 0,3 km (la celda del dato es de 5 km). Primero la copia del sitio
+    // Mercator quede por debajo de 0.3 km (la celda del dato es de 5 km). Primero la copia del sitio
     // (actualizar_datos.py coral): el certificado de PacIOOS no lo aceptan todos los navegadores.
     let copia=null; try{ copia=await fetchJSON("data/coral.json",{cache:"no-cache"}); }catch{}
     const W=-92, E=-82, bandas=[[12,14],[14,16],[16,18]]; let ok=0, bad=0, fecha="";
@@ -1390,7 +1390,7 @@ const rampa=(c,m)=>`<div class="lg-rampa" style="background:linear-gradient(90de
 const steps=a=>`<div class="lg-steps">${a.map(([c,t,f])=>`<span>${f?`<i class="lg-g">${L.glifoSVG(f,16,c,"#04060A",1)}</i>`:`<i style="background:${c}"></i>`}${t}</span>`).join("")}</div>`;
 const LEGENDS={
   fires:{html:steps([["#F5D06B","Menos de 5 MW","llama"],["#FF8A45","5–19 MW","llama"],["#FF4D4D","20 MW o más","llama"]])+`<small>Cada llama es un foco; crece con la potencia del fuego. Los hexágonos con número agrupan focos cercanos. En «Ver cómo avanzó», las estelas unen focos a menos de 4 km detectados uno tras otro: muestran hacia dónde se movió la detección, no el camino exacto del fuego.</small>`},
-  quakes:{html:steps([["#F5D06B","M 2,5–3,9","sismo"],["#FF8A45","M 4–4,9","sismo"],["#FF4D4D","M 5 o más","sismo"]])+`<small>El tamaño crece con la magnitud. Los sismos de la última semana laten: la onda es más grande con más magnitud y más viva y seguida en los de las últimas 24 h.</small>`},
+  quakes:{html:steps([["#F5D06B","M 2.5–3.9","sismo"],["#FF8A45","M 4–4.9","sismo"],["#FF4D4D","M 5 o más","sismo"]])+`<small>El tamaño crece con la magnitud. Los sismos de la última semana laten: la onda es más grande con más magnitud y más viva y seguida en los de las últimas 24 h.</small>`},
   meteo:{dyn:()=>({rain:steps([["#9FD3FF","< 5 mm"],["#4FA3FF","5–19"],["#2E6BFF","20–49"],["#B84DFF","50 o más"]])+`<small>La lluvia cae sobre cada municipio con 5 mm o más pronosticados para hoy; más densa donde llueve más.</small>`,
                    heat:steps([["#FFE08A","< 30 °C"],["#F5A623","30–34"],["#FF7A45","35–39"],["#FF4D4D","40 o más"]]),
                    uv:steps([["#7BD88F","0–2 bajo"],["#F5E35A","3–5"],["#F5A623","6–7"],["#FF5A4D","8–10"],["#C27BFF","11+ extremo"]])}[meteoVar])},
@@ -1528,9 +1528,9 @@ function moonName(a){ const f=a/SYNODIC;
 // día corta la línea en vez de inventarse. Pocos días: además de la línea, un punto por día.
 const HIST_SERIES=[["focos_48h","Focos de calor (48 h)",v=>num0(v)],["lluvia_max_mm","Lluvia máxima pronosticada en un municipio",v=>`${num0(v)} mm`],
   ["personas_50mm","Personas donde se pronosticaban 50 mm o más",v=>num0(Math.round(v/1000)*1000)],["viento_max_kmh","Viento máximo",v=>`${num0(v)} km/h`],
-  ["ola_max_m","Ola más alta",v=>`${v.toLocaleString("es",{maximumFractionDigits:1})} m`],["sismos_7d","Sismos de magnitud 2,5 o más en 7 días",v=>num0(v)]];
+  ["ola_max_m","Ola más alta",v=>`${v.toLocaleString("es-HN",{maximumFractionDigits:1})} m`],["sismos_7d","Sismos de magnitud 2.5 o más en 7 días",v=>num0(v)]];
 const HIST_ANCHO=200, HIST_ALTO=30, HIST_PUNTOS_MAX=21;
-const num0=v=>Number(v).toLocaleString("es",{maximumFractionDigits:0});
+const num0=v=>Number(v).toLocaleString("es-HN",{maximumFractionDigits:0});
 function lineaHist(vals){
   const v=vals.filter(x=>x!=null); if(!v.length) return "";
   const mx=Math.max(...v)||1, n=vals.length, x=i=>n>1?i/(n-1)*HIST_ANCHO:HIST_ANCHO/2, y=val=>HIST_ALTO-2-val/mx*(HIST_ALTO-4);
@@ -1606,7 +1606,7 @@ function subPoint(sat,d){
   const gd=satellite.eciToGeodetic(pv.position,satellite.gstime(d));
   return {lat:satellite.degreesLat(gd.latitude),lon:satellite.degreesLong(gd.longitude),h:gd.height};
 }
-// Posición aproximada del Sol (precisión ~0,01°; suficiente para saber si es de noche).
+// Posición aproximada del Sol (precisión ~0.01°; suficiente para saber si es de noche).
 function sunVec(d){
   const n=(d/864e5)+2440587.5-2451545, rad=Math.PI/180;
   const g=(357.529+0.98560028*n)*rad, q=280.459+0.98564736*n, Lr=(q+1.915*Math.sin(g)+0.020*Math.sin(2*g))*rad, e=(23.439-0.00000036*n)*rad;
