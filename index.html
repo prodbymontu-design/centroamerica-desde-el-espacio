@@ -193,6 +193,26 @@ if (ASTRO_URL) document.getElementById("explorar").insertAdjacentHTML("beforeend
   for (let lat = -60; lat <= 60; lat += 30) { const l = []; for (let lon = -180; lon <= 180; lon += 4) l.push(vec(lat, lon)); graticula.push(l); }
   const est = Array.from({ length: movil ? 260 : 600 }, () => [Math.random() * 2 - 1, Math.random() * 2 - 1, Math.random()]);
 
+  // Símbolos dibujados en el lienzo del planeta (nada de puntos sueltos).
+  const SAT_ESTELA = 16, SAT_ESTELA_PASO = 0.014;
+  const destello = (x, y, r, a) => {
+    const k = r * 0.22;
+    ctx.beginPath(); ctx.moveTo(x, y - r);
+    ctx.quadraticCurveTo(x + k, y - k, x + r, y); ctx.quadraticCurveTo(x + k, y + k, x, y + r);
+    ctx.quadraticCurveTo(x - k, y + k, x - r, y); ctx.quadraticCurveTo(x - k, y - k, x, y - r);
+    ctx.fillStyle = `rgba(242,176,69,${a})`; ctx.fill();
+    ctx.fillStyle = `rgba(255,244,220,${a})`; ctx.beginPath(); ctx.moveTo(x, y - r * 0.32); ctx.lineTo(x + r * 0.32, y); ctx.lineTo(x, y + r * 0.32); ctx.lineTo(x - r * 0.32, y); ctx.fill();
+  };
+  const satelite = (x, y, ang, e) => {
+    ctx.save(); ctx.translate(x, y); ctx.rotate(ang); ctx.scale(e, e);
+    ctx.shadowColor = "rgba(190,215,255,0.9)"; ctx.shadowBlur = 8;
+    ctx.fillStyle = "rgba(170,200,255,0.95)"; ctx.fillRect(-10, -2, 6, 4); ctx.fillRect(4, -2, 6, 4);
+    ctx.shadowBlur = 0; ctx.fillStyle = "rgba(4,4,5,0.85)"; ctx.fillRect(-7.25, -2, 0.5, 4); ctx.fillRect(6.75, -2, 0.5, 4);
+    ctx.fillStyle = "rgba(255,255,255,0.75)"; ctx.fillRect(-4, -0.4, 1.4, 0.8); ctx.fillRect(2.6, -0.4, 1.4, 0.8);
+    ctx.fillStyle = "#fff"; ctx.fillRect(-2.6, -2.6, 5.2, 5.2);
+    ctx.restore();
+  };
+
   const casa = Math.PI / 2 + 87 * G, tilt = 15 * G;
   let off = 0, vel = 0, drag = false, lx = 0, mx = 0, my = 0, f = 0, t = 0, raf = 0, visible = true, yaw = casa;
   cv.addEventListener("pointerdown", (e) => { drag = true; lx = e.clientX; });
@@ -267,21 +287,32 @@ if (ASTRO_URL) document.getElementById("explorar").insertAdjacentHTML("beforeend
     ctx.strokeStyle = "rgba(255,255,255,0.7)"; ctx.lineWidth = 1; contorno(svB, cx, cy, R);
     ctx.restore();
 
+    // Ciudades: destello de cuatro puntas en ámbar sodio (DESIGN.md: ámbar = luz) que titila, no un punto.
+    ctx.save(); ctx.shadowColor = "rgba(242,176,69,0.9)"; ctx.shadowBlur = 10;
     ciudades.forEach((c, i) => {
       const q = proy(c, cx, cy, R); if (q[2] < 0.1) return;
-      const fase = (f + i * 30) % 120;
-      ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(q[0], q[1], 1.8, 0, Math.PI * 2); ctx.fill();
-      ctx.strokeStyle = `rgba(255,255,255,${(0.6 - fase / 200).toFixed(3)})`; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(q[0], q[1], 2 + fase / 8, 0, Math.PI * 2); ctx.stroke();
+      const brillo = quieto ? 1 : 0.7 + 0.3 * Math.sin(f * 0.07 + i * 2.1);
+      destello(q[0], q[1], (4 + 2 * brillo) * q[2] * tm, ((0.55 + 0.45 * brillo) * q[2]).toFixed(3));
     });
+    ctx.restore();
 
     // Órbita del satélite: la parte que pasa detrás de la Tierra queda oculta
     const tapado = (q) => q[2] < 0 && Math.hypot(q[0] - cx, q[1] - cy) < R;
+    const orbita = (u) => proy([Math.cos(u) * 1.32, Math.sin(u) * 0.34, Math.sin(u) * 1.28], cx, cy, R);
     ctx.strokeStyle = "rgba(255,255,255,0.16)"; ctx.lineWidth = 0.7; ctx.beginPath();
     let pen = false;
-    for (let a = 0; a <= 144; a++) { const u = (a / 144) * Math.PI * 2, q = proy([Math.cos(u) * 1.32, Math.sin(u) * 0.34, Math.sin(u) * 1.28], cx, cy, R); if (tapado(q)) { pen = false; continue; } pen ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]); pen = true; }
+    for (let a = 0; a <= 144; a++) { const q = orbita((a / 144) * Math.PI * 2); if (tapado(q)) { pen = false; continue; } pen ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]); pen = true; }
     ctx.stroke();
-    const u = (f * 0.005) % (Math.PI * 2), sat = proy([Math.cos(u) * 1.32, Math.sin(u) * 0.34, Math.sin(u) * 1.28], cx, cy, R);
-    if (!tapado(sat)) { ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(sat[0], sat[1], 2.2, 0, Math.PI * 2); ctx.fill(); }
+    // Satélite: estela que se desvanece detrás y la silueta (cuerpo y dos paneles) orientada a su marcha.
+    const u = (f * 0.005) % (Math.PI * 2), sat = orbita(u);
+    ctx.lineCap = "round";
+    for (let k = 0; k < SAT_ESTELA; k++) {
+      const a = orbita(u - k * SAT_ESTELA_PASO), b = orbita(u - (k + 1) * SAT_ESTELA_PASO);
+      if (tapado(a) || tapado(b)) continue;
+      ctx.strokeStyle = `rgba(255,255,255,${(0.55 * (1 - k / SAT_ESTELA)).toFixed(3)})`; ctx.lineWidth = 1.6 * (1 - k / SAT_ESTELA) + 0.3;
+      ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke();
+    }
+    if (!tapado(sat)) { const sig = orbita(u + 0.01); satelite(sat[0], sat[1], Math.atan2(sig[1] - sat[1], sig[0] - sat[0]) + Math.PI / 2, tm); }
 
     const c = proy(centro, cx, cy, R);
     if (c[2] > 0.3) {

@@ -256,8 +256,8 @@ window.lugarES = (s) => {
   const num = (n, d = 0) => (n == null ? "sin dato" : Number(n).toLocaleString("es-HN", { maximumFractionDigits: d }));
 
   // ================= Símbolos y movimiento del mapa (DESIGN.md, anexo del mapa) =================
-  // La forma dice el tipo de dato: observación = círculo relleno, infraestructura = círculo hueco,
-  // en movimiento = punto brillante. Al encender una capa, sus puntos entran en el orden del dato.
+  // Cada tipo de dato ya trae su glifo (glifos.js): aquí solo se le da un borde oscuro que lo separa del
+  // mapa, sin achicarlo ni vaciarlo. Al encender una capa, sus marcas entran en el orden del dato.
   const NOCHE = "#04060A";
   const FAMILIA = {
     quakes: "obs", storms: "obs", rivers: "agua", historicos: "obs", lagos: "agua", lugares: "obs",
@@ -266,9 +266,9 @@ window.lugarES = (s) => {
   const ESTILO = {
     obs: { color: NOCHE, weight: 1, opacity: 0.5 },
     agua: { color: NOCHE, weight: 1, opacity: 0.5, dashArray: null, fillColor: "#3B7DD8", fillOpacity: 0.9 },
-    salud: { color: "#FF8A7A", weight: 2, opacity: 1, fill: false, radius: 4 },
-    escuela: { color: "#EEF1F5", weight: 2, opacity: 0.9, fill: false, radius: 3.5 },
-    movil: { color: NOCHE, weight: 1, fillColor: "#EEF1F5", fillOpacity: 1, radius: 3 },
+    salud: { color: NOCHE, weight: 1, opacity: 1 },
+    escuela: { color: NOCHE, weight: 1, opacity: 1 },
+    movil: { color: NOCHE, weight: 1, opacity: 1 },
   };
   const ENTRADA_MS = 700, PUNTO_MS = 220, NUMEROS_MS = 500;
   const animar = () => !reducido && document.visibilityState === "visible";
@@ -307,7 +307,7 @@ window.lugarES = (s) => {
   function entrar(id, capas) {
     const fam = FAMILIA[id];
     const puntos = capas.filter((c) => c instanceof L.CircleMarker);
-    const numeros = capas.filter((c) => c instanceof L.Marker && c.getElement()?.querySelector(".val-icon, .vivo"));
+    const numeros = capas.filter((c) => c instanceof L.Marker && c.getElement()?.querySelector(".vivo"));
     const imagenes = capas.filter((c) => c instanceof L.TileLayer || c instanceof L.ImageOverlay);
     if (fam) puntos.forEach((c) => c.setStyle(ESTILO[fam]) && ESTILO[fam].radius && c.setRadius(ESTILO[fam].radius));
     else puntos.forEach((c) => c.setStyle({ color: NOCHE, weight: 1, opacity: 0.5 })); // sin borde blanco

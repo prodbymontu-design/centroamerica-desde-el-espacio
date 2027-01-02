@@ -143,9 +143,6 @@ th{font-weight:700;color:var(--tenue);font-size:.8125rem}
 .method h3{font-size:1rem;margin:0 0 .4em} .method p{margin:0;color:var(--tenue);font-size:.9375rem}
 .leaflet-container{font-family:var(--familia);background:var(--mapa-mar,var(--noche))}
 .leaflet-tooltip,.leaflet-popup-content{font:400 13px var(--familia)}
-.val-icon{position:relative;height:30px;text-align:center}
-.val-icon b{display:block;font:800 15px/18px var(--familia);color:var(--v);text-shadow:0 0 3px #04060A,0 0 6px #04060A,0 0 1px #04060A}
-.val-icon::after{content:"";position:absolute;left:50%;bottom:4px;width:4px;height:4px;margin-left:-2px;border-radius:1px;transform:rotate(45deg);background:var(--v);box-shadow:0 0 0 1px #04060A}
 .vivo{display:flex;align-items:center;gap:4px;height:24px}
 .vivo svg{width:22px;height:22px;flex:none;overflow:visible;transition:transform .2s ease-out}
 .vivo b{font:800 15px/18px var(--familia);color:var(--v);white-space:nowrap;text-shadow:0 0 3px #04060A,0 0 6px #04060A,0 0 1px #04060A}
@@ -161,8 +158,12 @@ th{font-weight:700;color:var(--tenue);font-size:.8125rem}
 @keyframes brilla{50%{opacity:.6}}
 .gota .cae{transform-box:fill-box;transform-origin:50% 100%;animation:cae var(--vel,1.6s) ease-in-out infinite}
 @keyframes cae{0%,100%{transform:translateY(-1.5px)}50%{transform:translateY(1.5px) scale(1.06,.94)}}
-.sol .rayos{transform-box:fill-box;transform-origin:center;animation:gira 20s linear infinite}
-@keyframes gira{to{transform:rotate(360deg)}}
+.sol .rayos{transform-box:fill-box;transform-origin:center;animation:gira-sol 20s linear infinite}
+@keyframes gira-sol{to{transform:rotate(360deg)}}
+.aire .hebra{stroke-dasharray:11 3;animation:bruma var(--vel,2s) linear infinite}
+@keyframes bruma{to{stroke-dashoffset:-14}}
+.sat-brilla{filter:drop-shadow(0 0 3px #FFD86B) drop-shadow(0 0 8px rgba(255,216,107,.55))}
+@media (prefers-reduced-motion:reduce){.vivo svg *,.llama path{animation:none!important}}
 .foco{display:grid;place-items:center}
 .llama{display:block;overflow:visible;transition:transform .2s ease-out;filter:drop-shadow(0 0 3px var(--v)) drop-shadow(0 0 1px #04060A)}
 .llama path{transform-box:fill-box;transform-origin:50% 100%;animation:titila var(--vel,1.4s) ease-in-out infinite;animation-delay:var(--retraso,0s)}
@@ -420,9 +421,8 @@ async function gibsCatalogo(id,c){
 }
 const CATALOGO_DIAS_RELLENO=3;
 const RAYOS_PASO_GRADOS=.15;
-// Modelo por lugar = número sin caja sobre un punto de 3 px; el color del número es la escala (DESIGN.md).
+// Valor por lugar = glifo animado que dice qué se mide + el número; el color del número es la escala (DESIGN.md).
 function valIcon(text,bg,glifo){
-  if(!glifo) return L.divIcon({className:"",html:`<div class="val-icon" style="--v:${bg}"><b>${esc(text)}</b></div>`,iconSize:[44,30],iconAnchor:[22,24]});
   return L.divIcon({className:"",html:`<div class="vivo" style="--v:${bg}">${glifo}<b>${esc(text)}</b></div>`,iconSize:[72,24],iconAnchor:[11,12]});
 }
 // Glifos animados (SVG de 20×20). El punto exacto del dato es el centro del glifo.
@@ -433,6 +433,11 @@ const GLIFO={
   termo:t=>{ const h=11*Math.min(1,Math.max(.12,(t-20)/25)); return `<svg class="termo" viewBox="0 0 20 20" aria-hidden="true"><rect x="7.5" y="1" width="5" height="13" rx="2.5" fill="#04060A" stroke="var(--v)" stroke-width="1.4"/><rect class="nivel" x="9" y="${(13-h).toFixed(1)}" width="2" height="${h.toFixed(1)}" rx="1" fill="var(--v)"/><circle class="bulbo" cx="10" cy="15.5" r="3.6" fill="var(--v)" stroke="#04060A" stroke-width="1"/></svg>`; },
   // Gota: cae más rápido con más lluvia.
   gota:mm=>`<svg class="gota" viewBox="0 0 20 20" aria-hidden="true" style="--vel:${Math.max(.7,2.2-mm/30).toFixed(2)}s"><path class="cae" d="M10 2c0 0-5 6.5-5 10a5 5 0 0 0 10 0c0-3.5-5-10-5-10z" fill="var(--v)" stroke="#04060A" stroke-width="1"/></svg>`,
+  // Aire: tres hebras de bruma que corren, encendidas de abajo arriba: 1 = bueno, 2 = moderado, 3 = dañino.
+  // Corren más rápido cuanto peor el índice; las apagadas quedan tenues para que se lea como un nivel.
+  aire:aqi=>{ const n=aqi<=50?1:aqi<=100?2:3, vel=Math.max(.9,3-aqi/90).toFixed(2);
+    const hebras=["M2 15h8.5","M2 10.5h13.5a2.6 2.6 0 1 1-2.6 2.6","M2 6h9.5a2.6 2.6 0 1 0-2.6-2.6"];
+    return `<svg class="aire" viewBox="0 0 20 20" aria-hidden="true" style="--vel:${vel}s"><g fill="none" stroke-linecap="round">${hebras.map((d,i)=>`<path d="${d}" stroke="#04060A" stroke-width="4"/><path class="${i<n?"hebra":""}" d="${d}" stroke="var(--v)" stroke-width="2" opacity="${i<n?1:.28}"/>`).join("")}</g></svg>`; },
   // Sol: los rayos giran despacio.
   sol:()=>`<svg class="sol" viewBox="0 0 20 20" aria-hidden="true"><g class="rayos" stroke="var(--v)" stroke-width="1.6" stroke-linecap="round">${[0,45,90,135,180,225,270,315].map(a=>`<line x1="10" y1="1.5" x2="10" y2="4" transform="rotate(${a} 10 10)"/>`).join("")}</g><circle cx="10" cy="10" r="4.2" fill="var(--v)" stroke="#04060A" stroke-width="1"/></svg>`,
 };
@@ -1134,7 +1139,7 @@ const LAYERS=[
     let d=await fetchJSON("https://air-quality-api.open-meteo.com/v1/air-quality?"+q); if(!Array.isArray(d)) d=[d]; airLast=d;
     const g=L.layerGroup(); let n=0;
     CITIES.forEach((c,i)=>{const cur=d[i]?.current; if(!cur||cur.us_aqi==null) return; n++;
-      L.marker([c.lat,c.lon],{icon:valIcon(cur.us_aqi,aqiColor(cur.us_aqi)),keyboard:false}).bindTooltip(`${c.name}: índice ${cur.us_aqi}, PM2,5 ${cur.pm2_5?.toFixed(0)} µg/m³ (modelo CAMS)`).addTo(g);});
+      L.marker([c.lat,c.lon],{icon:valIcon(cur.us_aqi,aqiColor(cur.us_aqi),GLIFO.aire(cur.us_aqi)),keyboard:false}).bindTooltip(`${c.name}: índice ${cur.us_aqi}, PM2,5 ${cur.pm2_5?.toFixed(0)} µg/m³ (modelo CAMS)`).addTo(g);});
     if(!n) throw new Error("Open-Meteo respondió sin valores");
     setStatus(id,"ok","Índice US AQI estimado por el modelo CAMS. No es medición.");
     return g;
@@ -1265,18 +1270,21 @@ const LAYERS=[
     const ls=txt.trim().split(/\r?\n/).map(s=>s.trimEnd()), sats=[];
     for(let i=0;i+2<ls.length;i+=3){ if(/^1 /.test(ls[i+1])&&/^2 /.test(ls[i+2])) try{ sats.push({name:ls[i].trim(),rec:satellite.twoline2satrec(ls[i+1],ls[i+2])}); }catch{} }
     if(sats.length<10) throw new Error("CelesTrak no devolvió elementos orbitales válidos");
-    const g=L.layerGroup(), dots=sats.map(s=>({s,m:(L.glifo||L.circleMarker)([0,0],{forma:"satelite",radius:3.6,weight:.8,color:"#0B1428",fillOpacity:1}).addTo(g)}));
+    const g=L.layerGroup(), dots=sats.map(s=>({s,m:(L.glifo||L.circleMarker)([0,0],{forma:"satelite",radius:5,weight:1,color:"#0B1428",fillOpacity:1}).addTo(g)}));
     const tick=()=>{ const d=new Date(); let vis=0, arriba=0;
       dots.forEach(({s,m})=>{ const pv=satellite.propagate(s.rec,d); if(!pv||!pv.position){ m.setStyle({opacity:0,fillOpacity:0}); return; }
         const gd=satellite.eciToGeodetic(pv.position,satellite.gstime(d)), lat=satellite.degreesLat(gd.latitude), lon=satellite.degreesLong(gd.longitude);
         const cerca=lat>BBOX.s-15&&lat<BBOX.n+15&&lon>BBOX.w-20&&lon<BBOX.e+20, luz=sunlit(pv.position,d), noche=sunAlt(d,14.3,-87.6)<-6;
         const brilla=cerca&&luz&&noche; if(cerca) arriba++; if(brilla) vis++;
-        m.setLatLng([lat,lon]).setStyle({fillColor:brilla?"#FFD86B":"#8A94A8",radius:brilla?5:3,opacity:1,fillOpacity:brilla?1:.7})
+        m.setLatLng([lat,lon]).setStyle({fillColor:brilla?"#FFD86B":"#8A94A8",opacity:1,fillOpacity:brilla?1:.75}).setRadius(brilla?8:5);
+        m.getElement?.()?.classList.toggle("sat-brilla",brilla); m
          .bindTooltip(`${esc(s.name)}, ${gd.height.toFixed(0)} km${brilla?", iluminado y de noche en la región":""}`);});
       setStatus(id,"live",`${sats.length} satélites (${origen}). Sobre la región: ${arriba}; ${noche()?`${vis} iluminados y potencialmente visibles a simple vista.`:"ahora es de día en la región: no se ven."}`);
     };
     const noche=()=>sunAlt(new Date(),14.3,-87.6)<-6;
     tick(); const timer=setInterval(tick,10000); g.on("remove",()=>clearInterval(timer));
+    // El brillo va en el elemento SVG, que solo existe cuando la capa entra al mapa: se repite el cálculo entonces.
+    g.once("add",()=>requestAnimationFrame(tick));
     return g;
   }},
 ];
